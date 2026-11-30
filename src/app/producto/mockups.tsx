@@ -1,4 +1,4 @@
-import { CheckIcon, Loader2Icon, SparklesIcon, TrophyIcon } from "lucide-react";
+import { CameraIcon, CheckIcon, Loader2Icon, SparklesIcon, TrophyIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 function cx(...classes: Array<string | false | null | undefined>) {
@@ -75,11 +75,16 @@ function Legend({ color, label }: { color: string; label: string }) {
   );
 }
 
-export function WhatsAppBubble({ lines, time = "18:42" }: { lines: string[]; time?: string }) {
+export function WhatsAppBubble({ lines, time = "18:42", media }: { lines: string[]; time?: string; media?: ReactNode }) {
   return (
     <div className="w-64 rounded-2xl rounded-tr-sm bg-[#005c4b] p-3 text-[12px] leading-relaxed text-emerald-50 shadow-xl shadow-black/30">
+      {media && <div className="mb-2 overflow-hidden rounded-lg">{media}</div>}
       {lines.map((line, index) => (
-        <p key={index} className={line === "" ? "h-2" : undefined}>{line}</p>
+        <p key={index} className={line === "" ? "h-2" : undefined}>
+          {line.split(/(\*[^*]+\*)/).map((part, partIndex) =>
+            part.startsWith("*") && part.endsWith("*") ? <strong key={partIndex}>{part.slice(1, -1)}</strong> : part
+          )}
+        </p>
       ))}
       <p className="mt-1 text-right text-[10px] text-emerald-200/70">{time} ✓✓</p>
     </div>
@@ -377,6 +382,186 @@ export function ClubSettingsMockup() {
         </div>
       </div>
     </BrowserFrame>
+  );
+}
+
+const SPONSORS = [
+  { name: "Kiosco 24", tone: "bg-amber-400 text-amber-950" },
+  { name: "Gym Pro", tone: "bg-sky-500 text-white" },
+  { name: "Ferre Sur", tone: "bg-rose-500 text-white" },
+  { name: "Café Set", tone: "bg-orange-300 text-orange-950" },
+  { name: "Óptica Ver", tone: "bg-violet-500 text-white" },
+  { name: "AgroMax", tone: "bg-lime-400 text-lime-950" },
+  { name: "Seguros 1", tone: "bg-slate-200 text-slate-900" },
+  { name: "Pizza Ya", tone: "bg-red-500 text-white" },
+  { name: "Moto Sport", tone: "bg-teal-400 text-teal-950" },
+  { name: "Inmo Pampa", tone: "bg-indigo-400 text-white" },
+  { name: "Farma+", tone: "bg-emerald-400 text-emerald-950" },
+  { name: "Bici Club", tone: "bg-yellow-300 text-yellow-950" },
+];
+
+function SponsorRow({ from, size = "sm" }: { from: number; size?: "xs" | "sm" }) {
+  return (
+    <div className="grid grid-cols-4 gap-1">
+      {SPONSORS.slice(from, from + 4).map((sponsor) => (
+        <span
+          key={sponsor.name}
+          className={cx(
+            "flex items-center justify-center truncate rounded font-black uppercase tracking-tight",
+            size === "xs" ? "h-4 px-0.5 text-[5px]" : "h-6 px-1 text-[7px]",
+            sponsor.tone
+          )}
+        >
+          {sponsor.name}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export function ScheduleFlyerMockup() {
+  const matches = [
+    ["18:00", "C1", "Pérez / Gómez", "Luna / Vera"],
+    ["18:00", "C2", "Ruiz / Díaz", "Sosa / Paz"],
+    ["19:30", "C1", "Pérez / Gómez", "Ruiz / Díaz"],
+    ["19:30", "C2", "Luna / Vera", "Sosa / Paz"],
+    ["21:00", "C1", "Pérez / Gómez", "Sosa / Paz"],
+  ];
+  return (
+    <div className="w-56 rounded-[2rem] border-[5px] border-slate-800 bg-slate-950 p-1 shadow-2xl shadow-black/50">
+      <div className="flex aspect-[9/16] flex-col gap-2 overflow-hidden rounded-[1.5rem] bg-gradient-to-b from-orange-600 via-orange-800 to-slate-950 p-2.5">
+        <SponsorRow from={0} />
+        <div className="text-center">
+          <p className="text-[7px] font-semibold uppercase tracking-[0.2em] text-orange-100">Torneo Apertura · 4ta</p>
+          <p className="text-[13px] font-black leading-tight text-white">Horarios del sábado</p>
+        </div>
+        <div className="flex-1 space-y-1">
+          {matches.map(([time, court, a, b], index) => (
+            <div key={index} className="rounded-md bg-black/25 px-1.5 py-1 text-[7px] text-white">
+              <div className="flex justify-between font-bold text-orange-200">
+                <span>{time}</span>
+                <span>{court}</span>
+              </div>
+              <p className="truncate">{a} <span className="text-white/50">vs</span> {b}</p>
+            </div>
+          ))}
+        </div>
+        <SponsorRow from={4} />
+      </div>
+    </div>
+  );
+}
+
+export function MatchResultMockup() {
+  return (
+    <div className="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/50">
+      <div className="relative aspect-video bg-[radial-gradient(circle_at_30%_40%,#3b82f6_0%,#1e3a8a_45%,#0f172a_100%)] p-2.5">
+        <div className="absolute inset-x-0 top-1/2 h-px bg-white/30" />
+        <div className="absolute left-1/2 top-[20%] h-[60%] w-px bg-white/20" />
+        <div className="absolute inset-0 flex items-center justify-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-white/40">
+          <CameraIcon className="h-4 w-4" />
+          Foto del partido
+        </div>
+        <div className="relative space-y-1">
+          <SponsorRow from={0} />
+          <SponsorRow from={4} />
+        </div>
+        <div className="absolute inset-x-2.5 bottom-2.5 space-y-1">
+          <SponsorRow from={8} />
+          <div className="flex items-center justify-between rounded-lg bg-white/95 px-2 py-1.5 text-slate-900">
+            <div className="text-[8px] leading-tight">
+              <p className="font-black">Pérez / Gómez</p>
+              <p className="text-slate-500">Luna / Vera</p>
+            </div>
+            <p className="text-[11px] font-black tabular-nums">6-4 · 6-3</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const INVITES: Array<{ name: string; status: "pending" | "invited" }> = [
+  { name: "Martín Ríos", status: "pending" },
+  { name: "Lucas Ferreyra", status: "pending" },
+  { name: "Tomás Acosta", status: "invited" },
+  { name: "Nicolás Paz", status: "pending" },
+  { name: "Franco Medina", status: "invited" },
+];
+
+export function InvitationsMockup() {
+  return (
+    <BrowserFrame title="Torneo Apertura · Invitaciones">
+      <div className="grid grid-cols-3 gap-2 text-center">
+        {[
+          { value: "18", label: "Por invitar", tone: "text-amber-300" },
+          { value: "9", label: "Invitados", tone: "text-sky-300" },
+          { value: "24", label: "Ya inscriptos", tone: "text-emerald-300" },
+        ].map((stat) => (
+          <div key={stat.label} className="rounded-xl bg-white/5 p-2">
+            <p className={cx("text-lg font-bold", stat.tone)}>{stat.value}</p>
+            <p className="text-[10px] text-slate-400">{stat.label}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center justify-between text-[10px] text-slate-400">
+        <span>Jugadores de <span className="font-semibold text-white">4ta</span> que todavía no se anotaron</span>
+        <span className="flex items-center gap-1.5">
+          Ocultar invitados
+          <span className="flex h-3.5 w-6 items-center justify-end rounded-full bg-emerald-400 p-0.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-white" />
+          </span>
+        </span>
+      </div>
+      <ul className="mt-2 divide-y divide-white/5 rounded-xl bg-white/5">
+        {INVITES.map((invite) => (
+          <li key={invite.name} className="flex items-center gap-2 px-3 py-2 text-[11px]">
+            <span className={cx("h-3.5 w-3.5 rounded border", invite.status === "invited" ? "border-emerald-400 bg-emerald-400" : "border-white/30")} />
+            <span className={cx("flex-1", invite.status === "invited" ? "text-slate-500" : "text-white")}>{invite.name}</span>
+            <span className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-slate-300">4ta</span>
+            {invite.status === "invited" ? (
+              <span className="w-16 text-right text-[10px] text-emerald-300">Invitado ✓</span>
+            ) : (
+              <span className="w-16 rounded-md bg-[#25d366] py-1 text-center text-[10px] font-bold text-emerald-950">Enviar</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </BrowserFrame>
+  );
+}
+
+export function FlyerThumb() {
+  return (
+    <div className="flex aspect-video flex-col justify-between bg-gradient-to-br from-orange-500 via-rose-500 to-fuchsia-600 p-3 text-white">
+      <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-white/80">Torneo Apertura</p>
+      <div>
+        <p className="text-lg font-black leading-none">4ta y 6ta</p>
+        <p className="mt-1 text-[10px] font-semibold">Sábado 12 y domingo 13 · Cupos limitados</p>
+      </div>
+    </div>
+  );
+}
+
+export function SignageScheduleMockup() {
+  const rows = [
+    { time: "08 – 12", name: "Desayunos y cafetería", active: false },
+    { time: "12 – 19", name: "Clases y packs de turnos", active: false },
+    { time: "19 – 00", name: "Promos de bebidas", active: true },
+  ];
+  return (
+    <div className="mx-auto mt-6 w-full max-w-md rounded-2xl border border-white/10 bg-slate-900/80 p-3">
+      <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400">TV Bar · Programación de hoy</p>
+      <ul className="space-y-1.5">
+        {rows.map((row) => (
+          <li key={row.time} className={cx("flex items-center gap-3 rounded-lg px-3 py-2 text-[11px]", row.active ? "bg-fuchsia-500/15 text-white" : "bg-white/5 text-slate-400")}>
+            <span className="w-12 font-mono">{row.time}</span>
+            <span className="flex-1">{row.name}</span>
+            {row.active && <span className="rounded bg-fuchsia-500 px-1.5 py-0.5 text-[9px] font-bold text-white">EN VIVO</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

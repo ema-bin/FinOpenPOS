@@ -37,7 +37,12 @@ import {
   ClubSettingsMockup,
   CourtGridMockup,
   DashboardMockup,
+  FlyerThumb,
+  InvitationsMockup,
+  MatchResultMockup,
+  ScheduleFlyerMockup,
   SchedulerMockup,
+  SignageScheduleMockup,
   SparkBadge,
   StoryMockup,
   TvMockup,
@@ -213,7 +218,7 @@ export default function ProductPage() {
             <DashboardMockup />
             <div className="landing-float absolute -bottom-12 -left-6 hidden sm:block">
               <WhatsAppBubble
-                lines={["🏆 Torneo Apertura", "Inscripciones abiertas en 4ta y 6ta", "", "Sábado 12 y domingo 13", "Cupos limitados", "", "¿Te anotamos con tu pareja?"]}
+                lines={["Hola Lucía!", "", "Te escribimos para recordarte que tenés una cuenta abierta con un saldo pendiente de *$ 15.500*.", "", "2 Gatorade · $ 6.000", "1 Tubo de pelotas · $ 9.500", "", "Muchas gracias!"]}
               />
             </div>
             <div className="landing-float absolute -right-4 -top-10 hidden sm:block [animation-delay:1.5s]">
@@ -244,7 +249,7 @@ export default function ProductPage() {
           title="Un club no debería manejarse con un cuaderno, tres Excel y diez grupos de WhatsApp."
           subtitle="Cada tarea que antes te llevaba horas, ahora la resuelve el sistema solo o en un clic."
         />
-        <div className="mt-16 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-16 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {PAINS.map((pain, index) => (
             <Reveal key={pain.before} delay={index * 60}>
               <div className="h-full rounded-2xl border border-white/10 bg-white/[0.03] p-6">
@@ -313,6 +318,58 @@ export default function ProductPage() {
 
         <Spotlight
           reverse
+          eyebrow="Invitaciones por categoría"
+          accent="text-amber-400"
+          title="Tu torneo se llena antes de que termines el mate."
+          body="Abrís la inscripción y el sistema te arma la lista de jugadores de esa categoría que todavía no se anotaron. Un clic abre WhatsApp con el mensaje personalizado y el flier listo para pegar; el que se inscribe sale solo de la lista."
+          bullets={[
+            "Lista automática por categoría, también para torneos de damas",
+            "Mensaje con el nombre y la categoría de cada jugador",
+            "Flier del torneo listo para pegar en el chat",
+            "Seguimiento de invitados y pendientes para mandar el recordatorio a quien falta",
+            "Variantes del mensaje que rotan para que no parezca spam",
+          ]}
+          visual={
+            <div>
+              <InvitationsMockup />
+              <div className="relative -mt-6 ml-auto mr-6 hidden w-fit sm:block">
+                <WhatsAppBubble
+                  time="10:02"
+                  media={<FlyerThumb />}
+                  lines={["Hola Martín! Ya está abierta la inscripción al *torneo de 4ta*. Cupos limitados. Te anotás?"]}
+                />
+              </div>
+            </div>
+          }
+        />
+
+        <Spotlight
+          eyebrow="Sponsors y publicidades"
+          accent="text-yellow-300"
+          title="Cada flier que publicás, también vende."
+          body="Cargás los logos de tus sponsors una sola vez. Desde ahí aparecen solos en cada pieza del torneo que el club comparte en redes, rotando al azar para que todos tengan su exposición. Los sponsors pasan a ser una entrada más del club."
+          bullets={[
+            "8 sponsors en cada flier de horarios y de posiciones de zona",
+            "12 sponsors en cada resultado con la foto del partido",
+            "Combinación distinta para cada día del torneo",
+            "Activás o pausás un sponsor y el cambio se ve en el próximo flier",
+          ]}
+          visual={
+            <div className="flex flex-col items-center gap-8 sm:flex-row sm:items-end sm:justify-center">
+              <figure className="flex flex-col items-center gap-3">
+                <ScheduleFlyerMockup />
+                <figcaption className="text-xs text-slate-400">Horarios de zona · 8 sponsors</figcaption>
+              </figure>
+              <figure className="flex w-full flex-col items-center gap-3">
+                <MatchResultMockup />
+                <figcaption className="text-xs text-slate-400">Resultado con foto · 12 sponsors</figcaption>
+              </figure>
+            </div>
+          }
+        />
+
+        <Spotlight
+          reverse
           eyebrow="Turnos y reservas"
           accent="text-emerald-400"
           title="La grilla del club, con cada peso en su lugar."
@@ -363,20 +420,20 @@ export default function ProductPage() {
         />
 
         <Spotlight
-          eyebrow="Cartelería y redes"
+          eyebrow="Cartelería digital"
           accent="text-fuchsia-400"
-          title="Las TVs del club y tus historias de Instagram, en piloto automático."
-          body="Programá qué se ve en cada pantalla según el día y la hora, sin instalar nada. Y cada fecha de torneo genera placas verticales con zonas, posiciones y resultados, con las publicidades de tus sponsors rotando solas."
+          title="Las TVs del club, en piloto automático."
+          body="Programá qué se ve en cada pantalla según el día y la hora, sin instalar nada. A la mañana la cafetería, a la tarde las clases, a la noche las promos del bar."
           bullets={[
             "Cada pantalla es un link: abrilo en cualquier Smart TV",
-            "Playlists por franja horaria y promociones con vencimiento",
+            "Playlists por franja horaria, incluso las que pasan la medianoche",
+            "Promociones con precio y fecha de vencimiento",
             "Mensaje urgente que pisa la programación en un clic",
-            "Placas 1080×1920 listas para historias, con sponsors",
           ]}
           visual={
-            <div className="flex flex-col items-center gap-8 sm:flex-row sm:items-end sm:justify-center">
+            <div>
               <TvMockup />
-              <StoryMockup />
+              <SignageScheduleMockup />
             </div>
           }
         />

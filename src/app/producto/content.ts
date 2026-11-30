@@ -107,17 +107,17 @@ export const MODULES: ProductModule[] = [
     icon: TrophyIcon,
     tone: "from-orange-500 to-amber-500",
     features: [
+      "Invitaciones por WhatsApp a los jugadores de la categoría",
       "Fixture automático que respeta los horarios de cada pareja",
-      "Zonas, playoffs y formato Master con cuadros listos",
-      "Ranking por puntos y categorías habilitadas",
-      "Placas para historias de Instagram en un clic",
+      "Zonas, playoffs, formato Master y ranking por puntos",
+      "Placas para historias con tus sponsors en un clic",
     ],
     connectsTo: ["players", "courts", "cash", "ads"],
     links: {
-      players: "Las parejas se arman con clientes del padrón y su categoría.",
+      players: "Invita a los jugadores de la categoría que todavía no se anotaron y arma las parejas con el padrón.",
       courts: "El fixture ocupa canchas reales de la grilla.",
       cash: "Las inscripciones cobradas suman a la caja.",
-      ads: "Las placas para redes llevan las publicidades de tus sponsors.",
+      ads: "Cada flier y cada resultado que comparte el club lleva los logos de tus sponsors.",
     },
   },
   {
@@ -232,10 +232,9 @@ export const MODULES: ProductModule[] = [
       "Promociones con vigencia",
       "Mensaje urgente que pisa la programación",
     ],
-    connectsTo: ["buffet", "ads"],
+    connectsTo: ["buffet"],
     links: {
-      buffet: "Mostrá productos y promos de la cantina.",
-      ads: "Rotá las publicidades de tus sponsors.",
+      buffet: "Tarjetas de promo con precio para empujar las ventas de la cantina.",
     },
   },
   {
@@ -245,15 +244,14 @@ export const MODULES: ProductModule[] = [
     icon: MegaphoneIcon,
     tone: "from-amber-500 to-orange-500",
     features: [
-      "Biblioteca de publicidades del club",
-      "Se insertan solas en placas de torneo",
-      "Imágenes verticales 1080×1920 para historias",
-      "Flyers de productos listos para compartir",
+      "Biblioteca de sponsors con logo y link",
+      "8 logos en cada flier de horarios y posiciones",
+      "12 logos en cada resultado con foto del partido",
+      "Rotación al azar para repartir la exposición",
     ],
-    connectsTo: ["tournaments", "signage"],
+    connectsTo: ["tournaments"],
     links: {
-      tournaments: "Fixture, posiciones, resultados y cuadros con sponsors.",
-      signage: "Las mismas piezas se muestran en las TVs.",
+      tournaments: "Los logos se insertan solos en los fliers de horarios, posiciones y resultados de cada torneo.",
     },
   },
   {
@@ -311,6 +309,8 @@ export const PAINS = [
   { before: "Revisar Mercado Pago movimiento por movimiento", after: "Cruce sugerido contra cada turno y cada pack" },
   { before: "Perseguir deudas de cantina y cuotas de clases", after: "Recordatorios con el detalle exacto, listos para WhatsApp" },
   { before: "Diseñar placas para redes en cada fecha", after: "Placas para historias con tus sponsors en un clic" },
+  { before: "Invitar al torneo uno por uno sin saber a quién ya le escribiste", after: "Lista por categoría de quién falta anotarse, con el mensaje listo" },
+  { before: "Conseguir sponsors sin nada concreto para ofrecerles", after: "Sus logos en cada flier y cada resultado que publica el club" },
 ];
 
 export const ACHIEVEMENTS = [
@@ -340,8 +340,8 @@ export const ACHIEVEMENTS = [
     tag: "Canchas",
   },
   {
-    title: "Diseño gráfico incluido",
-    body: "Zonas, posiciones, resultados con foto y cuadros de playoffs se exportan como imágenes verticales para historias, con las publicidades de tus sponsors rotando solas.",
+    title: "Diseño gráfico con sponsors incluidos",
+    body: "Horarios, posiciones, resultados con foto y cuadros de playoffs se exportan como imágenes para redes. Los horarios, las posiciones y los resultados llevan hasta 12 logos de sponsors elegidos al azar, así todos tienen su exposición.",
     tag: "Redes",
   },
   {
@@ -374,6 +374,10 @@ export const FAQ = [
   {
     q: "¿Tengo que contratar todos los módulos?",
     a: "No. Cada módulo se activa por separado. Podés arrancar con turnos y caja y sumar torneos, clases o cantina cuando quieras, sin migrar nada.",
+  },
+  {
+    q: "¿Puedo venderle espacios a sponsors?",
+    a: "Sí. Cargás sus logos una vez y aparecen solos en los fliers de horarios, posiciones y resultados de cada torneo, rotando para que todos tengan su lugar.",
   },
   {
     q: "¿Necesito instalar algo?",
