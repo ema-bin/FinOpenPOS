@@ -2471,3 +2471,4 @@ CREATE UNIQUE INDEX IF NOT EXISTS court_slots_court_date_start_idx
 -- La tarea diaria a las 06:00 de Argentina se aplica con scripts/move-daily-job-to-6am.sql.
 -- La marca manual del cruce con Mercado Pago se aplica con scripts/add-mp-settlement-matches.sql.
 -- El horario del índice de ocupación se aplica con scripts/add-court-occupancy-hours.sql.
+-- La lectura de la ficha del propio complejo se aplica con scripts/add-clubs-read-own.sql.
