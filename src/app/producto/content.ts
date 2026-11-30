@@ -239,8 +239,8 @@ export const MODULES: ProductModule[] = [
   },
   {
     id: "ads",
-    name: "Sponsors y redes",
-    tagline: "Cada placa que compartís, vende.",
+    name: "Publicidades",
+    tagline: "Tus sponsors en cada flier que compartís.",
     icon: MegaphoneIcon,
     tone: "from-amber-500 to-orange-500",
     features: [

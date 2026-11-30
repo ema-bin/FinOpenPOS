@@ -67,10 +67,12 @@ export function Ecosystem() {
           })}
           {selected.connectsTo.map((targetId) => {
             const target = positions.get(targetId)!;
+            const controlX = ((origin.x + target.x) / 2 + 50) / 2;
+            const controlY = ((origin.y + target.y) / 2 + 50) / 2;
             return (
               <path
                 key={`${selectedId}-${targetId}`}
-                d={`M ${origin.x} ${origin.y} Q 50 50 ${target.x} ${target.y}`}
+                d={`M ${origin.x} ${origin.y} Q ${controlX} ${controlY} ${target.x} ${target.y}`}
                 fill="none"
                 stroke="url(#link-gradient)"
                 strokeWidth={0.6}
@@ -106,8 +108,8 @@ export function Ecosystem() {
               onMouseEnter={() => setSelectedId(module.id)}
               style={{ left: `${point.x}%`, top: `${point.y}%` }}
               className={cx(
-                "group absolute flex w-24 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5 text-center transition-all duration-300",
-                !isSelected && !isLinked && "opacity-40 hover:opacity-100"
+                "group absolute flex w-24 -translate-x-1/2 -translate-y-1/2 select-none flex-col items-center gap-1.5 text-center transition-all duration-300",
+                !isSelected && !isLinked && "opacity-60 hover:opacity-100"
               )}
             >
               <span
@@ -148,7 +150,10 @@ export function Ecosystem() {
           </span>
           <div>
             <p className="text-lg font-bold text-white">{selected.name}</p>
-            <p className="text-sm text-slate-400">Se conecta con {selected.connectsTo.length} módulos</p>
+            <p className="text-sm text-slate-400">
+              Se conecta con {selected.connectsTo.length}{" "}
+              {selected.connectsTo.length === 1 ? "módulo" : "módulos"}
+            </p>
           </div>
         </div>
         <ul className="mt-6 space-y-3">

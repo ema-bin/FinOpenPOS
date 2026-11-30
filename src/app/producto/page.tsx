@@ -344,7 +344,7 @@ export default function ProductPage() {
         />
 
         <Spotlight
-          eyebrow="Sponsors y publicidades"
+          eyebrow="Publicidades"
           accent="text-yellow-300"
           title="Cada flier que publicás, también vende."
           body="Cargás los logos de tus sponsors una sola vez. Desde ahí aparecen solos en cada pieza del torneo que el club comparte en redes, rotando al azar para que todos tengan su exposición. Los sponsors pasan a ser una entrada más del club."
