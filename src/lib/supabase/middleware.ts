@@ -102,7 +102,8 @@ export async function updateSession(request: NextRequest) {
     !user &&
     !pathname.startsWith('/login') &&
     !pathname.startsWith('/auth') &&
-    !pathname.startsWith('/tv')
+    !pathname.startsWith('/tv') &&
+    !pathname.startsWith('/producto')
   ) {
     // no user, potentially respond by redirecting the user to the login page
     const url = request.nextUrl.clone()
