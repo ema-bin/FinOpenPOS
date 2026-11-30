@@ -13,24 +13,7 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 
-import {
-  LayoutDashboardIcon,
-  ShoppingCartIcon,
-  PackageIcon,
-  CalendarIcon,
-  CalendarRangeIcon,
-  WalletIcon,
-  TicketIcon,
-  TrophyIcon,
-  ShieldIcon,
-  KeyRoundIcon,
-  SettingsIcon,
-  Building2Icon,
-  GraduationCapIcon,
-  MenuIcon,
-  MonitorIcon,
-  XIcon,
-} from "lucide-react";
+import { MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, XIcon } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { createClient } from "@/lib/supabase/client";
 import { usePermissions } from "@/components/permissions-provider";
@@ -39,42 +22,19 @@ import { isCourtReservationsEnabledClient } from "@/lib/court-reservations-flag"
 import { isDigitalSignageEnabledClient } from "@/lib/signage-flag";
 import { CLUB_LOGO_SRC } from "@/lib/clubs/logo";
 import { moduleOn, useClubBrand } from "@/components/club/use-club-modules";
-import type { Permission } from "@/lib/auth/permissions";
-import type { LucideIcon } from "lucide-react";
+import { AdminNav } from "@/components/admin-nav";
+import { activeHref, NAV_GROUPS, visibleNav, type NavModule } from "@/components/admin-nav-config";
+import { cn } from "@/lib/utils";
 
-const NAV_ITEMS: {
-  href: string;
-  label: string;
-  icon: LucideIcon;
-  permission: Permission | readonly Permission[];
-  exact?: boolean;
-}[] = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboardIcon, permission: "dashboard.view", exact: true },
-  { href: "/admin/orders", label: "Ventas", icon: ShoppingCartIcon, permission: "sales.operate" },
-  { href: "/admin/purchases", label: "Compras", icon: PackageIcon, permission: "purchases.manage" },
-  { href: "/admin/court-slots", label: "Canchas", icon: CalendarIcon, permission: "courts.operate" },
-  { href: "/admin/court-balance", label: "Balance de canchas", icon: WalletIcon, permission: "finance.manage" },
-  { href: "/admin/reservations", label: "Reservas", icon: CalendarRangeIcon, permission: "courts.reservations" },
-  {
-    href: "/admin/slot-packs",
-    label: "Packs",
-    icon: TicketIcon,
-    permission: ["packs.define", "packs.sell", "packs.credits"],
-  },
-  { href: "/admin/classes", label: "Clases", icon: GraduationCapIcon, permission: "classes.manage" },
-  { href: "/admin/tournaments", label: "Torneos", icon: TrophyIcon, permission: "tournaments.manage" },
-  { href: "/admin/users", label: "Usuarios", icon: ShieldIcon, permission: "users.manage" },
-  { href: "/admin/roles", label: "Roles", icon: KeyRoundIcon, permission: "users.manage" },
-  { href: "/admin/club", label: "Configuración", icon: SettingsIcon, permission: "users.manage" },
-];
+const COLLAPSED_KEY = "pcp.sidebar.collapsed";
 
-function canSeeNav(
-  permission: Permission | readonly Permission[],
-  canRead: (permission: Permission) => boolean
-) {
-  const required = typeof permission === "string" ? [permission] : permission;
-  return required.some((item) => canRead(item));
-}
+const MODULE_FLAG = {
+  reservations: "module_reservations",
+  classes: "module_classes",
+  tournaments: "module_tournaments",
+  packs: "module_packs",
+  buffet: "module_buffet",
+} as const satisfies Record<NavModule, string>;
 
 const pageNames: { [key: string]: string } = {
   "/admin": "Dashboard",
@@ -111,31 +71,40 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const [userName, setUserName] = useState<string>("");
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  
+  const [collapsed, setCollapsed] = useState(false);
+
   // Usar usePathname normalmente - Next.js debería manejarlo
   const currentPathname = usePathname();
   const { canRead, isPlatform, loading: permsLoading } = usePermissions();
   const { data: clubBrand } = useClubBrand();
-  const reservationsOn =
-    isCourtReservationsEnabledClient() && moduleOn(clubBrand, "module_reservations");
-  const navItems = [
-    ...NAV_ITEMS.filter((item) => {
-      if (item.href === "/admin/reservations") return reservationsOn;
-      if (item.href === "/admin/classes") return moduleOn(clubBrand, "module_classes");
-      if (item.href === "/admin/tournaments") return moduleOn(clubBrand, "module_tournaments");
-      if (item.href === "/admin/slot-packs") return moduleOn(clubBrand, "module_packs");
-      if (item.href === "/admin/orders" || item.href === "/admin/purchases") {
-        return moduleOn(clubBrand, "module_buffet");
+  const groups = visibleNav(NAV_GROUPS, {
+    canRead: permsLoading ? null : canRead,
+    moduleOn: (module) =>
+      moduleOn(clubBrand, MODULE_FLAG[module]) &&
+      (module !== "reservations" || isCourtReservationsEnabledClient()),
+    signageOn: isDigitalSignageEnabledClient(),
+    isPlatform,
+  });
+  const active = mounted && pathname ? activeHref(groups, pathname) : null;
+
+  useEffect(() => {
+    try {
+      setCollapsed(window.localStorage.getItem(COLLAPSED_KEY) === "1");
+    } catch {
+      // Sin almacenamiento la barra arranca abierta.
+    }
+  }, []);
+
+  function toggleCollapsed() {
+    setCollapsed((current) => {
+      try {
+        window.localStorage.setItem(COLLAPSED_KEY, current ? "0" : "1");
+      } catch {
+        // Sin almacenamiento no se recuerda el ancho.
       }
-      return true;
-    }),
-    ...(isPlatform
-      ? [{ href: "/admin/platform", label: "Complejos", icon: Building2Icon, permission: "dashboard.view" as const }]
-      : []),
-    ...(isDigitalSignageEnabledClient()
-      ? [{ href: "/admin/signage", label: "Cartelería", icon: MonitorIcon, permission: "signage.manage" as const }]
-      : []),
-  ];
+      return !current;
+    });
+  }
 
   useEffect(() => {
     setMounted(true);
@@ -243,57 +212,41 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           </Button>
         </div>
         {menuOpen && (
-          <nav className="flex flex-col gap-1 border-t bg-background px-2 py-2 md:hidden">
-            {navItems.filter((item) => permsLoading || canSeeNav(item.permission, canRead)).map((item) => {
-              const active =
-                mounted &&
-                (item.exact ? pathname === item.href : pathname.startsWith(item.href));
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-3 rounded-md px-3 py-3 text-base font-medium ${
-                    active ? "bg-muted text-foreground" : "text-muted-foreground"
-                  }`}
-                >
-                  <Icon className="h-5 w-5" />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
+          <div className="max-h-[calc(100vh-6.5rem)] overflow-y-auto border-t bg-background md:hidden">
+            <AdminNav groups={groups} active={active} variant="mobile" />
+          </div>
         )}
-
-        {/* Barra de navegación principal */}
-        <nav className="hidden h-12 items-center gap-1 border-t bg-muted/40 px-4 md:flex">
-          {navItems.filter((item) => permsLoading || canSeeNav(item.permission, canRead)).map((item) => {
-            const active =
-              mounted &&
-              (item.exact ? pathname === item.href : pathname.startsWith(item.href));
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                  active
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:bg-background/50 hover:text-foreground"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
       </header>
 
-      {/* Layout sin sidebar - solo contenido */}
-      <div className="flex flex-col sm:gap-4 sm:py-4">
-        {/* Contenido principal */}
-        <main className="flex-1 p-2 sm:px-4 sm:py-0">{children}</main>
+      <div className="flex flex-1">
+        <aside
+          className={cn(
+            "sticky top-14 hidden h-[calc(100vh-3.5rem)] shrink-0 flex-col border-r bg-background md:flex",
+            collapsed ? "w-16" : "w-60",
+          )}
+        >
+          <div className="flex-1 overflow-y-auto">
+            <AdminNav groups={groups} active={active} collapsed={collapsed} variant="sidebar" />
+          </div>
+          <div className={cn("border-t p-2", collapsed && "flex justify-center")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={cn("w-full justify-start gap-2 text-muted-foreground", collapsed && "w-auto justify-center px-2")}
+              onClick={toggleCollapsed}
+              title={collapsed ? "Mostrar el menú" : "Achicar el menú"}
+              aria-label={collapsed ? "Mostrar el menú" : "Achicar el menú"}
+            >
+              {collapsed ? <PanelLeftOpenIcon className="h-4 w-4" /> : <PanelLeftCloseIcon className="h-4 w-4" />}
+              {collapsed ? null : "Achicar"}
+            </Button>
+          </div>
+        </aside>
+
+        <div className="flex min-w-0 flex-1 flex-col sm:gap-4 sm:py-4">
+          <main className="flex-1 p-2 sm:px-4 sm:py-0">{children}</main>
+        </div>
       </div>
     </div>
   );
