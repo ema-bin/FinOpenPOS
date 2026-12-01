@@ -19,6 +19,43 @@ function duplicateUser(message: string): boolean {
   return /already|registered|exists|duplicate/i.test(message);
 }
 
+function missingPlans(error: { code?: string; message?: string }): boolean {
+  if (error.code === "42P01" || error.code === "PGRST205") return true;
+  return /plans|club_plan_assignments/i.test(error.message ?? "")
+    && /schema cache|does not exist|relation/i.test(error.message ?? "");
+}
+
+/** El alta de plataforma deja el complejo en Legacy. El Trial lo asigna el registro autogestionado. */
+export async function assignLegacyPlan(service: SupabaseClient, clubId: number, actorId: string) {
+  const { data: plan, error: planError } = await service
+    .from("plans")
+    .select("id")
+    .eq("code", "legacy")
+    .maybeSingle();
+  if (planError) {
+    throw new ClubAltaError(
+      missingPlans(planError) ? "Falta aplicar scripts/add-commercial-plans.sql en la base." : planError.message,
+      missingPlans(planError) ? 503 : 500
+    );
+  }
+  if (!plan) {
+    throw new ClubAltaError("Falta el plan Legacy. Corré scripts/add-commercial-plans.sql.", 503);
+  }
+
+  const { error } = await service.from("club_plan_assignments").insert({
+    club_id: clubId,
+    plan_id: plan.id,
+    status: "active",
+    assigned_by: actorId,
+  });
+  if (error) {
+    throw new ClubAltaError(
+      missingPlans(error) ? "Falta aplicar scripts/add-commercial-plans.sql en la base." : error.message,
+      missingPlans(error) ? 503 : 500
+    );
+  }
+}
+
 async function discardClub(service: SupabaseClient, clubId: number) {
   const { data: roles } = await service.from("roles").select("id").eq("club_id", clubId);
   const roleIds = (roles ?? []).map((role) => role.id as number);
@@ -28,6 +65,8 @@ async function discardClub(service: SupabaseClient, clubId: number) {
   await service.from("roles").delete().eq("club_id", clubId);
   await service.from("whatsapp_message_templates").delete().eq("club_id", clubId);
   await service.from("tournament_ranking_point_rules").delete().eq("club_id", clubId);
+  await service.from("club_capability_overrides").delete().eq("club_id", clubId);
+  await service.from("club_plan_assignments").delete().eq("club_id", clubId);
   await service.from("courts").delete().eq("club_id", clubId);
   await service.from("payment_methods").delete().eq("club_id", clubId);
   await service.from("user_roles").delete().eq("club_id", clubId);
@@ -77,6 +116,7 @@ export async function createClub(
   const clubId = Number(club.id);
 
   try {
+    await assignLegacyPlan(service, clubId, actorId);
     await copyRoles(service, Number(source.id), clubId, adminId, actorId);
     await copyTemplates(service, Number(source.id), clubId, adminId);
     await copyRankingRules(service, Number(source.id), clubId, input.points);
