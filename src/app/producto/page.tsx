@@ -2,40 +2,18 @@ import type { Metadata } from "next";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Space_Grotesk } from "next/font/google";
-import type { ReactNode } from "react";
-import { ChevronDownIcon, ClipboardCheckIcon, MenuIcon, SendIcon, ZapIcon } from "lucide-react";
+import { ArrowRightIcon, ChevronDownIcon, MenuIcon, SendIcon } from "lucide-react";
 import { BRAND, LOGIN_HREF, SITE_URL, signupTarget } from "./brand";
-import {
-  AUTOMATIONS,
-  AUTOMATION_MODES,
-  CUSTOMIZATION,
-  JOURNEY,
-  JOURNEY_TARGETS,
-  ORIGIN_STEPS,
-  PAINS,
-  faqFor,
-  moduleById,
-  type AutomationMode,
-} from "./content";
-import {
-  ClosureMockup,
-  ClubSettingsMockup,
-  CourtGridMockup,
-  HeroComposition,
-  PlayersMockup,
-  SignageMockup,
-  SponsorsMockup,
-  TournamentMockup,
-  WhatsAppBubble,
-  cx,
-} from "./mockups";
-import { Reveal } from "./interactive";
+import { CUSTOMIZATION, JOURNEY, ORIGIN_PROBLEMS, faqFor, moduleById } from "./content";
+import { ClubSettingsMockup, HeroComposition } from "./mockups";
 import { BrandLogo, Container, CtaLink, Eyebrow, SectionHeading, SignupCta } from "./ui";
 import "./landing.css";
 
 const ComplexMap = dynamic(() => import("./complex-map").then((mod) => mod.ComplexMap));
+const PotentialSimulator = dynamic(() => import("./potential-simulator").then((mod) => mod.PotentialSimulator));
 const ModulesExplorer = dynamic(() => import("./modules-explorer").then((mod) => mod.ModulesExplorer));
 const Ecosystem = dynamic(() => import("./interactive").then((mod) => mod.Ecosystem));
+const AutomationFlows = dynamic(() => import("./automation-flows").then((mod) => mod.AutomationFlows));
 
 const display = Space_Grotesk({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-display" });
 
@@ -66,44 +44,7 @@ const NAV_LINKS = [
   { href: "#preguntas", label: "Preguntas" },
 ];
 
-const MODE_ICONS: Record<AutomationMode, typeof ZapIcon> = {
-  auto: ZapIcon,
-  assisted: ClipboardCheckIcon,
-  send: SendIcon,
-};
-
-const DEMO_TILES: Array<{ title: string; body: string; visual: ReactNode }> = [
-  {
-    title: "Grilla de ocupación",
-    body: "Cada cancha y cada franja con su estado: cobrado, pago parcial, clase, torneo o libre.",
-    visual: <CourtGridMockup />,
-  },
-  {
-    title: "Organización de torneos",
-    body: "Zonas y horarios calculados con las restricciones de cada pareja, y playoffs con vista previa.",
-    visual: <TournamentMockup />,
-  },
-  {
-    title: "Gestión de sponsors",
-    body: "Logos que se ubican solos en los fliers de horarios, posiciones y resultados.",
-    visual: <SponsorsMockup />,
-  },
-  {
-    title: "Cartelería digital",
-    body: "Pantallas que cambian de contenido según el día y la franja horaria.",
-    visual: <SignageMockup />,
-  },
-  {
-    title: "Caja y conciliación",
-    body: "Cierre por medio de pago y cruce sugerido con la liquidación de Mercado Pago.",
-    visual: <ClosureMockup />,
-  },
-  {
-    title: "Administración de clientes",
-    body: "Una ficha por persona, con aviso de duplicados y toda su actividad en el club.",
-    visual: <PlayersMockup />,
-  },
-];
+const SECTION_Y = "py-20 lg:py-24";
 
 function SiteHeader() {
   return (
@@ -125,17 +66,17 @@ function SiteHeader() {
           </Link>
           <SignupCta className="whitespace-nowrap px-4 py-2.5 text-xs max-sm:[&>svg]:hidden sm:px-5 sm:text-sm">Probalo gratis</SignupCta>
           <details className="group relative lg:hidden">
-            <summary className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full border border-white/15 text-cc-text [&::-webkit-details-marker]:hidden">
+            <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full border border-white/15 text-cc-text [&::-webkit-details-marker]:hidden">
               <MenuIcon className="h-4 w-4" aria-hidden />
               <span className="sr-only">Abrir menú</span>
             </summary>
             <nav aria-label="Secciones" className="absolute right-0 top-12 w-56 rounded-2xl border border-white/10 bg-cc-surface p-2 shadow-2xl">
               {NAV_LINKS.map((link) => (
-                <a key={link.href} href={link.href} className="block rounded-xl px-4 py-2.5 text-sm text-cc-text hover:bg-white/[0.05]">
+                <a key={link.href} href={link.href} className="block rounded-xl px-4 py-3 text-sm text-cc-text hover:bg-white/[0.05]">
                   {link.label}
                 </a>
               ))}
-              <Link href={LOGIN_HREF} className="block rounded-xl px-4 py-2.5 text-sm text-cc-muted hover:bg-white/[0.05] sm:hidden">
+              <Link href={LOGIN_HREF} className="block rounded-xl px-4 py-3 text-sm text-cc-muted hover:bg-white/[0.05] sm:hidden">
                 Ingresar
               </Link>
             </nav>
@@ -150,34 +91,34 @@ function Hero() {
   return (
     <section id="inicio" aria-labelledby="hero-title" className="relative overflow-hidden bg-cc-ink">
       <div className="cc-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)]" />
-      <div className="pointer-events-none absolute -right-40 top-10 h-[520px] w-[520px] rounded-full bg-cc-lime/10 blur-[140px]" />
-      <Container className="relative grid items-center gap-14 pb-24 pt-14 sm:pt-20 lg:grid-cols-[1fr_1.1fr] lg:gap-12 lg:pb-32 lg:pt-20">
-        <div>
-          <Eyebrow>Creado desde adentro del pádel</Eyebrow>
-          <h1 id="hero-title" className="font-display mt-6 text-balance text-[2.5rem] font-bold leading-[1.04] tracking-tight text-cc-text sm:text-[3.4rem] xl:text-[3.9rem]">
-            Tu club es mucho más que una cancha.{" "}
-            <span className="text-cc-muted">
-              Tu sistema <span className="text-cc-lime">también</span> debería serlo.
-            </span>
-          </h1>
-          <p className="mt-7 max-w-xl text-pretty text-lg leading-relaxed text-cc-muted sm:text-xl">
+      <div className="pointer-events-none absolute -right-40 top-40 h-[560px] w-[560px] rounded-full bg-cc-lime/10 blur-[140px]" />
+      <Container className="relative pb-20 pt-14 sm:pt-20 lg:pb-24">
+        <Eyebrow>La plataforma integral de gestión para complejos de pádel</Eyebrow>
+        <h1 id="hero-title" className="font-display mt-6 text-[2.35rem] font-bold leading-[1.04] tracking-tight sm:text-[3.25rem] lg:text-[3.6rem] xl:text-[3.9rem]">
+          <span className="block text-cc-text">Tu club es mucho más que una cancha.</span>
+          <span className="block text-cc-lime">Tu sistema también debería serlo.</span>
+        </h1>
+        <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end lg:gap-16">
+          <p className="max-w-2xl text-pretty text-lg leading-relaxed text-cc-muted sm:text-xl">
             Gestioná todo tu complejo desde una sola plataforma. Simplificá la operación, aprovechá cada espacio y descubrí nuevas oportunidades para hacer crecer tu club.
           </p>
-          <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-            <SignupCta>Probalo gratis</SignupCta>
-            <CtaLink href="#complejo" variant="outline-dark" arrow={false}>
-              Descubrí cómo funciona
-              <ChevronDownIcon className="h-4 w-4" aria-hidden />
-            </CtaLink>
+          <div>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <SignupCta>Probalo gratis</SignupCta>
+              <CtaLink href="#complejo" variant="outline-dark" arrow={false}>
+                Descubrí cómo funciona
+                <ChevronDownIcon className="h-4 w-4" aria-hidden />
+              </CtaLink>
+            </div>
+            <p className="mt-4 text-sm text-cc-muted">Acceso inicial gratuito para complejos de pádel de Argentina.</p>
           </div>
-          <p className="mt-5 text-sm text-cc-muted">Acceso inicial gratuito para complejos de pádel de Argentina.</p>
         </div>
-        <div className="relative lg:pl-6">
+        <div className="mt-12 lg:mt-16">
           <HeroComposition />
         </div>
       </Container>
       <div className="relative border-y border-white/[0.06] bg-cc-deep">
-        <Container className="grid grid-cols-2 divide-white/[0.06] py-6 text-sm sm:grid-cols-4 sm:divide-x">
+        <Container className="grid grid-cols-2 divide-white/[0.06] py-5 text-sm sm:grid-cols-4 sm:divide-x">
           {[
             ["12 módulos", "integrados entre sí"],
             ["Una ficha", "por cliente en todo el club"],
@@ -195,85 +136,49 @@ function Hero() {
   );
 }
 
-function Story() {
+function Origin() {
   return (
-    <section id="historia" aria-labelledby="historia-title" className="relative overflow-hidden bg-cc-paper py-24 text-cc-ink sm:py-32">
+    <section id="historia" aria-labelledby="historia-title" className={`relative overflow-hidden bg-cc-paper text-cc-ink ${SECTION_Y}`}>
       <div className="cc-grid-light pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_70%)]" />
-      <Container className="relative grid gap-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-20">
+      <Container className="relative grid items-start gap-12 lg:grid-cols-2 lg:gap-16">
         <div>
-          <SectionHeading id="historia-title" tone="light" eyebrow="Nuestra historia" title="No lo imaginamos desde una oficina. Lo construimos desde una cancha." />
-          <div className="mt-8 space-y-5 text-lg leading-relaxed text-cc-slate">
+          <SectionHeading id="historia-title" tone="light" eyebrow={`Nacido en ${BRAND.originClub}`} title="No lo imaginamos desde una oficina. Lo construimos desde una cancha." />
+          <p className="font-display mt-8 text-2xl font-bold tracking-tight">Cada funcionalidad tiene una razón de existir.</p>
+          <div className="mt-4 space-y-4 text-lg leading-relaxed text-cc-slate">
             <p>
-              {BRAND.name} nació dentro de <strong className="font-semibold text-cc-ink">{BRAND.originClub}</strong>, un complejo de pádel de {BRAND.originPlace}. No empezó como un producto: empezó como la respuesta a lo que el club necesitaba resolver cada día.
+              No nació de una lista de requisitos imaginados. Nació de gestionar turnos, organizar torneos, administrar clases, controlar ingresos, gestionar publicidad y buscar nuevas
+              oportunidades para un club real, en {BRAND.originPlace}.
             </p>
-            <p>
-              Primero fue la grilla de turnos. Después, el torneo que había que organizar, la caja que había que cerrar, los cobros por Mercado Pago, los sponsors y las pantallas del bar. Cada necesidad se convirtió en un módulo, y cada módulo se conectó con los anteriores.
-            </p>
+            <p>Cada problema dio lugar a una solución. Y todas esas soluciones terminaron conectadas en una misma plataforma.</p>
           </div>
-          <figure className="mt-12 border-l-4 border-cc-lime pl-6">
-            <blockquote className="font-display text-2xl font-bold leading-snug tracking-tight text-cc-ink sm:text-3xl">
+          <figure className="mt-10 border-l-4 border-cc-lime pl-6">
+            <blockquote className="font-display text-xl font-bold leading-snug tracking-tight sm:text-2xl">
               “No desarrollamos funcionalidades simplemente para tenerlas. Las desarrollamos porque las necesitábamos.”
             </blockquote>
           </figure>
         </div>
 
-        <Reveal>
-          <div className="relative rounded-[2rem] bg-cc-ink p-6 text-cc-text sm:p-10">
-            <div className="cc-court-lines pointer-events-none absolute inset-0 rounded-[2rem] opacity-60" />
-            <div className="relative grid grid-cols-[1fr_auto_1fr] gap-x-4 text-[11px] font-bold uppercase tracking-[0.2em] text-cc-muted">
-              <span>La necesidad</span>
-              <span />
-              <span className="text-right">La solución</span>
-            </div>
-            <ol className="relative mt-6 space-y-5">
-              {ORIGIN_STEPS.map((step, index) => (
-                <li key={step.need} className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-4">
-                  <p className="text-sm leading-snug text-cc-muted">{step.need}</p>
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full border border-cc-lime/40 bg-cc-ink text-xs font-bold tabular-nums text-cc-lime">
-                    {index + 1}
-                  </span>
-                  <p className="text-right text-sm font-semibold leading-snug text-cc-text">{step.answer}</p>
-                </li>
-              ))}
-            </ol>
-            <p className="font-display relative mt-10 border-t border-white/10 pt-6 text-lg font-bold leading-snug text-cc-text">
-              {BRAND.concept}
-            </p>
+        <div className="relative rounded-[2rem] bg-cc-ink p-6 text-cc-text sm:p-8">
+          <div className="cc-court-lines pointer-events-none absolute inset-0 rounded-[2rem] opacity-50" />
+          <div className="relative hidden grid-cols-[1fr_1.5rem_1fr] gap-x-4 text-[11px] font-bold uppercase tracking-[0.2em] sm:grid">
+            <span className="text-cc-muted">El problema en el club</span>
+            <span />
+            <span className="text-cc-lime">La solución</span>
           </div>
-        </Reveal>
-      </Container>
-    </section>
-  );
-}
-
-function Pains() {
-  return (
-    <section id="problemas" aria-labelledby="problemas-title" className="bg-cc-ink py-24 sm:py-32">
-      <Container>
-        <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
-          <div className="lg:sticky lg:top-28 lg:self-start">
-            <SectionHeading
-              id="problemas-title"
-              eyebrow="El día a día"
-              title="Un complejo tiene muchas partes en movimiento."
-              lead="Si gestionás un club, conocés esta lista. No es falta de orden: cada área suele funcionar con su propia herramienta, y unirlas lleva tiempo."
-            />
-          </div>
-          <ol className="divide-y divide-white/[0.07] border-y border-white/[0.07]">
-            {PAINS.map((pain, index) => (
-              <li key={pain.title} className="grid gap-2 py-7 sm:grid-cols-[4rem_1fr] sm:gap-6">
-                <span className="font-display text-sm font-bold tabular-nums text-cc-lime">{String(index + 1).padStart(2, "0")}</span>
-                <div>
-                  <h3 className="font-display text-xl font-bold text-cc-text sm:text-2xl">{pain.title}</h3>
-                  <p className="mt-2 max-w-xl leading-relaxed text-cc-muted">{pain.body}</p>
-                </div>
+          <ol className="relative divide-y divide-white/[0.08] sm:mt-4">
+            {ORIGIN_PROBLEMS.map((item) => (
+              <li key={item.problem} className="grid gap-1.5 py-4 sm:grid-cols-[1fr_1.5rem_1fr] sm:items-center sm:gap-x-4">
+                <p className="text-sm leading-snug text-cc-muted">{item.problem}</p>
+                <ArrowRightIcon className="hidden h-4 w-4 text-cc-lime sm:block" aria-hidden />
+                <p className="text-sm font-semibold leading-snug text-cc-text">
+                  <span className="sr-only">Solución: </span>
+                  {item.solution}
+                </p>
               </li>
             ))}
           </ol>
+          <p className="font-display relative mt-4 border-t border-white/10 pt-5 text-lg font-bold leading-snug">{BRAND.concept}</p>
         </div>
-        <p className="font-display mx-auto mt-16 max-w-3xl text-center text-2xl font-bold leading-snug text-cc-text sm:text-3xl">
-          {BRAND.name} reúne todas esas partes en un mismo sistema, <span className="text-cc-lime">para que tu equipo trabaje sobre la misma información.</span>
-        </p>
       </Container>
     </section>
   );
@@ -281,17 +186,43 @@ function Pains() {
 
 function Complex() {
   return (
-    <section id="complejo" aria-labelledby="complejo-title" className="bg-cc-mist py-24 sm:py-32">
-      <Container>
+    <section id="complejo" aria-labelledby="complejo-title" className={`relative overflow-hidden bg-cc-ink ${SECTION_Y}`}>
+      <div className="cc-grid pointer-events-none absolute inset-0 opacity-50 [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_70%)]" />
+      <Container wide className="relative">
         <SectionHeading
           id="complejo-title"
-          tone="light"
           eyebrow="El complejo"
           title="Cada espacio. Una oportunidad."
-          lead="Recorré un complejo y elegí cada área para ver qué podés hacer desde la plataforma y cómo ayuda a aprovecharla mejor."
+          lead="Recorré un complejo como el tuyo. Elegí un espacio y descubrí qué oportunidad tiene, qué problema resuelve y cómo se ve en la plataforma."
         />
-        <div className="mt-12 sm:mt-16">
+        <div className="mt-10 sm:mt-14">
           <ComplexMap />
+        </div>
+        <div className="mt-14 flex flex-col items-start justify-between gap-6 rounded-[2rem] border border-cc-lime/25 bg-cc-surface/70 p-6 sm:flex-row sm:items-center sm:p-8">
+          <div>
+            <p className="font-display text-2xl font-bold text-cc-text">¿Cuántas de estas oportunidades tiene tu club?</p>
+            <p className="mt-1 text-cc-muted">Empezá gratis y descubrilo en tu propio complejo.</p>
+          </div>
+          <SignupCta className="shrink-0">Probalo gratis</SignupCta>
+        </div>
+      </Container>
+    </section>
+  );
+}
+
+function Simulator() {
+  return (
+    <section id="simulador" aria-labelledby="simulador-title" className={`bg-cc-mist text-cc-ink ${SECTION_Y}`}>
+      <Container>
+        <SectionHeading
+          id="simulador-title"
+          tone="light"
+          eyebrow="Simulador"
+          title="¿Cuánto vale aprovechar cada espacio?"
+          lead="Jugá con los números de tu club: turnos que hoy quedan libres y espacios que podés ofrecerles a tus sponsors."
+        />
+        <div className="mt-10 sm:mt-12">
+          <PotentialSimulator />
         </div>
       </Container>
     </section>
@@ -300,15 +231,15 @@ function Complex() {
 
 function Modules() {
   return (
-    <section id="modulos" aria-labelledby="modulos-title" className="bg-cc-ink py-24 sm:py-32">
+    <section id="modulos" aria-labelledby="modulos-title" className={`bg-cc-ink ${SECTION_Y}`}>
       <Container>
         <SectionHeading
           id="modulos-title"
           eyebrow="Módulos"
           title="Todo lo que tu club necesita, en cuatro áreas."
-          lead="Activá solo lo que usás hoy y sumá el resto cuando lo necesites. Todos los módulos comparten los mismos clientes, la misma grilla y la misma caja."
+          lead="Activá solo lo que usás hoy y sumá el resto cuando lo necesites."
         />
-        <div className="mt-12 sm:mt-16">
+        <div className="mt-10 sm:mt-14">
           <ModulesExplorer />
         </div>
       </Container>
@@ -318,62 +249,44 @@ function Modules() {
 
 function Integration() {
   return (
-    <section id="integracion" aria-labelledby="integracion-title" className="bg-cc-paper py-24 text-cc-ink sm:py-32">
+    <section id="integracion" aria-labelledby="integracion-title" className={`bg-cc-paper text-cc-ink ${SECTION_Y}`}>
       <Container>
         <SectionHeading
           id="integracion-title"
           tone="light"
           eyebrow="Integración"
           title="Un mismo cliente. Un mismo sistema."
-          lead="Seguí una semana de una jugadora en el club. Cada cosa que hace queda registrada una sola vez y llega sola adonde tiene que llegar."
+          lead="Lo que pasa en un área llega sola a las demás: la ficha del cliente, la caja y el dashboard se actualizan sin cargar nada dos veces."
         />
 
-        <div className="mt-14 rounded-[2rem] border border-cc-ink/10 bg-white p-6 sm:p-10">
-          <div className="flex items-center justify-between gap-4">
-            <p className="font-display text-lg font-bold">Martina, jugadora de 6ta</p>
-            <span className="rounded-full bg-cc-mist px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-cc-slate">Recorrido ilustrativo</span>
-          </div>
-          <ol className="relative mt-8 grid gap-6 lg:grid-cols-5 lg:gap-4">
-            <span className="absolute left-5 top-5 hidden h-[calc(100%-2.5rem)] w-px bg-cc-ink/10 max-lg:block" aria-hidden />
-            <span className="absolute left-5 right-5 top-5 hidden h-px bg-gradient-to-r from-cc-lime-deep/60 via-cc-lime-deep/30 to-cc-lime-deep/60 lg:block" aria-hidden />
-            {JOURNEY.map((step) => {
-              const entry = moduleById(step.id);
-              return (
-                <li key={step.id} className="relative flex gap-4 lg:flex-col lg:gap-0">
-                  <span className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cc-ink text-cc-lime ring-4 ring-white">
-                    <entry.icon className="h-4 w-4" aria-hidden />
-                  </span>
-                  <div className="lg:mt-5">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-cc-lime-deep">{step.moment}</p>
-                    <p className="font-display mt-1 font-bold leading-snug">{step.title}</p>
-                    <p className="mt-1.5 text-sm leading-relaxed text-cc-slate">{step.detail}</p>
-                    <p className="mt-2 text-xs font-semibold text-cc-ink/70">{entry.name}</p>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-          <div className="mt-10 flex items-center gap-3 text-xs font-bold uppercase tracking-[0.2em] text-cc-slate" aria-hidden>
-            <span className="h-px flex-1 bg-cc-ink/10" />
-            Todo converge en
-            <span className="h-px flex-1 bg-cc-ink/10" />
-          </div>
-          <ul className="mt-6 grid gap-3 md:grid-cols-3">
-            {JOURNEY_TARGETS.map((target) => (
-              <li key={target.title} className="rounded-2xl bg-cc-ink p-5 text-cc-text">
-                <p className="font-display font-bold text-cc-lime">{target.title}</p>
-                <p className="mt-1.5 text-sm leading-relaxed text-cc-muted">{target.body}</p>
-              </li>
-            ))}
-          </ul>
+        <div className="mt-12 flex items-center gap-3">
+          <p className="font-display text-lg font-bold">Una semana de Martina, jugadora de 6ta</p>
+          <span className="rounded-full bg-cc-mist px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-cc-slate">Ilustrativo</span>
         </div>
+        <ol className="relative mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-5 lg:gap-4">
+          <span className="absolute left-5 right-5 top-5 hidden h-px bg-cc-lime-deep/40 lg:block" aria-hidden />
+          {JOURNEY.map((step) => {
+            const entry = moduleById(step.id);
+            return (
+              <li key={step.id} className="relative flex gap-4 lg:flex-col lg:gap-0">
+                <span className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cc-ink text-cc-lime ring-4 ring-cc-paper">
+                  <entry.icon className="h-4 w-4" aria-hidden />
+                </span>
+                <div className="lg:mt-4">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-cc-lime-deep">
+                    {step.moment} · {entry.name}
+                  </p>
+                  <p className="font-display mt-1 font-bold leading-snug">{step.title}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-cc-slate">{step.detail}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
 
-        <div className="mt-20">
-          <h3 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Explorá cómo se relacionan los módulos</h3>
-          <p className="mt-2 max-w-2xl text-cc-slate">Elegí un módulo para ver con cuáles comparte información y para qué.</p>
-          <div className="mt-10">
-            <Ecosystem />
-          </div>
+        <h3 className="font-display mt-16 text-2xl font-bold tracking-tight">Explorá cómo se conectan los módulos</h3>
+        <div className="mt-8">
+          <Ecosystem />
         </div>
       </Container>
     </section>
@@ -381,79 +294,22 @@ function Integration() {
 }
 
 function Automations() {
-  const modes = Object.keys(AUTOMATION_MODES) as AutomationMode[];
   return (
-    <section id="automatizaciones" aria-labelledby="automatizaciones-title" className="bg-cc-ink py-24 sm:py-32">
+    <section id="automatizaciones" aria-labelledby="automatizaciones-title" className={`bg-cc-ink ${SECTION_Y}`}>
       <Container>
         <SectionHeading
           id="automatizaciones-title"
           eyebrow="Automatizaciones"
           title="Que tu equipo se ocupe del club. Que el sistema se ocupe de las tareas repetitivas."
-          lead="Estas son las tareas que la plataforma resuelve hoy. Te mostramos con claridad cuáles corren solas y cuáles te esperan para que las revises o las envíes."
+          lead="Así funcionan hoy. Elegí un proceso para ver qué hace el sistema solo y en qué momento decidís vos."
         />
-        <div className="mt-14 grid gap-5 lg:grid-cols-3">
-          {modes.map((mode) => {
-            const Icon = MODE_ICONS[mode];
-            const items = AUTOMATIONS.filter((item) => item.mode === mode);
-            return (
-              <div key={mode} className={cx("flex flex-col rounded-[1.75rem] border p-6 sm:p-7", mode === "auto" ? "border-cc-lime/40 bg-cc-surface" : "border-white/[0.08] bg-cc-deep")}>
-                <div className="flex items-center gap-3">
-                  <span className={cx("flex h-10 w-10 items-center justify-center rounded-xl", mode === "auto" ? "bg-cc-lime text-cc-ink" : "bg-white/[0.07] text-cc-lime")}>
-                    <Icon className="h-5 w-5" aria-hidden />
-                  </span>
-                  <div>
-                    <h3 className="font-display text-lg font-bold text-cc-text">{AUTOMATION_MODES[mode].label}</h3>
-                    <p className="text-sm text-cc-muted">{AUTOMATION_MODES[mode].body}</p>
-                  </div>
-                </div>
-                <ul className="mt-6 space-y-5">
-                  {items.map((item) => (
-                    <li key={item.title} className="border-t border-white/[0.07] pt-5">
-                      <p className="font-semibold text-cc-text">{item.title}</p>
-                      <p className="mt-1.5 text-sm leading-relaxed text-cc-muted">{item.body}</p>
-                    </li>
-                  ))}
-                </ul>
-                {mode === "send" && (
-                  <div className="mt-auto flex justify-end pt-8" role="img" aria-label="Ejemplo ilustrativo de invitación a un torneo lista para enviar por WhatsApp.">
-                    <WhatsAppBubble time="10:02" lines={["Hola Martina! Ya está abierta la inscripción al *torneo de 6ta*. Cupos limitados. Te anotás?"]} />
-                  </div>
-                )}
-              </div>
-            );
-          })}
+        <div className="mt-10 sm:mt-14">
+          <AutomationFlows />
         </div>
-      </Container>
-    </section>
-  );
-}
-
-function ProductTour() {
-  return (
-    <section id="producto" aria-labelledby="producto-title" className="bg-cc-paper py-24 text-cc-ink sm:py-32">
-      <Container>
-        <SectionHeading
-          id="producto-title"
-          tone="light"
-          eyebrow="El producto"
-          title="Así se ve por dentro."
-          lead="Pantallas representativas de funciones disponibles hoy en la plataforma. Los nombres y las cifras son ilustrativos."
-        />
-        <div className="mt-14 grid gap-5 lg:grid-cols-2">
-          {DEMO_TILES.map((tile, index) => (
-            <Reveal key={tile.title} delay={(index % 2) * 100}>
-              <article className="flex h-full flex-col rounded-[1.75rem] border border-cc-ink/10 bg-white p-4 sm:p-6">
-                <div className="px-2 pt-1">
-                  <h3 className="font-display text-xl font-bold">{tile.title}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-cc-slate">{tile.body}</p>
-                </div>
-                <div className="mt-5 flex flex-1 items-center rounded-2xl bg-cc-ink p-3 sm:p-5">
-                  <div className="w-full">{tile.visual}</div>
-                </div>
-              </article>
-            </Reveal>
-          ))}
-        </div>
+        <p className="mt-8 flex items-start gap-3 text-sm leading-relaxed text-cc-muted">
+          <SendIcon className="mt-0.5 h-4 w-4 shrink-0 text-cc-lime" aria-hidden />
+          Además, invitaciones a torneos, turnos libres, recordatorios de deuda y cuotas quedan redactados con el nombre y el detalle, listos para WhatsApp. El envío lo hacés vos.
+        </p>
       </Container>
     </section>
   );
@@ -461,27 +317,28 @@ function ProductTour() {
 
 function Customization() {
   return (
-    <section id="personalizacion" aria-labelledby="personalizacion-title" className="bg-cc-ink py-24 sm:py-32">
-      <Container className="grid items-center gap-14 lg:grid-cols-2 lg:gap-20">
+    <section id="personalizacion" aria-labelledby="personalizacion-title" className={`bg-cc-paper text-cc-ink ${SECTION_Y}`}>
+      <Container className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
         <div>
           <SectionHeading
             id="personalizacion-title"
+            tone="light"
             eyebrow="Personalización"
             title="Tu club. Tu forma de trabajar."
-            lead="Cada complejo funciona distinto. La plataforma se configura según tus canchas, tus horarios, tu marca y tu equipo."
+            lead="La plataforma se adapta a tus canchas, tus horarios, tu marca y tu equipo."
           />
-          <dl className="mt-10 divide-y divide-white/[0.07] border-y border-white/[0.07]">
+          <ul className="mt-8 grid gap-x-8 gap-y-5 sm:grid-cols-2">
             {CUSTOMIZATION.map((item) => (
-              <div key={item.title} className="grid gap-1 py-5 sm:grid-cols-[10rem_1fr] sm:gap-6">
-                <dt className="font-display font-bold text-cc-lime">{item.title}</dt>
-                <dd className="leading-relaxed text-cc-muted">{item.body}</dd>
-              </div>
+              <li key={item.title} className="border-t border-cc-ink/10 pt-4">
+                <p className="font-display font-bold">{item.title}</p>
+                <p className="mt-1 text-sm leading-relaxed text-cc-slate">{item.body}</p>
+              </li>
             ))}
-          </dl>
+          </ul>
         </div>
-        <Reveal>
+        <div className="rounded-[2rem] bg-cc-ink p-3 sm:p-5">
           <ClubSettingsMockup />
-        </Reveal>
+        </div>
       </Container>
     </section>
   );
@@ -490,7 +347,7 @@ function Customization() {
 function Launch() {
   const target = signupTarget();
   return (
-    <section id="empezar" aria-labelledby="empezar-title" className="bg-cc-ink pb-24 sm:pb-32">
+    <section id="empezar" aria-labelledby="empezar-title" className="bg-cc-ink py-16 sm:py-24">
       <Container>
         <div className="relative overflow-hidden rounded-[2.5rem] bg-cc-lime px-6 py-16 text-cc-ink sm:px-14 sm:py-20">
           <div className="pointer-events-none absolute inset-0 opacity-[0.12] [background-image:linear-gradient(90deg,transparent_calc(50%-1px),rgba(11,16,24,0.35)_calc(50%-1px),rgba(11,16,24,0.35)_calc(50%+1px),transparent_calc(50%+1px)),linear-gradient(transparent_calc(50%-1px),rgba(11,16,24,0.35)_calc(50%-1px),rgba(11,16,24,0.35)_calc(50%+1px),transparent_calc(50%+1px))]" />
@@ -533,18 +390,15 @@ function Launch() {
 function Faq() {
   const items = faqFor(signupTarget().mode);
   return (
-    <section id="preguntas" aria-labelledby="preguntas-title" className="bg-cc-paper py-24 text-cc-ink sm:py-32">
+    <section id="preguntas" aria-labelledby="preguntas-title" className={`bg-cc-paper text-cc-ink ${SECTION_Y}`}>
       <Container className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
         <div className="lg:sticky lg:top-28 lg:self-start">
           <SectionHeading id="preguntas-title" tone="light" eyebrow="Preguntas frecuentes" title="Lo que conviene saber antes de empezar." />
-          <div className="mt-8">
-            <SignupCta variant="ink">Crear mi club gratis</SignupCta>
-          </div>
         </div>
         <div className="divide-y divide-cc-ink/10 border-y border-cc-ink/10">
           {items.map((item) => (
             <details key={item.q} className="group py-1">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-lg py-5 text-lg font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cc-lime-deep/30 [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-lg py-4 text-lg font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cc-lime-deep/30 [&::-webkit-details-marker]:hidden">
                 {item.q}
                 <ChevronDownIcon className="h-5 w-5 shrink-0 text-cc-slate transition-transform group-open:rotate-180" aria-hidden />
               </summary>
@@ -605,13 +459,12 @@ export default function ProductPage() {
       <SiteHeader />
       <div id="contenido">
         <Hero />
-        <Story />
-        <Pains />
+        <Origin />
         <Complex />
+        <Simulator />
         <Modules />
         <Integration />
         <Automations />
-        <ProductTour />
         <Customization />
         <Launch />
         <Faq />

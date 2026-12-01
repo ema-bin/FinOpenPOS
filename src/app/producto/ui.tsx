@@ -23,8 +23,8 @@ export function BrandLogo({ tone = "dark" }: { tone?: "dark" | "light" }) {
   );
 }
 
-export function Container({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx("mx-auto w-full max-w-7xl px-5 sm:px-8", className)}>{children}</div>;
+export function Container({ children, className, wide = false }: { children: ReactNode; className?: string; wide?: boolean }) {
+  return <div className={cx("mx-auto w-full px-5 sm:px-8", wide ? "max-w-[90rem]" : "max-w-7xl", className)}>{children}</div>;
 }
 
 export function Eyebrow({ children, tone = "dark" }: { children: ReactNode; tone?: "dark" | "light" }) {
