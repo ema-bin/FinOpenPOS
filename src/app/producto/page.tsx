@@ -6,6 +6,7 @@ import { ArrowRightIcon, ChevronDownIcon, MenuIcon, SendIcon } from "lucide-reac
 import { BRAND, LOGIN_HREF, SITE_URL, signupTarget } from "./brand";
 import { CUSTOMIZATION, JOURNEY, ORIGIN_PROBLEMS, faqFor, moduleById } from "./content";
 import { ClubSettingsMockup, HeroComposition } from "./mockups";
+import { OperationComparison } from "./operation-comparison";
 import { BrandLogo, Container, CtaLink, Eyebrow, SectionHeading, SignupCta } from "./ui";
 import "./landing.css";
 
@@ -100,7 +101,7 @@ function Hero() {
         </h1>
         <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end lg:gap-16">
           <p className="max-w-2xl text-pretty text-lg leading-relaxed text-cc-muted sm:text-xl">
-            Gestioná todo tu complejo desde una sola plataforma. Simplificá la operación, aprovechá cada espacio y descubrí nuevas oportunidades para hacer crecer tu club.
+            Gestioná todo tu complejo desde una sola plataforma, sin herramientas sueltas. Aprovechá cada espacio y sumá actividades a medida que el club crece.
           </p>
           <div>
             <div className="flex flex-col gap-3 sm:flex-row">
@@ -144,13 +145,10 @@ function Origin() {
         <div>
           <SectionHeading id="historia-title" tone="light" eyebrow={`Nacido en ${BRAND.originClub}`} title="No lo imaginamos desde una oficina. Lo construimos desde una cancha." />
           <p className="font-display mt-8 text-2xl font-bold tracking-tight">Cada funcionalidad tiene una razón de existir.</p>
-          <div className="mt-4 space-y-4 text-lg leading-relaxed text-cc-slate">
-            <p>
-              No nació de una lista de requisitos imaginados. Nació de gestionar turnos, organizar torneos, administrar clases, controlar ingresos, gestionar publicidad y buscar nuevas
-              oportunidades para un club real, en {BRAND.originPlace}.
-            </p>
-            <p>Cada problema dio lugar a una solución. Y todas esas soluciones terminaron conectadas en una misma plataforma.</p>
-          </div>
+          <p className="mt-4 text-lg leading-relaxed text-cc-slate">
+            {BRAND.name} no nació de imaginar cómo debería funcionar un club de pádel. Nació de gestionarlo todos los días en {BRAND.originPlace}. Y sigue evolucionando con cada nueva
+            necesidad.
+          </p>
           <figure className="mt-10 border-l-4 border-cc-lime pl-6">
             <blockquote className="font-display text-xl font-bold leading-snug tracking-tight sm:text-2xl">
               “No desarrollamos funcionalidades simplemente para tenerlas. Las desarrollamos porque las necesitábamos.”
@@ -160,7 +158,7 @@ function Origin() {
 
         <div className="relative rounded-[2rem] bg-cc-ink p-6 text-cc-text sm:p-8">
           <div className="cc-court-lines pointer-events-none absolute inset-0 rounded-[2rem] opacity-50" />
-          <div className="relative hidden grid-cols-[1fr_1.5rem_1fr] gap-x-4 text-[11px] font-bold uppercase tracking-[0.2em] sm:grid">
+          <div className="relative hidden grid-cols-[1fr_1.5rem_1fr] gap-x-4 text-xs font-bold uppercase tracking-[0.18em] sm:grid">
             <span className="text-cc-muted">El problema en el club</span>
             <span />
             <span className="text-cc-lime">La solución</span>
@@ -218,8 +216,8 @@ function Simulator() {
           id="simulador-title"
           tone="light"
           eyebrow="Simulador"
-          title="¿Cuánto vale aprovechar cada espacio?"
-          lead="Jugá con los números de tu club: turnos que hoy quedan libres y espacios que podés ofrecerles a tus sponsors."
+          title="¿Cuánto potencial tiene tu club?"
+          lead="Un ejemplo conservador para empezar. Ajustalo a los turnos que hoy quedan libres y a los espacios que podés ofrecerles a tus sponsors."
         />
         <div className="mt-10 sm:mt-12">
           <PotentialSimulator />
@@ -237,7 +235,7 @@ function Modules() {
           id="modulos-title"
           eyebrow="Módulos"
           title="Todo lo que tu club necesita, en cuatro áreas."
-          lead="Activá solo lo que usás hoy y sumá el resto cuando lo necesites."
+          lead="Empezá con lo que usás hoy y sumá actividades cuando el club crezca, sin cambiar de plataforma."
         />
         <div className="mt-10 sm:mt-14">
           <ModulesExplorer />
@@ -256,12 +254,12 @@ function Integration() {
           tone="light"
           eyebrow="Integración"
           title="Un mismo cliente. Un mismo sistema."
-          lead="Lo que pasa en un área llega sola a las demás: la ficha del cliente, la caja y el dashboard se actualizan sin cargar nada dos veces."
+          lead="La ficha de cada cliente se actualiza sola en turnos, packs, torneos, clases y cantina, sin cargarla otra vez."
         />
 
         <div className="mt-12 flex items-center gap-3">
           <p className="font-display text-lg font-bold">Una semana de Martina, jugadora de 6ta</p>
-          <span className="rounded-full bg-cc-mist px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-cc-slate">Ilustrativo</span>
+          <span className="rounded-full bg-cc-mist px-3 py-1 text-xs font-semibold uppercase tracking-wider text-cc-slate">Ilustrativo</span>
         </div>
         <ol className="relative mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-5 lg:gap-4">
           <span className="absolute left-5 right-5 top-5 hidden h-px bg-cc-lime-deep/40 lg:block" aria-hidden />
@@ -273,7 +271,7 @@ function Integration() {
                   <entry.icon className="h-4 w-4" aria-hidden />
                 </span>
                 <div className="lg:mt-4">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-cc-lime-deep">
+                  <p className="text-xs font-bold uppercase tracking-wider text-cc-lime-deep">
                     {step.moment} · {entry.name}
                   </p>
                   <p className="font-display mt-1 font-bold leading-snug">{step.title}</p>
@@ -284,10 +282,15 @@ function Integration() {
           })}
         </ol>
 
-        <h3 className="font-display mt-16 text-2xl font-bold tracking-tight">Explorá cómo se conectan los módulos</h3>
-        <div className="mt-8">
-          <Ecosystem />
-        </div>
+        <details className="group mt-12 rounded-[1.75rem] border border-cc-ink/10 bg-white">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-[1.75rem] px-5 py-4 font-display text-lg font-bold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cc-lime-deep/30 sm:px-6 [&::-webkit-details-marker]:hidden">
+            Ver cómo se conecta cada módulo
+            <ChevronDownIcon className="h-5 w-5 shrink-0 text-cc-slate transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+          </summary>
+          <div className="px-3 pb-6 sm:px-6">
+            <Ecosystem />
+          </div>
+        </details>
       </Container>
     </section>
   );
@@ -300,7 +303,7 @@ function Automations() {
         <SectionHeading
           id="automatizaciones-title"
           eyebrow="Automatizaciones"
-          title="Que tu equipo se ocupe del club. Que el sistema se ocupe de las tareas repetitivas."
+          title="Menos tiempo administrando. Más tiempo haciendo crecer tu club."
           lead="Así funcionan hoy. Elegí un proceso para ver qué hace el sistema solo y en qué momento decidís vos."
         />
         <div className="mt-10 sm:mt-14">
@@ -460,6 +463,7 @@ export default function ProductPage() {
       <div id="contenido">
         <Hero />
         <Origin />
+        <OperationComparison />
         <Complex />
         <Simulator />
         <Modules />
