@@ -9,15 +9,19 @@ type FieldKey = "courts" | "extraSlots" | "slotPrice" | "days" | "sponsors" | "s
 
 const FIELDS: Array<{ key: FieldKey; label: string; min: number; max: number; step: number; format: (value: number) => string }> = [
   { key: "courts", label: "Canchas", min: 1, max: 30, step: 1, format: (value) => number.format(value) },
-  { key: "extraSlots", label: "Turnos adicionales por cancha y por día", min: 0, max: 6, step: 0.5, format: (value) => number.format(value) },
+  { key: "extraSlots", label: "Turnos adicionales por cancha y por día", min: 0, max: 4, step: 0.5, format: (value) => number.format(value) },
   { key: "slotPrice", label: "Precio por turno", min: 0, max: 100000, step: 1000, format: (value) => money.format(value) },
   { key: "days", label: "Días de actividad por mes", min: 1, max: 31, step: 1, format: (value) => number.format(value) },
   { key: "sponsors", label: "Espacios publicitarios comercializados", min: 0, max: 30, step: 1, format: (value) => number.format(value) },
   { key: "sponsorFee", label: "Abono mensual por sponsor", min: 0, max: 300000, step: 5000, format: (value) => money.format(value) },
 ];
 
-/** Valores de ejemplo para arrancar; no representan a ningún club. */
-const EXAMPLE: Record<FieldKey, number> = { courts: 4, extraSlots: 1, slotPrice: 20000, days: 26, sponsors: 4, sponsorFee: 30000 };
+/**
+ * Punto de partida conservador e ilustrativo, no los números de ningún club:
+ * 4 canchas, medio turno extra por cancha y por día, 20 días y 2 sponsors.
+ * 4 × 0,5 × $15.000 × 20 = $600.000 en turnos; 2 × $20.000 = $40.000 en publicidad.
+ */
+const EXAMPLE: Record<FieldKey, number> = { courts: 4, extraSlots: 0.5, slotPrice: 15000, days: 20, sponsors: 2, sponsorFee: 20000 };
 
 export function PotentialSimulator() {
   const [values, setValues] = useState(EXAMPLE);
@@ -36,7 +40,7 @@ export function PotentialSimulator() {
           return (
             <div key={field.key}>
               <div className="flex items-baseline justify-between gap-3">
-                <label htmlFor={id} className="text-sm font-semibold leading-snug text-cc-ink">
+                <label htmlFor={id} className="min-w-0 text-sm font-semibold leading-snug text-cc-ink">
                   {field.label}
                 </label>
                 <output htmlFor={id} className="font-display shrink-0 text-lg font-bold tabular-nums text-cc-ink">

@@ -74,6 +74,16 @@ html:has(.cc-landing) {
   animation: cc-dash 1.6s linear infinite;
 }
 
+@keyframes cc-flow {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+.cc-flow {
+  animation: cc-flow 3.2s linear infinite;
+}
+
 .cc-ticker {
   animation: cc-ticker 45s linear infinite;
 }
@@ -86,6 +96,7 @@ html:has(.cc-landing) {
   .cc-float,
   .cc-pulse,
   .cc-dash,
+  .cc-flow,
   .cc-ticker {
     animation: none;
   }
