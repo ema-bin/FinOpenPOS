@@ -169,7 +169,7 @@ function TournamentCard() {
   return (
     <Panel className="p-4">
       <HeroLabel aside={<span className="rounded bg-violet-300/15 px-1.5 py-0.5 text-[11px] font-semibold text-violet-200">Zonas</span>}>Torneo activo</HeroLabel>
-      <p className="text-sm font-semibold text-cc-text">Torneo Apertura · 6ta</p>
+      <p className="text-sm font-semibold text-cc-text">6ta Libre - Marzo</p>
       <p className="text-xs text-cc-muted">24 parejas · 6 zonas</p>
       <div className="mt-3 space-y-1.5">
         {[
@@ -325,7 +325,7 @@ export function Bracket() {
 
 export function TournamentMockup() {
   return (
-    <AppFrame title="Torneo Apertura · Horarios" label="Generación ilustrativa del fixture de un torneo con progreso, restricciones respetadas y cuadro de playoffs.">
+    <AppFrame title="6ta Libre - Marzo · Horarios" label="Generación ilustrativa del fixture de un torneo con progreso, restricciones respetadas y cuadro de playoffs.">
       <Panel>
         <div className="flex items-center gap-2 text-[11px] text-cc-text/90">
           <Loader2Icon className="h-3.5 w-3.5 animate-spin text-cc-lime motion-reduce:animate-none" />
@@ -363,7 +363,7 @@ const INVITES: Array<{ name: string; invited: boolean }> = [
 
 export function InvitationsMockup() {
   return (
-    <AppFrame title="Torneo Apertura · Invitaciones" label="Lista ilustrativa de jugadores de una categoría que todavía no se inscribieron, con botón para enviar la invitación por WhatsApp.">
+    <AppFrame title="6ta Libre - Marzo · Invitaciones" label="Lista ilustrativa de jugadores de una categoría que todavía no se inscribieron, con botón para enviar la invitación por WhatsApp.">
       <div className="grid grid-cols-3 gap-2 text-center">
         {[
           ["18", "Por invitar"],
@@ -584,7 +584,7 @@ export function ScheduleFlyer({ className }: { className?: string }) {
       <div className="flex aspect-[9/16] flex-col gap-2 overflow-hidden rounded-[1.3rem] bg-[linear-gradient(180deg,#1F2E41_0%,#0B1018_100%)] p-2.5">
         <SponsorRow from={0} />
         <div className="text-center">
-          <p className="text-[7px] font-semibold uppercase tracking-[0.2em] text-cc-lime">Torneo Apertura · 6ta</p>
+          <p className="text-[7px] font-semibold uppercase tracking-[0.2em] text-cc-lime">6ta Libre - Marzo</p>
           <p className="font-display text-[12px] font-bold leading-tight text-cc-text">Horarios del sábado</p>
         </div>
         <div className="flex-1 space-y-1">
@@ -818,7 +818,7 @@ export function DashboardMockup() {
         </Panel>
         <Panel>
           <PanelTitle>Torneos activos</PanelTitle>
-          <p className="text-[11px] font-semibold text-cc-text">Torneo Apertura · 6ta</p>
+          <p className="text-[11px] font-semibold text-cc-text">6ta Libre - Marzo</p>
           <p className="text-[10px] text-cc-muted">Zonas · 24 parejas</p>
           <p className="mt-1.5 text-[11px] font-semibold text-cc-text">Copa Primavera · 4ta</p>
           <p className="text-[10px] text-cc-muted">Inscripción · 16 parejas</p>
