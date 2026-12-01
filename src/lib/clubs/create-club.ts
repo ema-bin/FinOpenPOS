@@ -25,12 +25,37 @@ function missingPlans(error: { code?: string; message?: string }): boolean {
     && /schema cache|does not exist|relation/i.test(error.message ?? "");
 }
 
-/** El alta de plataforma deja el complejo en Legacy. El Trial lo asigna el registro autogestionado. */
-export async function assignLegacyPlan(service: SupabaseClient, clubId: number, actorId: string) {
+export type ClubPlanChoice =
+  | { source: "signup" }
+  | { source: "platform"; code?: string | null };
+
+/** El registro autogestionado no acepta un código de plan. Siempre usa el Trial vigente. */
+export function parsePlatformPlanCode(
+  value: unknown
+): { ok: true; code: string | null } | { ok: false; error: string } {
+  if (value == null || value === "") return { ok: true, code: null };
+  if (typeof value !== "string") return { ok: false, error: "El plan no es válido" };
+  const code = value.trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9_-]{0,40}$/.test(code)) return { ok: false, error: "El plan no es válido" };
+  return { ok: true, code };
+}
+
+function planLookup(choice: ClubPlanChoice): { column: "code" | "is_current_trial"; value: string | boolean } {
+  if (choice.source === "signup") return { column: "is_current_trial", value: true };
+  return { column: "code", value: choice.code || "legacy" };
+}
+
+export async function assignClubPlan(
+  service: SupabaseClient,
+  clubId: number,
+  actorId: string,
+  choice: ClubPlanChoice
+) {
+  const lookup = planLookup(choice);
   const { data: plan, error: planError } = await service
     .from("plans")
     .select("id")
-    .eq("code", "legacy")
+    .eq(lookup.column, lookup.value)
     .maybeSingle();
   if (planError) {
     throw new ClubAltaError(
@@ -39,6 +64,12 @@ export async function assignLegacyPlan(service: SupabaseClient, clubId: number, 
     );
   }
   if (!plan) {
+    if (choice.source === "signup") {
+      throw new ClubAltaError("Falta el plan Trial vigente. Corré scripts/add-commercial-plans.sql.", 503);
+    }
+    if (choice.source === "platform" && choice.code) {
+      throw new ClubAltaError("Ese plan no existe.", 400);
+    }
     throw new ClubAltaError("Falta el plan Legacy. Corré scripts/add-commercial-plans.sql.", 503);
   }
 
@@ -54,6 +85,11 @@ export async function assignLegacyPlan(service: SupabaseClient, clubId: number, 
       missingPlans(error) ? 503 : 500
     );
   }
+}
+
+/** El alta de plataforma, cuando no elige plan, deja el complejo en Legacy. */
+export async function assignLegacyPlan(service: SupabaseClient, clubId: number, actorId: string) {
+  await assignClubPlan(service, clubId, actorId, { source: "platform" });
 }
 
 async function discardClub(service: SupabaseClient, clubId: number) {
@@ -76,7 +112,8 @@ async function discardClub(service: SupabaseClient, clubId: number) {
 export async function createClub(
   service: SupabaseClient,
   input: ClubAltaInput,
-  actorId: string
+  actorId: string,
+  choice: ClubPlanChoice = { source: "platform" }
 ): Promise<{ id: number }> {
   const created = await service.auth.admin.createUser({
     email: input.admin.email,
@@ -115,9 +152,11 @@ export async function createClub(
   }
   const clubId = Number(club.id);
 
+  const assignerId = choice.source === "signup" ? adminId : actorId;
+
   try {
-    await assignLegacyPlan(service, clubId, actorId);
-    await copyRoles(service, Number(source.id), clubId, adminId, actorId);
+    await assignClubPlan(service, clubId, assignerId, choice);
+    await copyRoles(service, Number(source.id), clubId, adminId, assignerId);
     await copyTemplates(service, Number(source.id), clubId, adminId);
     await copyRankingRules(service, Number(source.id), clubId, input.points);
     await insertCourts(service, clubId, adminId, input.courts);
@@ -131,6 +170,14 @@ export async function createClub(
   }
 
   return { id: clubId };
+}
+
+/** Alta autogestionada: el plan sale de is_current_trial, no de un código enviado por el cliente. */
+export async function createSignupClub(
+  service: SupabaseClient,
+  input: ClubAltaInput
+): Promise<{ id: number }> {
+  return createClub(service, input, "", { source: "signup" });
 }
 
 async function copyRoles(
