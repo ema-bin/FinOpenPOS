@@ -1,7 +1,6 @@
 import {
   CalendarRangeIcon,
   ClockIcon,
-  FilesIcon,
   MegaphoneIcon,
   MessageCircleIcon,
   MonitorPlayIcon,
@@ -15,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { BRAND } from "./brand";
+import { TournamentPieces } from "./tournament-pieces";
 import { Container, SectionHeading } from "./ui";
 
 const TOOLS: Array<{ label: string; icon: LucideIcon }> = [
@@ -41,18 +41,10 @@ const PLATFORM: Array<{ label: string; icon: LucideIcon; x: number; y: number }>
 ];
 
 const BENEFITS: Array<{ label: string; icon: LucideIcon }> = [
-  { label: "Menos herramientas contratadas", icon: UnplugIcon },
-  { label: "Menos horas de trabajo operativo", icon: ClockIcon },
-  { label: "Menos duplicación de información y errores", icon: FilesIcon },
+  { label: "Menos suscripciones a sistemas independientes", icon: UnplugIcon },
+  { label: "Menos horas trasladando y duplicando información", icon: ClockIcon },
+  { label: "Menor esfuerzo para el contenido gráfico recurrente", icon: PenToolIcon },
   { label: "Más tiempo para desarrollar el negocio", icon: TrendingUpIcon },
-];
-
-/** Piezas que el sistema arma con los datos del torneo, sin volver a cargarlos. */
-const PIECES: Array<{ label: string; detail: string }> = [
-  { label: "Cronograma", detail: "Flier de horarios, con canchas y parejas." },
-  { label: "Posiciones", detail: "Flier de la zona, con la tabla." },
-  { label: "Resultado", detail: "Marcador del partido. Si hay foto, entra en la pieza." },
-  { label: "Ranking", detail: "Imagen del ranking por puntos." },
 ];
 
 function ToolChip({ label, icon: Icon }: { label: string; icon: LucideIcon }) {
@@ -66,7 +58,7 @@ function ToolChip({ label, icon: Icon }: { label: string; icon: LucideIcon }) {
 
 function IntegratedMap() {
   return (
-    <div className="relative mx-auto hidden h-80 w-full max-w-lg md:block">
+    <div className="relative mx-auto h-72 w-full max-w-lg sm:h-80">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
         {PLATFORM.map((node) => (
           <g key={node.label}>
@@ -92,7 +84,7 @@ function IntegratedMap() {
         <div
           key={node.label}
           style={{ left: `${node.x}%`, top: `${node.y}%` }}
-          className="absolute flex w-24 -translate-x-1/2 -translate-y-5 flex-col items-center gap-1.5 text-center"
+          className="absolute flex w-[4.5rem] -translate-x-1/2 -translate-y-5 flex-col items-center gap-1 text-center sm:w-24 sm:gap-1.5"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-cc-surface text-cc-lime">
             <node.icon className="h-4 w-4" aria-hidden />
@@ -145,19 +137,15 @@ export function OperationComparison() {
             <h3 className="font-display text-2xl font-bold tracking-tight">Gestión integrada</h3>
             <p className="mt-2 text-sm leading-relaxed text-cc-muted">Turnos, torneos, caja, sponsors, cartelería y clientes comparten la información.</p>
             <IntegratedMap />
-            <ul className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 md:hidden">
-              {PLATFORM.map((node) => (
-                <li key={node.label} className="flex items-center gap-2 rounded-xl border border-white/10 bg-cc-surface px-3 py-2.5">
-                  <node.icon className="h-4 w-4 shrink-0 text-cc-lime" aria-hidden />
-                  <span className="text-sm font-semibold">{node.label}</span>
-                </li>
-              ))}
-            </ul>
           </article>
         </div>
 
         <p className="font-display mt-5 text-balance rounded-[1.5rem] bg-cc-ink px-6 py-5 text-center text-xl font-bold leading-snug text-cc-lime sm:text-2xl">
           La integración la realiza el sistema, no las personas.
+        </p>
+
+        <p className="font-display mx-auto mt-8 max-w-3xl text-balance text-center text-xl font-bold leading-snug sm:text-2xl">
+          El verdadero costo de gestionar un club no está solamente en las herramientas que contratás, sino también en el tiempo que dedicás a conectarlas.
         </p>
 
         <ul className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -169,53 +157,31 @@ export function OperationComparison() {
           ))}
         </ul>
 
-        <div className="mt-12 rounded-[2rem] border border-cc-ink/10 bg-white p-5 sm:mt-14 sm:p-8">
+        <div className="mt-12 sm:mt-14">
           <div className="flex flex-wrap items-center gap-3">
-            <h3 className="font-display text-2xl font-bold tracking-tight">Un torneo, cargado una vez</h3>
-            <span className="rounded-full bg-cc-mist px-3 py-1 text-xs font-semibold uppercase tracking-wider text-cc-slate">Ilustrativo</span>
+            <h3 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Tu community manager tiene mucho más para aportar.</h3>
+            <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wider text-cc-slate">Ilustrativo</span>
           </div>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-cc-slate">
-            Horarios, parejas, resultados y ranking salen de los mismos datos. Los logos de los sponsors se insertan en los fliers. Quien diseña, publica y habla con los jugadores sigue
-            siendo tu equipo.
-          </p>
-
-          <div className="mt-6 grid items-stretch gap-4 lg:grid-cols-[0.75fr_1.25fr]">
-            <div className="rounded-2xl bg-cc-ink p-5 text-cc-text">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-cc-lime">Datos del torneo</p>
-              <p className="font-display mt-2 text-xl font-bold">Torneo Apertura · 6ta</p>
-              <ul className="mt-3 space-y-1.5 text-sm text-cc-muted">
-                <li>Sábado · 20:00 · Cancha 2</li>
-                <li>Ríos / Paz vs Luna / Vera</li>
-                <li>Resultado 6-4 · 6-3</li>
-              </ul>
-            </div>
-            <ul className="grid grid-cols-2 gap-3">
-              {PIECES.map((piece, index) => (
-                <li key={piece.label} className="flex gap-3 rounded-2xl bg-cc-paper px-4 py-3">
-                  <span className="font-display mt-0.5 text-sm font-bold text-cc-lime-deep" aria-hidden>
-                    0{index + 1}
-                  </span>
-                  <p className="min-w-0">
-                    <span className="font-display block font-bold leading-tight">{piece.label}</span>
-                    <span className="mt-0.5 block text-sm leading-snug text-cc-slate">{piece.detail}</span>
-                  </p>
-                </li>
-              ))}
-            </ul>
+          <div className="mt-6">
+            <TournamentPieces />
           </div>
-
-          <div className="mt-5 rounded-2xl bg-cc-ink px-4 py-3 text-sm leading-relaxed text-cc-text">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-cc-lime">Invitación</p>
-            <p className="mt-2">
-              <span className="font-semibold text-cc-lime">Hola Martina!</span> Ya está abierta la inscripción al <span className="font-semibold">torneo de 6ta</span>. Cupos limitados. Te
-              anotás?
+          <div className="mx-auto mt-6 max-w-3xl space-y-3 text-sm leading-relaxed text-cc-slate sm:text-base">
+            <p>
+              Flyers de torneos, cronogramas, resultados, rankings y piezas con publicidades. Contenido que tu club necesita generar constantemente y que muchas veces requiere repetir el
+              mismo trabajo.
             </p>
-            <p className="mt-1 text-xs text-cc-muted">Sale con el nombre y la categoría. El envío lo hacés vos.</p>
+            <p>{BRAND.name} reutiliza la información de tu operación para generar contenido gráfico listo para compartir.</p>
+            <p>
+              Así, tu community manager puede dedicar menos tiempo a las tareas repetitivas y más a crear contenido original, conectar con los jugadores, desarrollar campañas y potenciar la
+              imagen de tu club.
+            </p>
           </div>
         </div>
 
-        <figure className="mt-10 max-w-3xl border-l-4 border-cc-lime-deep pl-6">
-          <blockquote className="font-display text-xl font-bold leading-snug tracking-tight sm:text-2xl">
+        <p className="font-display mt-8 text-balance text-center text-xl font-bold leading-snug sm:text-2xl">No reemplazamos la creatividad. Automatizamos lo repetitivo.</p>
+
+        <figure className="mx-auto mt-6 max-w-3xl border-l-4 border-cc-lime-deep pl-6">
+          <blockquote className="font-display text-lg font-bold leading-snug tracking-tight sm:text-xl">
             “No se trata de reemplazar a tu equipo. Se trata de liberar su tiempo para que pueda aportar más valor.”
           </blockquote>
         </figure>
