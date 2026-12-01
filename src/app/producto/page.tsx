@@ -1,640 +1,622 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Space_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
+import { ChevronDownIcon, ClipboardCheckIcon, MenuIcon, SendIcon, ZapIcon } from "lucide-react";
+import { BRAND, LOGIN_HREF, SITE_URL, signupTarget } from "./brand";
 import {
-  ArrowRightIcon,
-  CalendarRangeIcon,
-  CheckCircle2Icon,
-  ChevronDownIcon,
-  GraduationCapIcon,
-  LandmarkIcon,
-  MessageCircleIcon,
-  MonitorPlayIcon,
-  PackageIcon,
-  ReceiptIcon,
-  ShoppingCartIcon,
-  TicketIcon,
-  TrophyIcon,
-  XCircleIcon,
-} from "lucide-react";
-import {
-  ACHIEVEMENTS,
-  ENGINEERING_STATS,
-  FAQ,
-  HERO_STATS,
-  MODULES,
-  CUSTOM_POINTS,
+  AUTOMATIONS,
+  AUTOMATION_MODES,
+  CUSTOMIZATION,
+  JOURNEY,
+  JOURNEY_TARGETS,
+  ORIGIN_STEPS,
   PAINS,
-  PRODUCT_NAME,
-  SALES_CONTACT,
-  demoHref,
+  faqFor,
+  moduleById,
+  type AutomationMode,
 } from "./content";
 import {
-  ClassesMockup,
   ClosureMockup,
   ClubSettingsMockup,
   CourtGridMockup,
-  DashboardMockup,
-  FlyerThumb,
-  InvitationsMockup,
-  MatchResultMockup,
-  ScheduleFlyerMockup,
-  SchedulerMockup,
-  SignageScheduleMockup,
-  SparkBadge,
-  StoryMockup,
-  TvMockup,
+  HeroComposition,
+  PlayersMockup,
+  SignageMockup,
+  SponsorsMockup,
+  TournamentMockup,
   WhatsAppBubble,
+  cx,
 } from "./mockups";
-import { Ecosystem, Reveal } from "./interactive";
+import { Reveal } from "./interactive";
+import { BrandLogo, Container, CtaLink, Eyebrow, SectionHeading, SignupCta } from "./ui";
 import "./landing.css";
-import clubFront from "../../../public/PCP-cartel-frente.jpeg";
-import clubLogo from "../../../public/PCP-logo.png";
+
+const ComplexMap = dynamic(() => import("./complex-map").then((mod) => mod.ComplexMap));
+const ModulesExplorer = dynamic(() => import("./modules-explorer").then((mod) => mod.ModulesExplorer));
+const Ecosystem = dynamic(() => import("./interactive").then((mod) => mod.Ecosystem));
 
 const display = Space_Grotesk({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-display" });
 
+const TITLE = `${BRAND.name} · Gestión integral para complejos de pádel`;
+
 export const metadata: Metadata = {
-  title: `${PRODUCT_NAME} · El sistema de gestión para clubes de pádel`,
-  description:
-    "Turnos, reservas, torneos, clases, cantina, caja, conciliación con Mercado Pago y cartelería digital. Todo conectado en una sola plataforma.",
+  metadataBase: SITE_URL ? new URL(SITE_URL) : undefined,
+  title: TITLE,
+  description: BRAND.description,
+  keywords: ["software para clubes de pádel", "gestión de complejos de pádel", "turnos de pádel", "torneos de pádel", "sistema para canchas", "Argentina"],
+  alternates: SITE_URL ? { canonical: "/producto" } : undefined,
   openGraph: {
-    title: `${PRODUCT_NAME} · Todo tu club de pádel en una sola plataforma`,
-    description: "Turnos, torneos, clases, cantina y caja conectados entre sí, en una sola plataforma.",
+    title: TITLE,
+    description: "Turnos, packs, clases, torneos, cantina, caja, Mercado Pago, publicidades y cartelería digital en una sola plataforma.",
     type: "website",
+    locale: "es_AR",
+    siteName: BRAND.name,
   },
+  twitter: { card: "summary_large_image", title: TITLE, description: BRAND.description },
+  robots: { index: true, follow: true },
 };
 
 const NAV_LINKS = [
+  { href: "#historia", label: "Historia" },
+  { href: "#complejo", label: "El complejo" },
   { href: "#modulos", label: "Módulos" },
-  { href: "#conexiones", label: "Cómo se conecta" },
-  { href: "#logros", label: "Logros" },
-  { href: "#a-medida", label: "A tu medida" },
-  { href: "#faq", label: "Preguntas" },
+  { href: "#automatizaciones", label: "Automatizaciones" },
+  { href: "#preguntas", label: "Preguntas" },
 ];
 
-const MONEY_SOURCES = [
-  { icon: CalendarRangeIcon, label: "Turnos" },
-  { icon: TicketIcon, label: "Packs" },
-  { icon: TrophyIcon, label: "Torneos" },
-  { icon: GraduationCapIcon, label: "Clases" },
-  { icon: ShoppingCartIcon, label: "Cantina" },
+const MODE_ICONS: Record<AutomationMode, typeof ZapIcon> = {
+  auto: ZapIcon,
+  assisted: ClipboardCheckIcon,
+  send: SendIcon,
+};
+
+const DEMO_TILES: Array<{ title: string; body: string; visual: ReactNode }> = [
+  {
+    title: "Grilla de ocupación",
+    body: "Cada cancha y cada franja con su estado: cobrado, pago parcial, clase, torneo o libre.",
+    visual: <CourtGridMockup />,
+  },
+  {
+    title: "Organización de torneos",
+    body: "Zonas y horarios calculados con las restricciones de cada pareja, y playoffs con vista previa.",
+    visual: <TournamentMockup />,
+  },
+  {
+    title: "Gestión de sponsors",
+    body: "Logos que se ubican solos en los fliers de horarios, posiciones y resultados.",
+    visual: <SponsorsMockup />,
+  },
+  {
+    title: "Cartelería digital",
+    body: "Pantallas que cambian de contenido según el día y la franja horaria.",
+    visual: <SignageMockup />,
+  },
+  {
+    title: "Caja y conciliación",
+    body: "Cierre por medio de pago y cruce sugerido con la liquidación de Mercado Pago.",
+    visual: <ClosureMockup />,
+  },
+  {
+    title: "Administración de clientes",
+    body: "Una ficha por persona, con aviso de duplicados y toda su actividad en el club.",
+    visual: <PlayersMockup />,
+  },
 ];
 
-const MONEY_STEPS = [
-  { icon: ReceiptIcon, title: "Transacción", body: "Con medio de pago y cliente" },
-  { icon: PackageIcon, title: "Cierre de caja", body: "Automático, todos los días" },
-  { icon: LandmarkIcon, title: "Conciliación", body: "Contra Mercado Pago" },
-  { icon: CheckCircle2Icon, title: "Balance", body: "Ganancia real del mes" },
-];
-
-function Heading({ eyebrow, title, subtitle, center = true }: { eyebrow: string; title: ReactNode; subtitle?: string; center?: boolean }) {
+function SiteHeader() {
   return (
-    <div className={center ? "mx-auto max-w-3xl text-center" : "max-w-2xl"}>
-      <p className="text-sm font-semibold uppercase tracking-[0.2em] text-emerald-400">{eyebrow}</p>
-      <h2 className="font-display mt-3 text-3xl font-bold tracking-tight text-white sm:text-5xl">{title}</h2>
-      {subtitle && <p className="mt-5 text-lg leading-relaxed text-slate-400">{subtitle}</p>}
-    </div>
-  );
-}
-
-function CtaButton({ children }: { children: ReactNode }) {
-  const href = demoHref();
-  const external = href.startsWith("http");
-  return (
-    <a
-      href={href}
-      target={external ? "_blank" : undefined}
-      rel={external ? "noopener noreferrer" : undefined}
-      className="group inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 to-lime-300 px-6 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/25 transition-all hover:-translate-y-0.5 hover:shadow-emerald-400/40"
-    >
-      {children}
-      <ArrowRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-    </a>
-  );
-}
-
-function Spotlight({
-  eyebrow,
-  title,
-  body,
-  bullets,
-  visual,
-  reverse,
-  accent,
-}: {
-  eyebrow: string;
-  title: string;
-  body: string;
-  bullets: string[];
-  visual: ReactNode;
-  reverse?: boolean;
-  accent: string;
-}) {
-  return (
-    <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-20">
-      <Reveal className={reverse ? "lg:order-2" : undefined}>
-        <p className={`text-sm font-semibold uppercase tracking-[0.2em] ${accent}`}>{eyebrow}</p>
-        <h3 className="font-display mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">{title}</h3>
-        <p className="mt-5 text-lg leading-relaxed text-slate-400">{body}</p>
-        <ul className="mt-8 space-y-3">
-          {bullets.map((bullet) => (
-            <li key={bullet} className="flex gap-3 text-slate-300">
-              <CheckCircle2Icon className={`mt-0.5 h-5 w-5 shrink-0 ${accent}`} />
-              {bullet}
-            </li>
-          ))}
-        </ul>
-      </Reveal>
-      <Reveal delay={150} className={reverse ? "lg:order-1" : undefined}>
-        {visual}
-      </Reveal>
-    </div>
-  );
-}
-
-export default function ProductPage() {
-  return (
-    <div className={`${display.variable} min-h-screen overflow-x-hidden bg-slate-950 text-slate-200 antialiased`}>
-      <header className="sticky top-0 z-50 border-b border-white/5 bg-slate-950/70 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
-          <a href="#inicio" className="font-display flex items-center gap-2 text-lg font-bold text-white">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 to-orange-400 text-sm font-black text-slate-950">
-              {PRODUCT_NAME.charAt(0)}
-            </span>
-            {PRODUCT_NAME}
-          </a>
-          <nav className="hidden items-center gap-8 text-sm text-slate-400 lg:flex">
-            {NAV_LINKS.map((link) => (
-              <a key={link.href} href={link.href} className="transition hover:text-white">
-                {link.label}
-              </a>
-            ))}
-          </nav>
-          <div className="flex items-center gap-3">
-            <Link href="/login" className="hidden text-sm font-semibold text-slate-300 transition hover:text-white sm:block">
-              Ingresar
-            </Link>
-            <a href={demoHref()} className="rounded-full bg-white px-4 py-2 text-sm font-bold text-slate-950 transition hover:bg-emerald-300">
-              Pedí una demo
+    <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-cc-ink/80 backdrop-blur-xl">
+      <Container className="flex h-16 items-center justify-between gap-4">
+        <a href="#inicio" className="rounded-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cc-lime/50" aria-label={`${BRAND.name}, ir al inicio`}>
+          <BrandLogo />
+        </a>
+        <nav aria-label="Secciones" className="hidden items-center gap-7 text-sm text-cc-muted lg:flex">
+          {NAV_LINKS.map((link) => (
+            <a key={link.href} href={link.href} className="transition hover:text-cc-text">
+              {link.label}
             </a>
-          </div>
-        </div>
-      </header>
-
-      {/* Hero */}
-      <section id="inicio" className="landing-grid-bg relative">
-        <div className="pointer-events-none absolute -top-40 left-1/2 h-[600px] w-[900px] -translate-x-1/2 rounded-full bg-emerald-500/20 blur-[120px]" />
-        <div className="pointer-events-none absolute right-0 top-40 h-[400px] w-[400px] rounded-full bg-orange-500/15 blur-[120px]" />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-16 px-6 pb-24 pt-20 lg:grid-cols-[1.05fr_0.95fr] lg:pt-28">
-          <div className="animate-in fade-in slide-in-from-bottom-6 duration-700">
-            <SparkBadge>Hecho en un club real, para clubes reales</SparkBadge>
-            <h1 className="font-display mt-6 text-5xl font-bold leading-[1.05] tracking-tight text-white sm:text-6xl lg:text-7xl">
-              Todo tu club de pádel,{" "}
-              <span className="bg-gradient-to-r from-emerald-300 via-lime-200 to-orange-300 bg-clip-text text-transparent">en una sola pantalla.</span>
-            </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-400 sm:text-xl">
-              Turnos, reservas, torneos, clases, cantina, caja, Mercado Pago y las TVs del club. Doce módulos que hablan entre sí, para que vos te ocupes del club y no de las planillas.
-            </p>
-            <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-              <CtaButton>Quiero verlo en mi club</CtaButton>
-              <a href="#modulos" className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-6 py-3 text-sm font-bold text-white transition hover:bg-white/5">
-                Ver los módulos
-                <ChevronDownIcon className="h-4 w-4" />
-              </a>
-            </div>
-            <dl className="mt-14 grid grid-cols-2 gap-6 sm:grid-cols-4">
-              {HERO_STATS.map((stat) => (
-                <div key={stat.label}>
-                  <dt className="font-display text-3xl font-bold text-white">{stat.value}</dt>
-                  <dd className="mt-1 text-sm text-slate-500">{stat.label}</dd>
-                </div>
+          ))}
+        </nav>
+        <div className="flex items-center gap-2 sm:gap-4">
+          <Link href={LOGIN_HREF} className="hidden text-sm font-semibold text-cc-text/80 transition hover:text-cc-text sm:block">
+            Ingresar
+          </Link>
+          <SignupCta className="whitespace-nowrap px-4 py-2.5 text-xs max-sm:[&>svg]:hidden sm:px-5 sm:text-sm">Probalo gratis</SignupCta>
+          <details className="group relative lg:hidden">
+            <summary className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full border border-white/15 text-cc-text [&::-webkit-details-marker]:hidden">
+              <MenuIcon className="h-4 w-4" aria-hidden />
+              <span className="sr-only">Abrir menú</span>
+            </summary>
+            <nav aria-label="Secciones" className="absolute right-0 top-12 w-56 rounded-2xl border border-white/10 bg-cc-surface p-2 shadow-2xl">
+              {NAV_LINKS.map((link) => (
+                <a key={link.href} href={link.href} className="block rounded-xl px-4 py-2.5 text-sm text-cc-text hover:bg-white/[0.05]">
+                  {link.label}
+                </a>
               ))}
-            </dl>
-          </div>
-
-          <div className="relative animate-in fade-in zoom-in-95 duration-1000">
-            <DashboardMockup />
-            <div className="landing-float absolute -bottom-12 -left-6 hidden sm:block">
-              <WhatsAppBubble
-                lines={["Hola Lucía!", "", "Te escribimos para recordarte que tenés una cuenta abierta con un saldo pendiente de *$ 15.500*.", "", "2 Gatorade · $ 6.000", "1 Tubo de pelotas · $ 9.500", "", "Muchas gracias!"]}
-              />
-            </div>
-            <div className="landing-float absolute -right-4 -top-10 hidden sm:block [animation-delay:1.5s]">
-              <div className="rotate-6 scale-75 origin-top-right">
-                <StoryMockup />
-              </div>
-            </div>
-          </div>
+              <Link href={LOGIN_HREF} className="block rounded-xl px-4 py-2.5 text-sm text-cc-muted hover:bg-white/[0.05] sm:hidden">
+                Ingresar
+              </Link>
+            </nav>
+          </details>
         </div>
-      </section>
+      </Container>
+    </header>
+  );
+}
 
-      {/* Marquesina de módulos */}
-      <div className="relative overflow-hidden border-y border-white/5 bg-white/[0.02] py-5">
-        <div className="landing-marquee flex w-max gap-10">
-          {[...MODULES, ...MODULES].map((module, index) => (
-            <span key={index} className="flex items-center gap-2 whitespace-nowrap text-sm font-semibold text-slate-500">
-              <module.icon className="h-4 w-4 text-emerald-500/70" />
-              {module.name}
+function Hero() {
+  return (
+    <section id="inicio" aria-labelledby="hero-title" className="relative overflow-hidden bg-cc-ink">
+      <div className="cc-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)]" />
+      <div className="pointer-events-none absolute -right-40 top-10 h-[520px] w-[520px] rounded-full bg-cc-lime/10 blur-[140px]" />
+      <Container className="relative grid items-center gap-14 pb-24 pt-14 sm:pt-20 lg:grid-cols-[1fr_1.1fr] lg:gap-12 lg:pb-32 lg:pt-20">
+        <div>
+          <Eyebrow>Creado desde adentro del pádel</Eyebrow>
+          <h1 id="hero-title" className="font-display mt-6 text-balance text-[2.5rem] font-bold leading-[1.04] tracking-tight text-cc-text sm:text-[3.4rem] xl:text-[3.9rem]">
+            Tu club es mucho más que una cancha.{" "}
+            <span className="text-cc-muted">
+              Tu sistema <span className="text-cc-lime">también</span> debería serlo.
             </span>
-          ))}
+          </h1>
+          <p className="mt-7 max-w-xl text-pretty text-lg leading-relaxed text-cc-muted sm:text-xl">
+            Gestioná todo tu complejo desde una sola plataforma. Simplificá la operación, aprovechá cada espacio y descubrí nuevas oportunidades para hacer crecer tu club.
+          </p>
+          <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+            <SignupCta>Probalo gratis</SignupCta>
+            <CtaLink href="#complejo" variant="outline-dark" arrow={false}>
+              Descubrí cómo funciona
+              <ChevronDownIcon className="h-4 w-4" aria-hidden />
+            </CtaLink>
+          </div>
+          <p className="mt-5 text-sm text-cc-muted">Acceso inicial gratuito para complejos de pádel de Argentina.</p>
         </div>
+        <div className="relative lg:pl-6">
+          <HeroComposition />
+        </div>
+      </Container>
+      <div className="relative border-y border-white/[0.06] bg-cc-deep">
+        <Container className="grid grid-cols-2 divide-white/[0.06] py-6 text-sm sm:grid-cols-4 sm:divide-x">
+          {[
+            ["12 módulos", "integrados entre sí"],
+            ["Una ficha", "por cliente en todo el club"],
+            ["Sin instalar", "computadora, tablet o celular"],
+            ["Nacido en", BRAND.originClub],
+          ].map(([strong, text]) => (
+            <p key={strong} className="px-0 py-2 sm:px-6 sm:first:pl-0">
+              <span className="font-display block font-bold text-cc-text">{strong}</span>
+              <span className="text-cc-muted">{text}</span>
+            </p>
+          ))}
+        </Container>
       </div>
+    </section>
+  );
+}
 
-      {/* Antes / ahora */}
-      <section className="mx-auto max-w-7xl px-6 py-28">
-        <Heading
-          eyebrow="El problema"
-          title="Un club no debería manejarse con un cuaderno, tres Excel y diez grupos de WhatsApp."
-          subtitle="Cada tarea que antes te llevaba horas, ahora la resuelve el sistema solo o en un clic."
-        />
-        <div className="mt-16 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {PAINS.map((pain, index) => (
-            <Reveal key={pain.before} delay={index * 60}>
-              <div className="h-full rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-                <p className="flex gap-2 text-sm text-slate-500 line-through decoration-rose-500/60">
-                  <XCircleIcon className="h-4 w-4 shrink-0 text-rose-400/70" />
-                  {pain.before}
-                </p>
-                <p className="mt-4 flex gap-2 font-semibold text-white">
-                  <CheckCircle2Icon className="h-5 w-5 shrink-0 text-emerald-400" />
-                  {pain.after}
-                </p>
-              </div>
-            </Reveal>
-          ))}
+function Story() {
+  return (
+    <section id="historia" aria-labelledby="historia-title" className="relative overflow-hidden bg-cc-paper py-24 text-cc-ink sm:py-32">
+      <div className="cc-grid-light pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_70%)]" />
+      <Container className="relative grid gap-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-20">
+        <div>
+          <SectionHeading id="historia-title" tone="light" eyebrow="Nuestra historia" title="No lo imaginamos desde una oficina. Lo construimos desde una cancha." />
+          <div className="mt-8 space-y-5 text-lg leading-relaxed text-cc-slate">
+            <p>
+              {BRAND.name} nació dentro de <strong className="font-semibold text-cc-ink">{BRAND.originClub}</strong>, un complejo de pádel de {BRAND.originPlace}. No empezó como un producto: empezó como la respuesta a lo que el club necesitaba resolver cada día.
+            </p>
+            <p>
+              Primero fue la grilla de turnos. Después, el torneo que había que organizar, la caja que había que cerrar, los cobros por Mercado Pago, los sponsors y las pantallas del bar. Cada necesidad se convirtió en un módulo, y cada módulo se conectó con los anteriores.
+            </p>
+          </div>
+          <figure className="mt-12 border-l-4 border-cc-lime pl-6">
+            <blockquote className="font-display text-2xl font-bold leading-snug tracking-tight text-cc-ink sm:text-3xl">
+              “No desarrollamos funcionalidades simplemente para tenerlas. Las desarrollamos porque las necesitábamos.”
+            </blockquote>
+          </figure>
         </div>
-      </section>
 
-      {/* Módulos */}
-      <section id="modulos" className="relative scroll-mt-16 border-t border-white/5 bg-gradient-to-b from-slate-900/50 to-slate-950 py-28">
-        <div className="mx-auto max-w-7xl px-6">
-          <Heading
-            eyebrow="Módulos"
-            title="Doce piezas. Un solo sistema."
-            subtitle="Activá solo lo que tu club necesita hoy y sumá el resto cuando quieras. Todo comparte los mismos clientes, la misma caja y la misma grilla."
-          />
-          <div className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {MODULES.map((module, index) => (
-              <Reveal key={module.id} delay={(index % 4) * 80}>
-                <article className="group relative h-full overflow-hidden rounded-2xl border border-white/10 bg-slate-900/60 p-6 transition-all duration-300 hover:-translate-y-1 hover:border-white/20 hover:bg-slate-900">
-                  <div className={`pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-gradient-to-br opacity-10 blur-2xl transition-opacity group-hover:opacity-30 ${module.tone}`} />
-                  <span className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-lg ${module.tone}`}>
-                    <module.icon className="h-5 w-5" />
+        <Reveal>
+          <div className="relative rounded-[2rem] bg-cc-ink p-6 text-cc-text sm:p-10">
+            <div className="cc-court-lines pointer-events-none absolute inset-0 rounded-[2rem] opacity-60" />
+            <div className="relative grid grid-cols-[1fr_auto_1fr] gap-x-4 text-[11px] font-bold uppercase tracking-[0.2em] text-cc-muted">
+              <span>La necesidad</span>
+              <span />
+              <span className="text-right">La solución</span>
+            </div>
+            <ol className="relative mt-6 space-y-5">
+              {ORIGIN_STEPS.map((step, index) => (
+                <li key={step.need} className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-4">
+                  <p className="text-sm leading-snug text-cc-muted">{step.need}</p>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full border border-cc-lime/40 bg-cc-ink text-xs font-bold tabular-nums text-cc-lime">
+                    {index + 1}
                   </span>
-                  <h3 className="font-display mt-5 text-lg font-bold text-white">{module.name}</h3>
-                  <p className="mt-1 text-sm text-slate-400">{module.tagline}</p>
-                  <ul className="mt-5 space-y-2">
-                    {module.features.map((feature) => (
-                      <li key={feature} className="flex gap-2 text-[13px] leading-snug text-slate-300">
-                        <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-emerald-400" />
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
-                </article>
-              </Reveal>
+                  <p className="text-right text-sm font-semibold leading-snug text-cc-text">{step.answer}</p>
+                </li>
+              ))}
+            </ol>
+            <p className="font-display relative mt-10 border-t border-white/10 pt-6 text-lg font-bold leading-snug text-cc-text">
+              {BRAND.concept}
+            </p>
+          </div>
+        </Reveal>
+      </Container>
+    </section>
+  );
+}
+
+function Pains() {
+  return (
+    <section id="problemas" aria-labelledby="problemas-title" className="bg-cc-ink py-24 sm:py-32">
+      <Container>
+        <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+          <div className="lg:sticky lg:top-28 lg:self-start">
+            <SectionHeading
+              id="problemas-title"
+              eyebrow="El día a día"
+              title="Un complejo tiene muchas partes en movimiento."
+              lead="Si gestionás un club, conocés esta lista. No es falta de orden: cada área suele funcionar con su propia herramienta, y unirlas lleva tiempo."
+            />
+          </div>
+          <ol className="divide-y divide-white/[0.07] border-y border-white/[0.07]">
+            {PAINS.map((pain, index) => (
+              <li key={pain.title} className="grid gap-2 py-7 sm:grid-cols-[4rem_1fr] sm:gap-6">
+                <span className="font-display text-sm font-bold tabular-nums text-cc-lime">{String(index + 1).padStart(2, "0")}</span>
+                <div>
+                  <h3 className="font-display text-xl font-bold text-cc-text sm:text-2xl">{pain.title}</h3>
+                  <p className="mt-2 max-w-xl leading-relaxed text-cc-muted">{pain.body}</p>
+                </div>
+              </li>
             ))}
+          </ol>
+        </div>
+        <p className="font-display mx-auto mt-16 max-w-3xl text-center text-2xl font-bold leading-snug text-cc-text sm:text-3xl">
+          {BRAND.name} reúne todas esas partes en un mismo sistema, <span className="text-cc-lime">para que tu equipo trabaje sobre la misma información.</span>
+        </p>
+      </Container>
+    </section>
+  );
+}
+
+function Complex() {
+  return (
+    <section id="complejo" aria-labelledby="complejo-title" className="bg-cc-mist py-24 sm:py-32">
+      <Container>
+        <SectionHeading
+          id="complejo-title"
+          tone="light"
+          eyebrow="El complejo"
+          title="Cada espacio. Una oportunidad."
+          lead="Recorré un complejo y elegí cada área para ver qué podés hacer desde la plataforma y cómo ayuda a aprovecharla mejor."
+        />
+        <div className="mt-12 sm:mt-16">
+          <ComplexMap />
+        </div>
+      </Container>
+    </section>
+  );
+}
+
+function Modules() {
+  return (
+    <section id="modulos" aria-labelledby="modulos-title" className="bg-cc-ink py-24 sm:py-32">
+      <Container>
+        <SectionHeading
+          id="modulos-title"
+          eyebrow="Módulos"
+          title="Todo lo que tu club necesita, en cuatro áreas."
+          lead="Activá solo lo que usás hoy y sumá el resto cuando lo necesites. Todos los módulos comparten los mismos clientes, la misma grilla y la misma caja."
+        />
+        <div className="mt-12 sm:mt-16">
+          <ModulesExplorer />
+        </div>
+      </Container>
+    </section>
+  );
+}
+
+function Integration() {
+  return (
+    <section id="integracion" aria-labelledby="integracion-title" className="bg-cc-paper py-24 text-cc-ink sm:py-32">
+      <Container>
+        <SectionHeading
+          id="integracion-title"
+          tone="light"
+          eyebrow="Integración"
+          title="Un mismo cliente. Un mismo sistema."
+          lead="Seguí una semana de una jugadora en el club. Cada cosa que hace queda registrada una sola vez y llega sola adonde tiene que llegar."
+        />
+
+        <div className="mt-14 rounded-[2rem] border border-cc-ink/10 bg-white p-6 sm:p-10">
+          <div className="flex items-center justify-between gap-4">
+            <p className="font-display text-lg font-bold">Martina, jugadora de 6ta</p>
+            <span className="rounded-full bg-cc-mist px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-cc-slate">Recorrido ilustrativo</span>
+          </div>
+          <ol className="relative mt-8 grid gap-6 lg:grid-cols-5 lg:gap-4">
+            <span className="absolute left-5 top-5 hidden h-[calc(100%-2.5rem)] w-px bg-cc-ink/10 max-lg:block" aria-hidden />
+            <span className="absolute left-5 right-5 top-5 hidden h-px bg-gradient-to-r from-cc-lime-deep/60 via-cc-lime-deep/30 to-cc-lime-deep/60 lg:block" aria-hidden />
+            {JOURNEY.map((step) => {
+              const entry = moduleById(step.id);
+              return (
+                <li key={step.id} className="relative flex gap-4 lg:flex-col lg:gap-0">
+                  <span className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cc-ink text-cc-lime ring-4 ring-white">
+                    <entry.icon className="h-4 w-4" aria-hidden />
+                  </span>
+                  <div className="lg:mt-5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-cc-lime-deep">{step.moment}</p>
+                    <p className="font-display mt-1 font-bold leading-snug">{step.title}</p>
+                    <p className="mt-1.5 text-sm leading-relaxed text-cc-slate">{step.detail}</p>
+                    <p className="mt-2 text-xs font-semibold text-cc-ink/70">{entry.name}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="mt-10 flex items-center gap-3 text-xs font-bold uppercase tracking-[0.2em] text-cc-slate" aria-hidden>
+            <span className="h-px flex-1 bg-cc-ink/10" />
+            Todo converge en
+            <span className="h-px flex-1 bg-cc-ink/10" />
+          </div>
+          <ul className="mt-6 grid gap-3 md:grid-cols-3">
+            {JOURNEY_TARGETS.map((target) => (
+              <li key={target.title} className="rounded-2xl bg-cc-ink p-5 text-cc-text">
+                <p className="font-display font-bold text-cc-lime">{target.title}</p>
+                <p className="mt-1.5 text-sm leading-relaxed text-cc-muted">{target.body}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="mt-20">
+          <h3 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Explorá cómo se relacionan los módulos</h3>
+          <p className="mt-2 max-w-2xl text-cc-slate">Elegí un módulo para ver con cuáles comparte información y para qué.</p>
+          <div className="mt-10">
+            <Ecosystem />
           </div>
         </div>
-      </section>
+      </Container>
+    </section>
+  );
+}
 
-      {/* Destacados */}
-      <section className="mx-auto max-w-7xl space-y-32 px-6 py-28">
-        <Spotlight
-          eyebrow="Torneos"
-          accent="text-orange-400"
-          title="El fixture que antes te llevaba un domingo, ahora tarda segundos."
-          body="Cargás las parejas y sus horarios imposibles. El sistema reparte las zonas, busca entre miles de combinaciones y arma un cronograma que respeta a todos, con descanso entre partidos y las canchas que tenés libres."
-          bullets={[
-            "Progreso en vivo mientras se calculan los horarios",
-            "Revisión antes de publicar y playoffs previsualizados",
-            "Zonas, cuadros y formato Master con cruces automáticos",
-            "Ranking por puntos al cerrar cada torneo",
-          ]}
-          visual={<SchedulerMockup />}
+function Automations() {
+  const modes = Object.keys(AUTOMATION_MODES) as AutomationMode[];
+  return (
+    <section id="automatizaciones" aria-labelledby="automatizaciones-title" className="bg-cc-ink py-24 sm:py-32">
+      <Container>
+        <SectionHeading
+          id="automatizaciones-title"
+          eyebrow="Automatizaciones"
+          title="Que tu equipo se ocupe del club. Que el sistema se ocupe de las tareas repetitivas."
+          lead="Estas son las tareas que la plataforma resuelve hoy. Te mostramos con claridad cuáles corren solas y cuáles te esperan para que las revises o las envíes."
         />
-
-        <Spotlight
-          reverse
-          eyebrow="Invitaciones por categoría"
-          accent="text-amber-400"
-          title="Tu torneo se llena antes de que termines el mate."
-          body="Abrís la inscripción y el sistema te arma la lista de jugadores de esa categoría que todavía no se anotaron. Un clic abre WhatsApp con el mensaje personalizado y el flier listo para pegar; el que se inscribe sale solo de la lista."
-          bullets={[
-            "Lista automática por categoría, también para torneos de damas",
-            "Mensaje con el nombre y la categoría de cada jugador",
-            "Flier del torneo listo para pegar en el chat",
-            "Seguimiento de invitados y pendientes para mandar el recordatorio a quien falta",
-            "Variantes del mensaje que rotan para que no parezca spam",
-          ]}
-          visual={
-            <div>
-              <InvitationsMockup />
-              <div className="relative -mt-6 ml-auto mr-6 hidden w-fit sm:block">
-                <WhatsAppBubble
-                  time="10:02"
-                  media={<FlyerThumb />}
-                  lines={["Hola Martín! Ya está abierta la inscripción al *torneo de 4ta*. Cupos limitados. Te anotás?"]}
-                />
-              </div>
-            </div>
-          }
-        />
-
-        <Spotlight
-          eyebrow="Publicidades"
-          accent="text-yellow-300"
-          title="Cada flier que publicás, también vende."
-          body="Cargás los logos de tus sponsors una sola vez. Desde ahí aparecen solos en cada pieza del torneo que el club comparte en redes, rotando al azar para que todos tengan su exposición. Los sponsors pasan a ser una entrada más del club."
-          bullets={[
-            "8 sponsors en cada flier de horarios y de posiciones de zona",
-            "12 sponsors en cada resultado con la foto del partido",
-            "Combinación distinta para cada día del torneo",
-            "Activás o pausás un sponsor y el cambio se ve en el próximo flier",
-          ]}
-          visual={
-            <div className="flex flex-col items-center gap-8 sm:flex-row sm:items-end sm:justify-center">
-              <figure className="flex flex-col items-center gap-3">
-                <ScheduleFlyerMockup />
-                <figcaption className="text-xs text-slate-400">Horarios de zona · 8 sponsors</figcaption>
-              </figure>
-              <figure className="flex w-full flex-col items-center gap-3">
-                <MatchResultMockup />
-                <figcaption className="text-xs text-slate-400">Resultado con foto · 12 sponsors</figcaption>
-              </figure>
-            </div>
-          }
-        />
-
-        <Spotlight
-          reverse
-          eyebrow="Turnos y reservas"
-          accent="text-emerald-400"
-          title="La grilla del club, con cada peso en su lugar."
-          body="Cada cancha, cada franja, cada jugador y cómo pagó. Los turnos fijos se generan solos cada semana, las clases y los torneos reservan su lugar y los packs descuentan créditos sin que nadie haga cuentas."
-          bullets={[
-            "Cobro por jugador con efectivo, QR, transferencia o pack",
-            "Turnos fijos con excepciones y semana generada automáticamente",
-            "Tarifas por franja con historial: cambiar precios no rompe el pasado",
-            "Mensaje de turnos libres listo para mandar por WhatsApp",
-          ]}
-          visual={
-            <div className="relative">
-              <CourtGridMockup />
-              <div className="absolute -bottom-28 -right-4 hidden sm:block">
-                <WhatsAppBubble time="09:15" lines={["🎾 Turnos libres hoy", "", "Cancha 2 · 18:00", "Cancha 3 · 19:30", "", "¡Reservá respondiendo este mensaje!"]} />
-              </div>
-            </div>
-          }
-        />
-
-        <Spotlight
-          eyebrow="Caja, balance y Mercado Pago"
-          accent="text-sky-400"
-          title="La caja cierra sola. Y cierra bien."
-          body="Turnos, packs, inscripciones, cuotas y cantina terminan en el mismo lugar. Todos los días se genera el cierre por medio de pago, y cada mañana se descarga la liquidación de Mercado Pago para cruzarla con lo cobrado."
-          bullets={[
-            "Cierre diario y mensual sin contar billetes a mano",
-            "Cruce sugerido de cada cobro de Mercado Pago con su turno o pack",
-            "Retiros de socios, egresos y ajustes en el mismo balance",
-            "Ganancia y margen por categoría de producto",
-          ]}
-          visual={<ClosureMockup />}
-        />
-
-        <Spotlight
-          reverse
-          eyebrow="Clases y academia"
-          accent="text-cyan-400"
-          title="Las cuotas se calculan solas. El reparto también."
-          body="Cargás profes, horarios y alumnos. A fin de mes el sistema genera cada cuota según las clases de cada alumno, la cobra con el medio que elijas y reparte lo recaudado entre profesor, canchas y club."
-          bullets={[
-            "Cupos y lugares libres a la vista en el calendario",
-            "Tarifas por profesor según la frecuencia semanal",
-            "Recordatorio de cuota personalizado para WhatsApp",
-            "La clase bloquea su cancha y se puede liberar con un clic",
-          ]}
-          visual={<ClassesMockup />}
-        />
-
-        <Spotlight
-          eyebrow="Cartelería digital"
-          accent="text-fuchsia-400"
-          title="Las TVs del club, en piloto automático."
-          body="Programá qué se ve en cada pantalla según el día y la hora, sin instalar nada. A la mañana la cafetería, a la tarde las clases, a la noche las promos del bar."
-          bullets={[
-            "Cada pantalla es un link: abrilo en cualquier Smart TV",
-            "Playlists por franja horaria, incluso las que pasan la medianoche",
-            "Promociones con precio y fecha de vencimiento",
-            "Mensaje urgente que pisa la programación en un clic",
-          ]}
-          visual={
-            <div>
-              <TvMockup />
-              <SignageScheduleMockup />
-            </div>
-          }
-        />
-      </section>
-
-      {/* Conexiones */}
-      <section id="conexiones" className="relative scroll-mt-16 overflow-hidden border-y border-white/5 bg-gradient-to-b from-slate-900/60 via-slate-950 to-slate-950 py-28">
-        <div className="pointer-events-none absolute left-1/2 top-1/3 h-[500px] w-[700px] -translate-x-1/2 rounded-full bg-emerald-500/10 blur-[140px]" />
-        <div className="relative mx-auto max-w-7xl px-6">
-          <Heading
-            eyebrow="Cómo se conecta"
-            title="No son doce sistemas pegados. Es uno solo."
-            subtitle="Tocá cualquier módulo y mirá con quién habla. El mismo cliente juega, toma clases, se anota en torneos y consume en la cantina; y cada peso que entra termina en la misma caja."
-          />
-
-          <Reveal className="mt-16">
-            <Ecosystem />
-          </Reveal>
-
-          <Reveal className="mt-24">
-            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-8 sm:p-10">
-              <p className="font-display text-center text-2xl font-bold text-white">Un cobro, un solo camino</p>
-              <p className="mx-auto mt-2 max-w-xl text-center text-slate-400">No importa dónde se cobre: el recorrido del dinero es siempre el mismo y siempre auditable.</p>
-              <div className="mt-10 grid items-center gap-6 lg:grid-cols-[auto_auto_1fr]">
-                <div className="flex flex-wrap justify-center gap-2 lg:flex-col">
-                  {MONEY_SOURCES.map((source) => (
-                    <span key={source.label} className="flex items-center gap-2 rounded-full border border-white/10 bg-slate-900 px-4 py-2 text-sm font-semibold text-slate-200">
-                      <source.icon className="h-4 w-4 text-emerald-400" />
-                      {source.label}
-                    </span>
-                  ))}
+        <div className="mt-14 grid gap-5 lg:grid-cols-3">
+          {modes.map((mode) => {
+            const Icon = MODE_ICONS[mode];
+            const items = AUTOMATIONS.filter((item) => item.mode === mode);
+            return (
+              <div key={mode} className={cx("flex flex-col rounded-[1.75rem] border p-6 sm:p-7", mode === "auto" ? "border-cc-lime/40 bg-cc-surface" : "border-white/[0.08] bg-cc-deep")}>
+                <div className="flex items-center gap-3">
+                  <span className={cx("flex h-10 w-10 items-center justify-center rounded-xl", mode === "auto" ? "bg-cc-lime text-cc-ink" : "bg-white/[0.07] text-cc-lime")}>
+                    <Icon className="h-5 w-5" aria-hidden />
+                  </span>
+                  <div>
+                    <h3 className="font-display text-lg font-bold text-cc-text">{AUTOMATION_MODES[mode].label}</h3>
+                    <p className="text-sm text-cc-muted">{AUTOMATION_MODES[mode].body}</p>
+                  </div>
                 </div>
-                <ArrowRightIcon className="mx-auto h-8 w-8 rotate-90 text-emerald-400 lg:rotate-0" />
-                <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  {MONEY_STEPS.map((step, index) => (
-                    <li key={step.title} className="relative rounded-2xl border border-white/10 bg-gradient-to-b from-slate-900 to-slate-950 p-5">
-                      <span className="absolute right-4 top-4 text-xs font-bold text-slate-600">0{index + 1}</span>
-                      <step.icon className="h-6 w-6 text-emerald-400" />
-                      <p className="mt-3 font-bold text-white">{step.title}</p>
-                      <p className="text-sm text-slate-400">{step.body}</p>
+                <ul className="mt-6 space-y-5">
+                  {items.map((item) => (
+                    <li key={item.title} className="border-t border-white/[0.07] pt-5">
+                      <p className="font-semibold text-cc-text">{item.title}</p>
+                      <p className="mt-1.5 text-sm leading-relaxed text-cc-muted">{item.body}</p>
                     </li>
                   ))}
-                </ol>
+                </ul>
+                {mode === "send" && (
+                  <div className="mt-auto flex justify-end pt-8" role="img" aria-label="Ejemplo ilustrativo de invitación a un torneo lista para enviar por WhatsApp.">
+                    <WhatsAppBubble time="10:02" lines={["Hola Martina! Ya está abierta la inscripción al *torneo de 6ta*. Cupos limitados. Te anotás?"]} />
+                  </div>
+                )}
               </div>
-            </div>
-          </Reveal>
+            );
+          })}
         </div>
-      </section>
+      </Container>
+    </section>
+  );
+}
 
-      {/* Logros */}
-      <section id="logros" className="mx-auto max-w-7xl scroll-mt-16 px-6 py-28">
-        <Heading
-          eyebrow="Lo que logramos"
-          title={
-            <>
-              Ingeniería seria, <span className="text-emerald-300">al servicio de tu club.</span>
-            </>
-          }
-          subtitle="Detrás de cada botón hay problemas difíciles resueltos de verdad. Estos son algunos de los que más nos enorgullecen."
+function ProductTour() {
+  return (
+    <section id="producto" aria-labelledby="producto-title" className="bg-cc-paper py-24 text-cc-ink sm:py-32">
+      <Container>
+        <SectionHeading
+          id="producto-title"
+          tone="light"
+          eyebrow="El producto"
+          title="Así se ve por dentro."
+          lead="Pantallas representativas de funciones disponibles hoy en la plataforma. Los nombres y las cifras son ilustrativos."
         />
-
-        <div className="mt-16 grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {ENGINEERING_STATS.map((stat, index) => (
-            <Reveal key={stat.label} delay={index * 80}>
-              <div className="rounded-2xl border border-emerald-400/20 bg-gradient-to-br from-emerald-500/10 to-transparent p-6 text-center">
-                <p className="font-display bg-gradient-to-br from-white to-emerald-200 bg-clip-text text-5xl font-bold text-transparent">{stat.value}</p>
-                <p className="mt-2 text-sm text-slate-400">{stat.label}</p>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-
-        <div className="mt-8 grid gap-5 md:grid-cols-2">
-          {ACHIEVEMENTS.map((item, index) => (
-            <Reveal key={item.title} delay={(index % 2) * 100}>
-              <article className="group h-full rounded-2xl border border-white/10 bg-white/[0.03] p-7 transition hover:border-emerald-400/30 hover:bg-white/[0.05]">
-                <div className="flex items-start justify-between gap-4">
-                  <h3 className="font-display text-xl font-bold text-white">{item.title}</h3>
-                  <span className="shrink-0 rounded-full bg-white/5 px-3 py-1 text-[11px] font-semibold text-slate-400">{item.tag}</span>
+        <div className="mt-14 grid gap-5 lg:grid-cols-2">
+          {DEMO_TILES.map((tile, index) => (
+            <Reveal key={tile.title} delay={(index % 2) * 100}>
+              <article className="flex h-full flex-col rounded-[1.75rem] border border-cc-ink/10 bg-white p-4 sm:p-6">
+                <div className="px-2 pt-1">
+                  <h3 className="font-display text-xl font-bold">{tile.title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-cc-slate">{tile.body}</p>
                 </div>
-                <p className="mt-3 leading-relaxed text-slate-400">{item.body}</p>
+                <div className="mt-5 flex flex-1 items-center rounded-2xl bg-cc-ink p-3 sm:p-5">
+                  <div className="w-full">{tile.visual}</div>
+                </div>
               </article>
             </Reveal>
           ))}
         </div>
-      </section>
+      </Container>
+    </section>
+  );
+}
 
-      {/* A tu medida */}
-      <section id="a-medida" className="scroll-mt-16 border-t border-white/5 bg-gradient-to-b from-slate-900/50 to-slate-950 py-28">
-        <div className="mx-auto grid max-w-7xl items-center gap-16 px-6 lg:grid-cols-2">
-          <Reveal>
-            <Heading
-              center={false}
-              eyebrow="A tu medida"
-              title="Se adapta a tu club, no al revés."
-              subtitle="Prendé solo lo que usás, ponele tu marca y definí qué puede hacer cada persona de tu equipo."
-            />
-            <div className="mt-10 grid gap-5 sm:grid-cols-2">
-              {CUSTOM_POINTS.map((point) => (
-                <div key={point.title} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-                  <p className="font-bold text-white">{point.title}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-slate-400">{point.body}</p>
-                </div>
-              ))}
-            </div>
-          </Reveal>
-          <Reveal delay={150}>
-            <ClubSettingsMockup />
-          </Reveal>
+function Customization() {
+  return (
+    <section id="personalizacion" aria-labelledby="personalizacion-title" className="bg-cc-ink py-24 sm:py-32">
+      <Container className="grid items-center gap-14 lg:grid-cols-2 lg:gap-20">
+        <div>
+          <SectionHeading
+            id="personalizacion-title"
+            eyebrow="Personalización"
+            title="Tu club. Tu forma de trabajar."
+            lead="Cada complejo funciona distinto. La plataforma se configura según tus canchas, tus horarios, tu marca y tu equipo."
+          />
+          <dl className="mt-10 divide-y divide-white/[0.07] border-y border-white/[0.07]">
+            {CUSTOMIZATION.map((item) => (
+              <div key={item.title} className="grid gap-1 py-5 sm:grid-cols-[10rem_1fr] sm:gap-6">
+                <dt className="font-display font-bold text-cc-lime">{item.title}</dt>
+                <dd className="leading-relaxed text-cc-muted">{item.body}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-      </section>
-
-      {/* Caso real */}
-      <section className="mx-auto max-w-7xl px-6 py-28">
         <Reveal>
-          <div className="relative grid overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-emerald-900/40 via-slate-900 to-orange-900/30 lg:grid-cols-[0.8fr_1.2fr]">
-            <div className="relative h-72 lg:h-full">
-              <Image src={clubFront} alt="Frente de Padel Center Puan" fill sizes="(min-width: 1024px) 40vw, 100vw" className="object-cover" />
-            </div>
-            <div className="p-8 sm:p-12">
-              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-orange-300">Nacido en la cancha</p>
-              <h2 className="font-display mt-3 text-3xl font-bold text-white sm:text-4xl">Probado todos los días en un club real.</h2>
-              <p className="mt-5 text-lg leading-relaxed text-slate-300">
-                {PRODUCT_NAME} nació en <span className="font-semibold text-white">Padel Center Puan</span>. Cada módulo se construyó resolviendo un problema concreto del día a día: la grilla del sábado a la noche, el torneo con cuarenta parejas, la caja que no cerraba, la cuota que nadie cobraba.
-              </p>
-              <p className="mt-4 text-lg leading-relaxed text-slate-300">Hoy esa misma experiencia está lista para tu club.</p>
-              <Image src={clubLogo} alt="Padel Center Puan" className="mt-8 h-16 w-auto rounded-lg bg-white p-2" />
-            </div>
-          </div>
+          <ClubSettingsMockup />
         </Reveal>
-      </section>
+      </Container>
+    </section>
+  );
+}
 
-      {/* FAQ */}
-      <section id="faq" className="mx-auto max-w-3xl scroll-mt-16 px-6 pb-28">
-        <Heading eyebrow="Preguntas frecuentes" title="Lo que todos nos preguntan" />
-        <div className="mt-12 space-y-3">
-          {FAQ.map((item) => (
-            <details key={item.q} className="group rounded-2xl border border-white/10 bg-white/[0.03] p-5 open:bg-white/[0.05]">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-white">
+function Launch() {
+  const target = signupTarget();
+  return (
+    <section id="empezar" aria-labelledby="empezar-title" className="bg-cc-ink pb-24 sm:pb-32">
+      <Container>
+        <div className="relative overflow-hidden rounded-[2.5rem] bg-cc-lime px-6 py-16 text-cc-ink sm:px-14 sm:py-20">
+          <div className="pointer-events-none absolute inset-0 opacity-[0.12] [background-image:linear-gradient(90deg,transparent_calc(50%-1px),rgba(11,16,24,0.35)_calc(50%-1px),rgba(11,16,24,0.35)_calc(50%+1px),transparent_calc(50%+1px)),linear-gradient(transparent_calc(50%-1px),rgba(11,16,24,0.35)_calc(50%-1px),rgba(11,16,24,0.35)_calc(50%+1px),transparent_calc(50%+1px))]" />
+          <div className="relative mx-auto max-w-3xl text-center">
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-cc-ink/70">Lanzamiento</p>
+            <h2 id="empezar-title" className="font-display mt-4 text-balance text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">
+              El próximo club puede ser el tuyo.
+            </h2>
+            <p className="mx-auto mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-cc-ink/80">
+              Estamos abriendo {BRAND.name} a nuevos complejos de pádel de Argentina. Creá tu club, configurá tus canchas y descubrí todo lo que podés hacer desde una sola plataforma.
+            </p>
+            <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              {target.mode === "pending" ? (
+                <span aria-disabled="true" className="inline-flex cursor-not-allowed items-center justify-center rounded-full bg-cc-ink/80 px-7 py-4 text-sm font-bold text-cc-text/70">
+                  Crear mi club gratis
+                </span>
+              ) : (
+                <SignupCta variant="ink" className="px-7 py-4">
+                  Crear mi club gratis
+                </SignupCta>
+              )}
+              <CtaLink href={LOGIN_HREF} variant="outline-light" arrow={false} className="px-7 py-4">
+                Ya tengo cuenta
+              </CtaLink>
+            </div>
+            {target.mode !== "signup" && (
+              <p className="mx-auto mt-6 max-w-xl text-sm text-cc-ink/70">
+                {target.mode === "contact"
+                  ? "Mientras terminamos el alta autogestionada, habilitamos cada club a pedido: escribinos y te damos acceso."
+                  : "El alta de nuevos clubes se habilita muy pronto desde esta página."}
+              </p>
+            )}
+          </div>
+        </div>
+      </Container>
+    </section>
+  );
+}
+
+function Faq() {
+  const items = faqFor(signupTarget().mode);
+  return (
+    <section id="preguntas" aria-labelledby="preguntas-title" className="bg-cc-paper py-24 text-cc-ink sm:py-32">
+      <Container className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+        <div className="lg:sticky lg:top-28 lg:self-start">
+          <SectionHeading id="preguntas-title" tone="light" eyebrow="Preguntas frecuentes" title="Lo que conviene saber antes de empezar." />
+          <div className="mt-8">
+            <SignupCta variant="ink">Crear mi club gratis</SignupCta>
+          </div>
+        </div>
+        <div className="divide-y divide-cc-ink/10 border-y border-cc-ink/10">
+          {items.map((item) => (
+            <details key={item.q} className="group py-1">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-lg py-5 text-lg font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cc-lime-deep/30 [&::-webkit-details-marker]:hidden">
                 {item.q}
-                <ChevronDownIcon className="h-5 w-5 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+                <ChevronDownIcon className="h-5 w-5 shrink-0 text-cc-slate transition-transform group-open:rotate-180" aria-hidden />
               </summary>
-              <p className="mt-3 leading-relaxed text-slate-400">{item.a}</p>
+              <p className="pb-6 pr-10 leading-relaxed text-cc-slate">{item.a}</p>
             </details>
           ))}
         </div>
-      </section>
+      </Container>
+    </section>
+  );
+}
 
-      {/* CTA final */}
-      <section id="contacto" className="relative scroll-mt-16 overflow-hidden px-6 pb-28">
-        <div className="relative mx-auto max-w-5xl overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 p-10 text-center shadow-2xl shadow-emerald-900/40 sm:p-16">
-          <div className="pointer-events-none absolute -left-20 -top-20 h-72 w-72 rounded-full bg-lime-300/30 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 -right-10 h-80 w-80 rounded-full bg-orange-400/30 blur-3xl" />
-          <div className="relative">
-            <h2 className="font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">Llevá tu club al siguiente nivel.</h2>
-            <p className="mx-auto mt-5 max-w-2xl text-lg text-emerald-50/90">
-              Te mostramos {PRODUCT_NAME} funcionando con datos de un club real y armamos juntos qué módulos necesitás.
-            </p>
-            <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              {SALES_CONTACT.whatsapp && (
-                <a
-                  href={demoHref()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-bold text-emerald-700 shadow-lg transition hover:-translate-y-0.5"
-                >
-                  <MessageCircleIcon className="h-5 w-5" />
-                  Escribinos por WhatsApp
-                </a>
-              )}
-              {SALES_CONTACT.email && (
-                <a
-                  href={`mailto:${SALES_CONTACT.email}`}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/40 px-7 py-3.5 text-sm font-bold text-white transition hover:bg-white/10"
-                >
-                  {SALES_CONTACT.email}
-                </a>
-              )}
-              {!SALES_CONTACT.whatsapp && !SALES_CONTACT.email && (
-                <Link href="/login" className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-bold text-emerald-700 shadow-lg transition hover:-translate-y-0.5">
-                  Ingresar a la plataforma
-                  <ArrowRightIcon className="h-4 w-4" />
-                </Link>
-              )}
-            </div>
-          </div>
+function SiteFooter() {
+  return (
+    <footer className="bg-cc-ink py-14">
+      <Container className="grid gap-10 md:grid-cols-[1.4fr_1fr]">
+        <div>
+          <BrandLogo />
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-cc-muted">{BRAND.concept}</p>
+          <p className="mt-6 text-xs text-cc-muted">Las pantallas, nombres y cifras que se muestran en esta página son ilustrativos.</p>
         </div>
-      </section>
+        <nav aria-label="Pie de página" className="grid grid-cols-2 gap-3 text-sm">
+          {NAV_LINKS.map((link) => (
+            <a key={link.href} href={link.href} className="text-cc-muted transition hover:text-cc-text">
+              {link.label}
+            </a>
+          ))}
+          <Link href={LOGIN_HREF} className="text-cc-muted transition hover:text-cc-text">
+            Ingresar
+          </Link>
+        </nav>
+      </Container>
+      <Container className="mt-12 border-t border-white/[0.06] pt-6 text-xs text-cc-muted">
+        © {new Date().getFullYear()} {BRAND.name}. Gestión integral para complejos de pádel.
+      </Container>
+    </footer>
+  );
+}
 
-      <footer className="border-t border-white/5 py-10">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 text-sm text-slate-500 sm:flex-row">
-          <p>
-            © {new Date().getFullYear()} {PRODUCT_NAME}. Gestión integral para clubes de pádel.
-          </p>
-          <div className="flex items-center gap-6">
-            <a href="#modulos" className="hover:text-white">Módulos</a>
-            <a href="#faq" className="hover:text-white">Preguntas</a>
-            <Link href="/login" className="hover:text-white">Ingresar</Link>
-          </div>
-        </div>
-      </footer>
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: BRAND.name,
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Web",
+  description: BRAND.description,
+  inLanguage: "es-AR",
+  ...(SITE_URL ? { url: `${SITE_URL}/producto` } : {}),
+};
+
+export default function ProductPage() {
+  return (
+    <div lang="es-AR" className={`${display.variable} cc-landing min-h-screen overflow-x-clip bg-cc-ink text-cc-text antialiased`}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }} />
+      <a href="#contenido" className="sr-only z-[60] rounded-full bg-cc-lime px-4 py-2 font-semibold text-cc-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
+        Saltar al contenido
+      </a>
+      <SiteHeader />
+      <div id="contenido">
+        <Hero />
+        <Story />
+        <Pains />
+        <Complex />
+        <Modules />
+        <Integration />
+        <Automations />
+        <ProductTour />
+        <Customization />
+        <Launch />
+        <Faq />
+      </div>
+      <SiteFooter />
     </div>
   );
 }

@@ -52,6 +52,20 @@ const config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        // Paleta de la landing comercial (/producto).
+        cc: {
+          ink: "#0B1018",
+          deep: "#101826",
+          surface: "#172332",
+          raised: "#1F2E41",
+          lime: "#B9F64A",
+          "lime-deep": "#4F7A0E",
+          text: "#F5F7FA",
+          muted: "#8C9BAB",
+          paper: "#F5F7FA",
+          mist: "#E7ECF2",
+          slate: "#46566A",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
