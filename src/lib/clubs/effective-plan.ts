@@ -168,7 +168,7 @@ export function resolveEffectivePlan(input: {
   const active = new Map(
     input.overrides.filter((item) => overrideIsCurrent(item, input.now)).map((item) => [item.key, item])
   );
-  const keys = new Set<string>([...granted.keys(), ...active.keys()]);
+  const keys = new Set<string>(Array.from(granted.keys()).concat(Array.from(active.keys())));
 
   const capabilities = Array.from(keys).map((key) => {
     const meta = catalog.get(key);
@@ -213,7 +213,7 @@ export function resolveEffectivePlan(input: {
   };
 }
 
-export function isTrialAccess(plan: EffectivePlan): boolean {
+export function isTrialAccess(plan: EffectivePlan): plan is AssignedPlan {
   return plan.assigned && plan.plan.kind === "trial";
 }
 
