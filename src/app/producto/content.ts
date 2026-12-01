@@ -160,7 +160,7 @@ export const MODULES: ProductModule[] = [
       "Cada pantalla se abre con un link, sin instalar nada",
       "Playlists programadas por día y franja, incluso después de medianoche",
       "Promociones con precio y vigencia",
-      "Mensaje urgente que reemplaza la programación en un clic",
+      "Otra playlist al aire al instante, por encima de la programación",
     ],
     connectsTo: ["buffet"],
     links: {
@@ -331,44 +331,14 @@ export const AREAS: ProductArea[] = [
   },
 ];
 
-export const ORIGIN_STEPS = [
-  { need: "La grilla del sábado a la noche", answer: "Turnos con cobro por jugador y turnos fijos que se generan solos" },
-  { need: "El torneo con cuarenta parejas y sus horarios", answer: "Un motor de fixtures que respeta la disponibilidad de cada una" },
-  { need: "La caja de todos los días", answer: "Cierres automáticos por medio de pago" },
-  { need: "Los cobros por Mercado Pago", answer: "Conciliación contra la liquidación real" },
-  { need: "Los sponsors del club", answer: "Sus logos en cada flier que se publica" },
-  { need: "Las pantallas del bar", answer: "Cartelería programada por día y horario" },
-];
-
-export const PAINS = [
-  {
-    title: "La información está repartida",
-    body: "Una planilla para los turnos, otra para la cantina, un cuaderno para las clases y varios grupos de WhatsApp. Juntar todo lleva tiempo.",
-  },
-  {
-    title: "Quedan turnos sin ocupar",
-    body: "Un hueco en la grilla a las seis de la tarde es una oportunidad que se pierde si nadie llega a ofrecerla a tiempo.",
-  },
-  {
-    title: "Hay cobros pendientes",
-    body: "Pagos parciales en la cancha, cuentas abiertas en la cantina y cuotas del mes. Seguir cada uno requiere orden.",
-  },
-  {
-    title: "Organizar un torneo lleva horas",
-    body: "Inscripciones, zonas, horarios que tienen que cerrar para todos y fliers para redes, fecha tras fecha.",
-  },
-  {
-    title: "Las cuotas hay que calcularlas",
-    body: "Cada alumno con su frecuencia, cada profesor con su tarifa y un reparto que tiene que dar bien.",
-  },
-  {
-    title: "Los sponsors quieren visibilidad",
-    body: "Las marcas que acompañan al club esperan aparecer. Sin un sistema, depende de que alguien se acuerde.",
-  },
-  {
-    title: "Falta una foto completa",
-    body: "Saber cuánto entró hoy, por qué medio y en qué área no debería requerir armar un resumen a mano.",
-  },
+/** Problemas reales del club que originaron cada parte de la plataforma. */
+export const ORIGIN_PROBLEMS = [
+  { problem: "Huecos en la grilla que nadie llegaba a ofrecer a tiempo", solution: "Los turnos libres, en un mensaje listo para WhatsApp" },
+  { problem: "Torneos que llevaban horas de planilla para que los horarios cerraran", solution: "Un fixture que respeta la disponibilidad de cada pareja" },
+  { problem: "Cuotas de clases calculadas a mano, alumno por alumno", solution: "Las cuotas del mes, generadas con un clic" },
+  { problem: "Cobros por QR difíciles de cruzar con lo registrado", solution: "Conciliación sugerida contra la liquidación de Mercado Pago" },
+  { problem: "Sponsors que esperaban aparecer en lo que publicaba el club", solution: "Sus logos, insertados en cada flier del torneo" },
+  { problem: "La caja del día, armada a mano al cerrar", solution: "El cierre por medio de pago, calculado solo" },
 ];
 
 export type SpotId = "courts" | "classes" | "tournaments" | "buffet" | "screens" | "ads" | "packs" | "admin";
@@ -377,160 +347,83 @@ export type ComplexSpot = {
   id: SpotId;
   label: string;
   title: string;
-  body: string;
-  points: string[];
+  opportunity: string;
+  problem: string;
 };
 
 export const COMPLEX_SPOTS: ComplexSpot[] = [
   {
     id: "courts",
-    label: "Canchas y reservas",
+    label: "Canchas",
     title: "Cada franja horaria, visible y cobrada.",
-    body: "La grilla muestra qué cancha está ocupada, por quién y cómo pagó cada jugador. Los turnos libres se comparten por WhatsApp en un mensaje listo.",
-    points: ["Cobro por jugador y medio de pago", "Turnos fijos generados cada semana", "Tarifas por franja con historial"],
+    opportunity: "Ocupar los huecos de la grilla: los turnos libres del día quedan en un mensaje listo para compartir por WhatsApp.",
+    problem: "Saber quién jugó, quién pagó y con qué medio, sin revisar planillas ni chats.",
   },
   {
     id: "classes",
-    label: "Academia y clases",
-    title: "Una academia ordenada es una academia que crece.",
-    body: "Cupos a la vista, tarifas por profesor y cuotas del mes calculadas desde las inscripciones, con el reparto ya hecho.",
-    points: ["Lugares libres por horario", "Cuotas generadas con un clic", "La clase reserva su cancha"],
+    label: "Academia",
+    title: "Una academia ordenada tiene lugar para crecer.",
+    opportunity: "Ver los cupos libres de cada horario y sumar alumnos donde todavía hay lugar.",
+    problem: "Calcular a mano la cuota de cada alumno según su frecuencia y la tarifa de su profesor.",
   },
   {
     id: "tournaments",
     label: "Torneos",
-    title: "Más torneos, con menos horas de organización.",
-    body: "Invitás a los jugadores de la categoría, el sistema calcula el fixture respetando la disponibilidad de cada pareja y vos revisás antes de publicar.",
-    points: ["Invitaciones por categoría", "Fixture con restricciones horarias", "Playoffs y ranking por puntos"],
+    title: "Más fechas en el calendario, menos horas de planilla.",
+    opportunity: "Invitar a los jugadores de cada categoría que todavía no se anotaron, con el mensaje ya armado.",
+    problem: "Armar zonas y horarios que cierren para todas las parejas, fecha tras fecha.",
   },
   {
     id: "buffet",
     label: "Cantina",
     title: "Cada venta suma y queda registrada.",
-    body: "Venta rápida o cuentas abiertas a nombre del cliente. El stock se descuenta solo y los saldos pendientes se recuerdan con el detalle.",
-    points: ["Venta en un paso", "Stock y compras", "Recordatorio de deuda por WhatsApp"],
+    opportunity: "Vender rápido en los momentos de más movimiento, sin perder ninguna cuenta abierta.",
+    problem: "Stock, fiados y ventas anotados en lugares distintos.",
   },
   {
     id: "screens",
-    label: "Pantallas digitales",
-    title: "Las pantallas del club, programadas.",
-    body: "Cada pantalla abre un link y muestra la playlist que corresponde al día y al horario: promociones del bar, clases o lo que quieras comunicar.",
-    points: ["Programación por franja horaria", "Promociones con vigencia", "Mensaje urgente en un clic"],
+    label: "Pantallas",
+    title: "Las pantallas del club trabajan solas.",
+    opportunity: "Promocionar la cantina, las clases o los packs según el día y el horario.",
+    problem: "Pantallas que muestran siempre lo mismo porque nadie llega a actualizarlas.",
   },
   {
     id: "ads",
-    label: "Publicidades y sponsors",
-    title: "Un espacio más para ofrecerle a tus sponsors.",
-    body: "Cargás los logos una vez y aparecen en los fliers de horarios, posiciones y resultados de cada torneo, rotando para repartir la exposición.",
-    points: ["8 logos por flier de horarios o posiciones", "12 logos por resultado con foto", "Activás o pausás cada sponsor"],
+    label: "Sponsors",
+    title: "Un espacio más para ofrecerle a cada marca.",
+    opportunity: "Darles a tus sponsors presencia en cada flier de horarios, posiciones y resultados que publica el club.",
+    problem: "Depender de que alguien se acuerde de agregar los logos en cada pieza.",
   },
   {
     id: "packs",
-    label: "Packs de turnos",
-    title: "Ingresos por adelantado y clientes que vuelven.",
-    body: "Vendés packs de turnos desde el mostrador. Los créditos quedan en la ficha del cliente y se descuentan cuando juega.",
-    points: ["Packs con precio y créditos", "Saldo por cliente", "Consumo desde la grilla"],
+    label: "Recepción",
+    title: "Turnos cobrados por adelantado.",
+    opportunity: "Vender packs de turnos en el mostrador y fidelizar a los que más juegan.",
+    problem: "Llevar a mano el saldo de turnos prepagos de cada cliente.",
   },
   {
     id: "admin",
-    label: "Administración",
+    label: "Oficina",
     title: "La foto completa del club, sin armarla a mano.",
-    body: "Cierre de caja diario por medio de pago, conciliación con Mercado Pago, balance y un dashboard con lo importante del día.",
-    points: ["Cierre diario automático", "Conciliación sugerida", "Permisos por rol"],
+    opportunity: "Decidir con información: ventas por medio de pago, cuentas abiertas y torneos activos de un vistazo.",
+    problem: "Armar el resumen del día y cruzar los cobros de Mercado Pago a mano.",
   },
 ];
 
 export const JOURNEY = [
-  { id: "courts" as ModuleId, moment: "Martes 19:30", title: "Reserva un turno", detail: "Su lugar en la cancha queda a su nombre, con el medio de pago que usó." },
-  { id: "packs" as ModuleId, moment: "Jueves", title: "Compra un pack de 10 turnos", detail: "Los créditos quedan en su ficha y se descuentan desde la grilla." },
-  { id: "tournaments" as ModuleId, moment: "Sábado", title: "Se anota en el torneo de 6ta", detail: "Le llega la invitación por categoría y su inscripción se registra en el torneo." },
-  { id: "classes" as ModuleId, moment: "Todo el mes", title: "Toma clases con su profesor", detail: "Su cuota se calcula según la frecuencia y se cobra con el reparto hecho." },
-  { id: "buffet" as ModuleId, moment: "Después del partido", title: "Consume en la cantina", detail: "La venta descuenta stock; si deja la cuenta abierta, queda a su nombre." },
-];
-
-export const JOURNEY_TARGETS = [
-  { title: "Ficha del cliente", body: "Turnos, créditos, torneos, clases y cuenta abierta de la misma persona." },
-  { title: "Caja y balance", body: "Cada cobro entra con su medio de pago y su área." },
-  { title: "Conciliación y dashboard", body: "Mercado Pago se cruza con lo cobrado y el día se resume solo." },
-];
-
-export type AutomationMode = "auto" | "assisted" | "send";
-
-export const AUTOMATION_MODES: Record<AutomationMode, { label: string; body: string }> = {
-  auto: { label: "Automático", body: "Corre solo, sin que nadie tenga que acordarse." },
-  assisted: { label: "Preparado por el sistema", body: "El sistema hace el trabajo pesado; vos revisás y confirmás." },
-  send: { label: "Listo para enviar", body: "El mensaje queda armado; el envío lo hacés vos." },
-};
-
-export const AUTOMATIONS: Array<{ title: string; mode: AutomationMode; body: string }> = [
-  {
-    title: "Turnos fijos de la semana",
-    mode: "auto",
-    body: "Si lo activás, la semana siguiente se arma sola con todos los turnos fijos y sus excepciones. También podés generarla con un clic.",
-  },
-  {
-    title: "Cierre de caja diario",
-    mode: "auto",
-    body: "Si lo activás, cada mañana se calcula el cierre del día anterior por medio de pago, producto y categoría. El cierre mensual se genera con un clic.",
-  },
-  {
-    title: "Descarga de Mercado Pago",
-    mode: "auto",
-    body: "Todos los días se pide y se descarga la liquidación de tu cuenta, sin entrar a buscarla.",
-  },
-  {
-    title: "Cartelería programada",
-    mode: "auto",
-    body: "Una vez programadas, las pantallas cambian solas de contenido según el día y la franja horaria.",
-  },
-  {
-    title: "Conciliación con Mercado Pago",
-    mode: "assisted",
-    body: "El sistema propone con qué turno o pack coincide cada movimiento. Vos confirmás y revisás los casos dudosos.",
-  },
-  {
-    title: "Fixture del torneo",
-    mode: "assisted",
-    body: "Se calculan zonas y horarios respetando la disponibilidad de cada pareja y el descanso entre partidos. Nada se publica hasta que lo revisás.",
-  },
-  {
-    title: "Cuotas de alumnos",
-    mode: "assisted",
-    body: "Un clic genera las cuotas del mes según las inscripciones y la tarifa de cada profesor, con el reparto calculado.",
-  },
-  {
-    title: "Fliers con sponsors",
-    mode: "assisted",
-    body: "Horarios, posiciones y resultados se generan como imagen con los logos de tus sponsors ya ubicados. Vos los descargás y publicás.",
-  },
-  {
-    title: "Mensajes de WhatsApp",
-    mode: "send",
-    body: "Invitaciones a torneos, turnos libres, deudas y cuotas quedan redactados con el nombre y el detalle. Se abren en WhatsApp para que los envíes.",
-  },
+  { id: "courts" as ModuleId, moment: "Martes", title: "Reserva un turno", detail: "Queda a su nombre, con su medio de pago." },
+  { id: "packs" as ModuleId, moment: "Jueves", title: "Compra un pack", detail: "Los créditos se descuentan desde la grilla." },
+  { id: "tournaments" as ModuleId, moment: "Sábado", title: "Juega el torneo de 6ta", detail: "La invitación le llegó por su categoría." },
+  { id: "classes" as ModuleId, moment: "Todo el mes", title: "Toma clases", detail: "Su cuota sale de su frecuencia semanal." },
+  { id: "buffet" as ModuleId, moment: "Después", title: "Consume en la cantina", detail: "Si deja la cuenta abierta, queda a su nombre." },
 ];
 
 export const CUSTOMIZATION = [
-  {
-    title: "Canchas",
-    body: "Cargás tus canchas y definís el horario de apertura y cierre, la duración del turno y si el último turno cruza la medianoche.",
-  },
-  {
-    title: "Módulos",
-    body: "Reservas, clases, torneos, packs y cantina se activan por separado. Lo que no usás no aparece en el menú de tu equipo.",
-  },
-  {
-    title: "Identidad visual",
-    body: "Nombre, logo, color principal y color de acento del complejo en toda la plataforma y en las piezas que compartís.",
-  },
-  {
-    title: "Tarifas y horarios",
-    body: "Precios por cancha y por franja con fecha de vigencia, días de turnos fijos y la zona horaria del club.",
-  },
-  {
-    title: "Roles y permisos",
-    body: "Armás los roles que necesites y definís, sección por sección, si cada uno puede ver o también modificar.",
-  },
+  { title: "Canchas y horarios", body: "Apertura, cierre, duración del turno y turnos después de medianoche." },
+  { title: "Módulos", body: "Activás solo lo que usás; el resto no aparece en el menú." },
+  { title: "Identidad", body: "Nombre, logo y colores del club en la plataforma y en lo que compartís." },
+  { title: "Tarifas", body: "Precios por cancha y franja, con fecha de vigencia." },
+  { title: "Equipo", body: "Roles a medida, con permisos de lectura o escritura por sección." },
 ];
 
 export function faqFor(mode: SignupMode) {

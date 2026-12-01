@@ -1,34 +1,33 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { CheckIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { COMPLEX_SPOTS, type SpotId } from "./content";
 import {
   ClassesMockup,
-  ClosureMockup,
-  CourtGridMockup,
+  DashboardMockup,
+  FreeSlotsMockup,
+  InvitationsMockup,
   PacksMockup,
   QuickSaleMockup,
   SignageMockup,
   SponsorsMockup,
-  TournamentMockup,
   cx,
 } from "./mockups";
 
 const DEMOS: Record<SpotId, ReactNode> = {
-  courts: <CourtGridMockup />,
+  courts: <FreeSlotsMockup />,
   classes: <ClassesMockup />,
-  tournaments: <TournamentMockup />,
+  tournaments: <InvitationsMockup />,
   buffet: <QuickSaleMockup />,
   screens: <SignageMockup />,
   ads: <SponsorsMockup />,
   packs: <PacksMockup />,
-  admin: <ClosureMockup />,
+  admin: <DashboardMockup />,
 };
 
 /* Proyección isométrica: x hacia abajo a la derecha, y hacia abajo a la izquierda, z hacia arriba. */
-const VIEW_W = 1000;
-const VIEW_H = 600;
+const VIEW = { x: 40, y: 0, w: 920, h: 590 };
 const UNIT = 10;
 const COS = 0.866;
 const ORIGIN_X = 456;
@@ -47,18 +46,18 @@ function points(...coords: Array<[number, number, number?]>) {
 
 function percent(x: number, y: number, z = 0) {
   const [px, py] = project(x, y, z);
-  return { left: `${(px / VIEW_W) * 100}%`, top: `${(py / VIEW_H) * 100}%` };
+  return { left: `${((px - VIEW.x) / VIEW.w) * 100}%`, top: `${((py - VIEW.y) / VIEW.h) * 100}%` };
 }
 
 const HOTSPOTS: Record<SpotId, { left: string; top: string }> = {
-  admin: percent(7.5, 32, 9),
-  packs: percent(8, 42, 2.2),
+  courts: percent(21, 12, 1),
+  classes: percent(8, 12, 1),
+  tournaments: percent(34, 12, 1),
+  ads: percent(47, 22, 1.5),
   buffet: percent(20, 35, 5),
   screens: percent(27, 33, 3),
-  classes: percent(8, 12),
-  courts: percent(21, 12),
-  tournaments: percent(34, 12),
-  ads: percent(47, 22, 1.3),
+  packs: percent(8, 42, 2.2),
+  admin: percent(7.5, 32, 9),
 };
 
 const LIME = "#B9F64A";
@@ -95,45 +94,74 @@ function Box({
   );
 }
 
-function Court({ x0, active, banners }: { x0: number; active: boolean; banners?: string[] }) {
+function Player({ x, y, color }: { x: number; y: number; color: string }) {
+  const [px, py] = project(x, y, 0);
+  return (
+    <g>
+      <ellipse cx={px} cy={py} rx={4.5} ry={2.2} fill="rgba(0,0,0,0.35)" />
+      <rect x={px - 2.2} y={py - 11} width={4.4} height={9} rx={2} fill={color} />
+      <circle cx={px} cy={py - 13.5} r={2.6} fill="#f2d3b3" />
+    </g>
+  );
+}
+
+function LightPole({ x, y, on }: { x: number; y: number; on: boolean }) {
+  const [bx, by] = project(x, y, 0);
+  const [tx, ty] = project(x, y, 6.5);
+  return (
+    <g>
+      <line x1={bx} y1={by} x2={tx} y2={ty} stroke="rgba(245,247,250,0.28)" strokeWidth={1.4} />
+      {on && <circle cx={tx} cy={ty} r={12} fill="rgba(185,246,74,0.18)" />}
+      <circle cx={tx} cy={ty} r={2.6} fill={on ? LIME : "rgba(245,247,250,0.7)"} />
+    </g>
+  );
+}
+
+function Court({ x0, active, banners, players }: { x0: number; active: boolean; banners?: string[]; players: Array<[number, number, string]> }) {
   const x1 = x0 + 10;
   const y0 = 2;
   const y1 = 22;
   const mid = x0 + 5;
-  const glass = active ? "rgba(185,246,74,0.10)" : "rgba(170,205,255,0.06)";
-  const glassStroke = active ? "rgba(185,246,74,0.75)" : "rgba(245,247,250,0.22)";
+  const glass = active ? "rgba(185,246,74,0.12)" : "rgba(170,205,255,0.06)";
+  const glassStroke = active ? "rgba(185,246,74,0.8)" : "rgba(245,247,250,0.22)";
   const line = active ? "rgba(185,246,74,0.95)" : "rgba(245,247,250,0.55)";
+  const backPlayers = players.filter(([, y]) => y < 12);
+  const frontPlayers = players.filter(([, y]) => y >= 12);
   return (
-    <g className="transition-opacity duration-300">
-      {/* Pared del fondo y lateral izquierda */}
+    <g>
       <polygon points={points([x0, y0, 0], [x1, y0, 0], [x1, y0, 3], [x0, y0, 3])} fill={glass} stroke={glassStroke} />
       <polygon points={points([x0, y0, 0], [x0, y1, 0], [x0, y1, 3], [x0, y0, 3])} fill={glass} stroke={glassStroke} />
-      {/* Piso y líneas */}
-      <polygon points={points([x0, y0], [x1, y0], [x1, y1], [x0, y1])} fill={active ? "#24507d" : "#1d3f66"} stroke={line} strokeWidth={1.2} />
+      <polygon points={points([x0, y0], [x1, y0], [x1, y1], [x0, y1])} fill={active ? "#275a8c" : "#1d3f66"} stroke={line} strokeWidth={1.2} />
       <polyline points={points([x0, 5], [x1, 5])} fill="none" stroke={line} strokeWidth={0.9} />
       <polyline points={points([x0, 19], [x1, 19])} fill="none" stroke={line} strokeWidth={0.9} />
       <polyline points={points([mid, 5], [mid, 19])} fill="none" stroke={line} strokeWidth={0.9} />
-      {/* Red */}
+      {backPlayers.map(([x, y, color]) => (
+        <Player key={`${x}-${y}`} x={x} y={y} color={color} />
+      ))}
       <polygon points={points([x0, 12, 0], [x1, 12, 0], [x1, 12, 0.9], [x0, 12, 0.9])} fill="rgba(245,247,250,0.18)" stroke="rgba(245,247,250,0.6)" strokeWidth={0.8} />
-      {/* Pared del frente y lateral derecha */}
+      {frontPlayers.map(([x, y, color]) => (
+        <Player key={`${x}-${y}`} x={x} y={y} color={color} />
+      ))}
       <polygon points={points([x1, y0, 0], [x1, y1, 0], [x1, y1, 3], [x1, y0, 3])} fill={glass} stroke={glassStroke} />
       <polygon points={points([x0, y1, 0], [x1, y1, 0], [x1, y1, 3], [x0, y1, 3])} fill={glass} stroke={glassStroke} />
       {banners?.map((color, index) => {
         const bx = x0 + 0.6 + index * 3.1;
         return <polygon key={index} points={points([bx, y1, 0.3], [bx + 2.7, y1, 0.3], [bx + 2.7, y1, 1.5], [bx, y1, 1.5])} fill={color} stroke="rgba(11,16,24,0.35)" strokeWidth={0.6} />;
       })}
+      <LightPole x={x0} y={y0} on={active} />
+      <LightPole x={x1} y={y0} on={active} />
     </g>
   );
 }
 
 function Table({ x, y }: { x: number; y: number }) {
-  const [cx0, cy0] = project(x, y, 1);
+  const [topX, topY] = project(x, y, 1);
   const [baseX, baseY] = project(x, y, 0);
   return (
     <g>
       <ellipse cx={baseX} cy={baseY} rx={11} ry={6} fill="rgba(0,0,0,0.25)" />
-      <line x1={baseX} y1={baseY} x2={cx0} y2={cy0} stroke="rgba(245,247,250,0.35)" strokeWidth={1.5} />
-      <ellipse cx={cx0} cy={cy0} rx={13} ry={7} fill="#2c3d55" stroke="rgba(245,247,250,0.25)" />
+      <line x1={baseX} y1={baseY} x2={topX} y2={topY} stroke="rgba(245,247,250,0.35)" strokeWidth={1.5} />
+      <ellipse cx={topX} cy={topY} rx={13} ry={7} fill="#2c3d55" stroke="rgba(245,247,250,0.25)" />
     </g>
   );
 }
@@ -149,38 +177,66 @@ function Tree({ x, y }: { x: number; y: number }) {
   );
 }
 
+const TEAM_A = "#7dd3fc";
+const TEAM_B = "#fda4af";
+const COACH = LIME;
+
 function ComplexIllustration({ selected }: { selected: SpotId }) {
   const on = (id: SpotId) => selected === id;
-  const tv = project(27, 33, 3);
+  const tv = project(27, 33.25, 2.9);
   const deckOn = on("buffet");
   return (
-    <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="h-full w-full" aria-hidden="true">
+    <svg viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`} className="h-full w-full" aria-hidden="true">
       <defs>
-        <radialGradient id="cc-map-glow" cx="50%" cy="45%" r="60%">
-          <stop offset="0%" stopColor="rgba(185,246,74,0.10)" />
+        <radialGradient id="cc-map-glow" cx="50%" cy="50%" r="55%">
+          <stop offset="0%" stopColor="rgba(185,246,74,0.13)" />
           <stop offset="100%" stopColor="rgba(185,246,74,0)" />
         </radialGradient>
       </defs>
-      <rect width={VIEW_W} height={VIEW_H} fill="url(#cc-map-glow)" />
+      <rect x={VIEW.x} y={VIEW.y} width={VIEW.w} height={VIEW.h} fill="url(#cc-map-glow)" />
+      <ellipse cx={500} cy={330} rx={420} ry={215} fill="rgba(0,0,0,0.35)" />
 
-      {/* Terreno */}
+      {/* Terreno, acceso y separación entre canchas y club */}
       <Box x0={0} y0={0} x1={56} y1={46} z0={-1.6} z1={0} top="#172332" front="#0f1826" side="#131e2e" stroke="rgba(245,247,250,0.06)" />
-      <polyline points={points([0, 25], [56, 25])} fill="none" stroke="rgba(245,247,250,0.07)" strokeDasharray="6 6" />
+      <polygon points={points([12, 42], [15, 42], [15, 46], [12, 46])} fill="#24344a" />
+      <polygon points={points([0, 24], [56, 24], [56, 26], [0, 26])} fill="#1b293b" />
+      <polyline points={points([0, 25], [56, 25])} fill="none" stroke="rgba(245,247,250,0.08)" strokeDasharray="6 6" />
 
-      {/* Canchas */}
-      <Court x0={3} active={on("classes")} />
-      <Court x0={16} active={on("courts")} />
-      <Court x0={29} active={on("tournaments")} />
+      {/* Canchas: academia, reservas, torneo y la de los carteles de sponsors */}
       <Court
-        x0={42}
-        active={on("ads")}
-        banners={on("ads") ? [LIME, "#fcd34d", "#7dd3fc"] : ["#5b6b2f", "#6b5a2a", "#2f5466"]}
+        x0={3}
+        active={on("classes")}
+        players={[
+          [8, 4, COACH],
+          [6, 16, TEAM_A],
+          [10, 16.5, TEAM_A],
+        ]}
       />
-      {/* Conos de la clase */}
+      <Court
+        x0={16}
+        active={on("courts")}
+        players={[
+          [18.5, 7, TEAM_A],
+          [23.5, 8, TEAM_A],
+          [18.5, 16, TEAM_B],
+          [23.5, 17, TEAM_B],
+        ]}
+      />
+      <Court
+        x0={29}
+        active={on("tournaments")}
+        players={[
+          [31.5, 7.5, TEAM_A],
+          [36.5, 6.5, TEAM_A],
+          [31.5, 17, TEAM_B],
+          [36.5, 16, TEAM_B],
+        ]}
+      />
+      <Court x0={42} active={on("ads")} banners={on("ads") ? [LIME, "#fcd34d", "#7dd3fc"] : ["#5b6b2f", "#6b5a2a", "#2f5466"]} players={[]} />
       {[
-        [5, 7],
-        [8, 8.5],
-        [11, 7],
+        [5, 9],
+        [8, 10],
+        [11, 9],
       ].map(([x, y]) => {
         const [px, py] = project(x, y, 0);
         return <polygon key={`${x}-${y}`} points={`${px - 3},${py} ${px + 3},${py} ${px},${py - 8}`} fill={on("classes") ? LIME : "#f59e0b"} />;
@@ -189,7 +245,11 @@ function ComplexIllustration({ selected }: { selected: SpotId }) {
       <Box x0={39.5} y0={5} x1={40.3} y1={10} z0={0} z1={4} top="#2c3d55" front="#1f2e41" side={on("tournaments") ? LIME : "#33465f"} />
 
       {/* Deck de la cantina */}
-      <polygon points={points([27, 28, 0.2], [45, 28, 0.2], [45, 42, 0.2], [27, 42, 0.2])} fill={deckOn ? "#2d3b2a" : "#202d3f"} stroke={deckOn ? "rgba(185,246,74,0.6)" : "rgba(245,247,250,0.1)"} />
+      <polygon
+        points={points([27, 28, 0.2], [45, 28, 0.2], [45, 42, 0.2], [27, 42, 0.2])}
+        fill={deckOn ? "#2d3b2a" : "#202d3f"}
+        stroke={deckOn ? "rgba(185,246,74,0.6)" : "rgba(245,247,250,0.1)"}
+      />
       {[30, 33, 36, 39, 42].map((x) => (
         <polyline key={x} points={points([x, 28, 0.2], [x, 42, 0.2])} fill="none" stroke="rgba(245,247,250,0.05)" />
       ))}
@@ -206,12 +266,14 @@ function ComplexIllustration({ selected }: { selected: SpotId }) {
         side="#16233a"
         stroke={on("buffet") || on("packs") ? "rgba(185,246,74,0.45)" : "rgba(245,247,250,0.08)"}
       />
-      {/* Ventanales del frente */}
       {[14.5, 18.5, 22.5].map((x) => (
-        <polygon key={x} points={points([x, 42, 1], [x + 3, 42, 1], [x + 3, 42, 3.8], [x, 42, 3.8])} fill={on("buffet") ? "rgba(185,246,74,0.35)" : "rgba(185,246,74,0.12)"} />
+        <polygon key={x} points={points([x, 42, 1], [x + 3, 42, 1], [x + 3, 42, 3.8], [x, 42, 3.8])} fill={on("buffet") ? "rgba(185,246,74,0.38)" : "rgba(185,246,74,0.12)"} />
       ))}
-      {/* Mostrador de recepción */}
-      <polygon points={points([5, 42, 0.6], [12, 42, 0.6], [12, 42, 3.4], [5, 42, 3.4])} fill={on("packs") ? "rgba(185,246,74,0.45)" : "rgba(245,247,250,0.10)"} stroke={on("packs") ? LIME : "rgba(245,247,250,0.15)"} />
+      <polygon
+        points={points([5, 42, 0.6], [11.5, 42, 0.6], [11.5, 42, 3.4], [5, 42, 3.4])}
+        fill={on("packs") ? "rgba(185,246,74,0.45)" : "rgba(245,247,250,0.10)"}
+        stroke={on("packs") ? LIME : "rgba(245,247,250,0.15)"}
+      />
       {/* Oficina en planta alta */}
       <Box
         x0={3}
@@ -227,20 +289,22 @@ function ComplexIllustration({ selected }: { selected: SpotId }) {
       />
       <polygon points={points([5, 36, 6], [10, 36, 6], [10, 36, 8], [5, 36, 8])} fill={on("admin") ? "rgba(185,246,74,0.45)" : "rgba(185,246,74,0.12)"} />
       {/* Pantalla sobre la pared lateral */}
+      {on("screens") && <circle cx={tv[0]} cy={tv[1]} r={36} fill="rgba(185,246,74,0.14)" />}
       <polygon
         points={points([27, 31, 1.6], [27, 35.5, 1.6], [27, 35.5, 4.2], [27, 31, 4.2])}
         fill={on("screens") ? LIME : "#0b1018"}
         stroke={on("screens") ? LIME : "rgba(245,247,250,0.4)"}
         strokeWidth={1.5}
       />
-      {on("screens") && <circle cx={tv[0]} cy={tv[1]} r={34} fill="rgba(185,246,74,0.12)" />}
 
-      {/* Mesas y árboles */}
       <Table x={31} y={31} />
       <Table x={37} y={31} />
       <Table x={31} y={37} />
       <Table x={37} y={37} />
       <Table x={42} y={34} />
+      <Player x={33} y={33} color={TEAM_B} />
+      <Player x={39} y={38.5} color={TEAM_A} />
+      <Player x={13.5} y={44.5} color={TEAM_A} />
       <Tree x={50} y={30} />
       <Tree x={53} y={37} />
       <Tree x={49} y={43} />
@@ -252,43 +316,45 @@ function ComplexIllustration({ selected }: { selected: SpotId }) {
 export function ComplexMap() {
   const [selected, setSelected] = useState<SpotId>("courts");
   const panelId = useId();
-  const spot = COMPLEX_SPOTS.find((item) => item.id === selected)!;
+  const index = COMPLEX_SPOTS.findIndex((item) => item.id === selected);
+  const spot = COMPLEX_SPOTS[index];
+  const step = (delta: number) => setSelected(COMPLEX_SPOTS[(index + delta + COMPLEX_SPOTS.length) % COMPLEX_SPOTS.length].id);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:gap-8">
-      <div className="relative flex flex-col justify-between gap-6 overflow-hidden rounded-[2rem] border border-white/[0.06] bg-cc-ink p-3 sm:p-6">
-        <div className="cc-grid pointer-events-none absolute inset-0 opacity-60" />
-        <div className="relative mx-auto aspect-[5/3] w-full lg:my-auto">
+    <div className="grid items-start gap-8 xl:grid-cols-[1.4fr_1fr] xl:gap-10">
+      <div>
+        <div className="relative aspect-[920/590] w-full">
           <ComplexIllustration selected={selected} />
-          {COMPLEX_SPOTS.map((item, index) => {
+          {COMPLEX_SPOTS.map((item, itemIndex) => {
             const active = item.id === selected;
             return (
               <button
                 key={item.id}
                 type="button"
+                tabIndex={-1}
+                aria-hidden
                 onClick={() => setSelected(item.id)}
-                aria-pressed={active}
-                aria-controls={panelId}
-                aria-label={item.label}
                 style={HOTSPOTS[item.id]}
-                className="group absolute -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:outline-none"
+                className="group absolute -translate-x-1/2 -translate-y-1/2 rounded-full"
               >
-                {active && <span className="cc-pulse absolute inset-0 rounded-full bg-cc-lime" aria-hidden />}
+                {active ? (
+                  <span className="cc-pulse absolute inset-0 rounded-full bg-cc-lime" />
+                ) : (
+                  <span className="absolute -inset-1.5 rounded-full border border-cc-lime/35" />
+                )}
                 <span
                   className={cx(
-                    "relative flex h-7 w-7 items-center justify-center rounded-full border text-[11px] font-bold shadow-lg transition sm:h-8 sm:w-8",
-                    "group-focus-visible:ring-4 group-focus-visible:ring-cc-lime/60",
-                    active ? "border-cc-lime bg-cc-lime text-cc-ink" : "border-white/30 bg-cc-surface/90 text-cc-text group-hover:border-cc-lime"
+                    "relative flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-bold shadow-lg shadow-black/40 transition sm:h-10 sm:w-10 sm:text-sm",
+                    active ? "border-cc-lime bg-cc-lime text-cc-ink" : "border-white/70 bg-cc-ink text-cc-text group-hover:border-cc-lime group-hover:text-cc-lime"
                   )}
                 >
-                  {index + 1}
+                  {itemIndex + 1}
                 </span>
                 <span
                   className={cx(
-                    "pointer-events-none absolute left-1/2 top-full z-10 mt-1.5 hidden -translate-x-1/2 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold",
-                    active ? "bg-cc-lime text-cc-ink md:block" : "bg-cc-ink/90 text-cc-text md:group-hover:block md:group-focus-visible:block"
+                    "pointer-events-none absolute left-full top-1/2 ml-2 hidden -translate-y-1/2 whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold shadow-lg xl:block",
+                    active ? "bg-cc-lime text-cc-ink" : "bg-cc-ink/90 text-cc-text ring-1 ring-white/10"
                   )}
-                  aria-hidden
                 >
                   {item.label}
                 </span>
@@ -296,8 +362,8 @@ export function ComplexMap() {
             );
           })}
         </div>
-        <div className="relative grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Áreas del complejo">
-          {COMPLEX_SPOTS.map((item, index) => (
+        <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Espacios del complejo">
+          {COMPLEX_SPOTS.map((item, itemIndex) => (
             <button
               key={item.id}
               type="button"
@@ -305,31 +371,58 @@ export function ComplexMap() {
               aria-pressed={item.id === selected}
               aria-controls={panelId}
               className={cx(
-                "flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cc-lime/50",
+                "flex min-h-11 items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cc-lime/50",
                 item.id === selected ? "border-cc-lime bg-cc-lime text-cc-ink" : "border-white/10 text-cc-text hover:border-white/30"
               )}
             >
-              <span className="tabular-nums opacity-70">{index + 1}</span>
+              <span className="text-xs tabular-nums opacity-60">{String(itemIndex + 1).padStart(2, "0")}</span>
               {item.label}
             </button>
           ))}
         </div>
       </div>
 
-      <div id={panelId} aria-live="polite" className="flex flex-col rounded-[2rem] border border-cc-ink/10 bg-white p-6 shadow-[0_30px_80px_-50px_rgba(11,16,24,0.5)] sm:p-8">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-cc-lime-deep">{spot.label}</p>
-        <h3 className="font-display mt-2 text-2xl font-bold leading-tight tracking-tight text-cc-ink sm:text-3xl">{spot.title}</h3>
-        <p className="mt-3 leading-relaxed text-cc-slate">{spot.body}</p>
-        <ul className="mt-4 flex flex-wrap gap-2">
-          {spot.points.map((point) => (
-            <li key={point} className="flex items-center gap-1.5 rounded-full bg-cc-mist px-3 py-1 text-xs font-semibold text-cc-ink">
-              <CheckIcon className="h-3.5 w-3.5 text-cc-lime-deep" />
-              {point}
-            </li>
-          ))}
-        </ul>
-        <div key={spot.id} className="mt-6 rounded-2xl bg-cc-ink p-3 animate-in fade-in duration-500 motion-reduce:animate-none sm:p-4">
-          {DEMOS[spot.id]}
+      <div id={panelId} aria-live="polite" className="rounded-[2rem] bg-white p-5 text-cc-ink shadow-[0_40px_100px_-40px_rgba(185,246,74,0.25)] sm:p-7 xl:sticky xl:top-24">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-cc-lime-deep">
+            <span className="tabular-nums text-cc-slate">{String(index + 1).padStart(2, "0")} / {String(COMPLEX_SPOTS.length).padStart(2, "0")}</span>
+            <span className="mx-2 text-cc-ink/20">·</span>
+            {spot.label}
+          </p>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => step(-1)}
+              aria-label="Espacio anterior"
+              aria-controls={panelId}
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-cc-ink/15 transition hover:border-cc-ink/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cc-lime-deep/30"
+            >
+              <ChevronLeftIcon className="h-4 w-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => step(1)}
+              aria-label="Espacio siguiente"
+              aria-controls={panelId}
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-cc-ink text-cc-lime transition hover:bg-cc-surface focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cc-lime-deep/30"
+            >
+              <ChevronRightIcon className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+        </div>
+        <h3 className="font-display mt-4 text-balance text-2xl font-bold leading-tight tracking-tight sm:text-[1.75rem]">{spot.title}</h3>
+        <dl className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+          <div className="rounded-2xl bg-cc-lime/25 p-4">
+            <dt className="text-[11px] font-bold uppercase tracking-[0.18em] text-cc-lime-deep">La oportunidad</dt>
+            <dd className="mt-1.5 text-[15px] leading-relaxed text-cc-ink">{spot.opportunity}</dd>
+          </div>
+          <div className="rounded-2xl bg-cc-mist p-4">
+            <dt className="text-[11px] font-bold uppercase tracking-[0.18em] text-cc-slate">El problema que resuelve</dt>
+            <dd className="mt-1.5 text-[15px] leading-relaxed text-cc-slate">{spot.problem}</dd>
+          </div>
+        </dl>
+        <div key={spot.id} className="mt-5 flex min-h-[300px] items-center rounded-2xl bg-cc-ink p-3 sm:p-4">
+          <div className="w-full">{DEMOS[spot.id]}</div>
         </div>
       </div>
     </div>

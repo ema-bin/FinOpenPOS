@@ -1,42 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 import { ArrowRightIcon } from "lucide-react";
 import { MODULES, moduleById, type ModuleId } from "./content";
 import { cx } from "./mockups";
-
-export function Reveal({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  // Visible por defecto: si el JS no corre, el contenido igual se ve.
-  const [visible, setVisible] = useState(true);
-
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || node.getBoundingClientRect().top < window.innerHeight) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    setVisible(false);
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        setVisible(true);
-        observer.disconnect();
-      },
-      { threshold: 0.12 }
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div
-      ref={ref}
-      style={{ transitionDelay: `${delay}ms` }}
-      className={cx("transition-all duration-700 ease-out", visible ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0", className)}
-    >
-      {children}
-    </div>
-  );
-}
 
 const RADIUS = 40;
 
@@ -54,7 +21,7 @@ export function Ecosystem() {
 
   return (
     <div className="grid items-center gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-12">
-      <div className="relative mx-auto hidden aspect-square w-full max-w-[560px] md:block">
+      <div className="relative mx-auto hidden aspect-square w-full max-w-[480px] md:block">
         <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" aria-hidden="true">
           <circle cx={50} cy={50} r={RADIUS} fill="none" stroke="rgba(11,16,24,0.08)" strokeWidth={0.25} />
           {selected.connectsTo.map((targetId) => {
