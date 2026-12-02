@@ -372,6 +372,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/club/payment-methods/[id]": { PATCH: write("users.manage") },
   "/api/platform/clubs": { GET: { kind: "authenticated" }, POST: { kind: "authenticated" } },
   "/api/platform/context": { POST: { kind: "authenticated" } },
+  "/api/platform/plans": { GET: { kind: "authenticated" } },
 
   "/api/tournament-matches/[id]/photo/upload": crud("tournaments.manage"),
   "/api/tournament-matches/[id]/result": crud("tournaments.manage"),

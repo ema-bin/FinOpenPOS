@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { PlatformError, requirePlatformAdmin } from "@/lib/clubs/platform";
-import { ClubAltaError, createClub } from "@/lib/clubs/create-club";
+import { ClubAltaError, createClub, parsePlatformPlanCode } from "@/lib/clubs/create-club";
 import { parseClubAlta } from "@/lib/clubs/parse-club-alta";
 
 export async function GET() {
@@ -47,10 +47,18 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const { userId } = await requirePlatformAdmin();
-    const parsed = parseClubAlta(await request.json().catch(() => null));
+    const raw = await request.json().catch(() => null);
+    const parsed = parseClubAlta(raw);
     if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+    const plan = parsePlatformPlanCode(
+      raw && typeof raw === "object" ? (raw as { planCode?: unknown }).planCode : undefined
+    );
+    if (!plan.ok) return NextResponse.json({ error: plan.error }, { status: 400 });
 
-    const created = await createClub(createServiceClient(), parsed.value, userId);
+    const created = await createClub(createServiceClient(), parsed.value, userId, {
+      source: "platform",
+      code: plan.code,
+    });
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
     if (error instanceof PlatformError || error instanceof ClubAltaError) {

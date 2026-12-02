@@ -21,6 +21,7 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 type ClubRow = { id: number; name: string; short_name: string; is_active: boolean };
+type PlanOption = { code: string; name: string; kind: string };
 
 const EMPTY_SETTINGS: Omit<ClubSettings, "id"> = {
   name: "",
@@ -91,6 +92,7 @@ export default function PlatformPage() {
   const [courts, setCourts] = useState("");
   const [payments, setPayments] = useState({ courts: "", buffet: "", classes: "", tournaments: "" });
   const [admin, setAdmin] = useState({ name: "", email: "", password: "" });
+  const [planCode, setPlanCode] = useState("legacy");
   const [pointDraft, setPointDraft] = useState<Record<string, string> | null>(null);
 
   const pointRules = useQuery({
@@ -110,6 +112,17 @@ export default function PlatformPage() {
     for (const rule of pointRules.data) next[rule.round_reached] = String(rule.points);
     setPointDraft(next);
   }, [pointRules.data, pointDraft]);
+
+  const plans = useQuery({
+    queryKey: ["platform-plans"],
+    enabled: wizard,
+    queryFn: async () => {
+      const response = await fetch("/api/platform/plans");
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.error ?? "No se pudieron leer los planes");
+      return (body?.plans ?? []) as PlanOption[];
+    },
+  });
 
   const clubs = useQuery({
     queryKey: ["platform-clubs"],
@@ -136,6 +149,7 @@ export default function PlatformPage() {
             tournaments: lines(payments.tournaments),
           },
           admin,
+          planCode,
           points: pointRules.data && pointDraft
             ? pointRules.data.map((rule) => ({
                 round_reached: rule.round_reached,
@@ -505,6 +519,35 @@ export default function PlatformPage() {
                 <ListField label="Torneos" hint="Inscripción. Un medio por línea." value={payments.tournaments} onChange={(value) => setPayments((current) => ({ ...current, tournaments: value }))} />
               </div>
             </div>
+          ) : null}
+
+          {step === 6 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Plan inicial</CardTitle>
+                <CardDescription>
+                  El valor inicial es Legacy. Un complejo creado por el registro autogestionado recibe el Trial vigente.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="max-w-xs space-y-1.5">
+                <Label htmlFor="alta-plan">Plan</Label>
+                <select
+                  id="alta-plan"
+                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                  value={planCode}
+                  onChange={(event) => setPlanCode(event.target.value)}
+                >
+                  {(plans.data && plans.data.length > 0
+                    ? plans.data
+                    : [{ code: "legacy", name: "Legacy", kind: "legacy" }]
+                  ).map((plan) => (
+                    <option key={plan.code} value={plan.code}>
+                      {plan.name}
+                    </option>
+                  ))}
+                </select>
+              </CardContent>
+            </Card>
           ) : null}
 
           {step === 6 ? (
