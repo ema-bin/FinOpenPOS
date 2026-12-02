@@ -13,13 +13,15 @@ import {
 } from "@/lib/finance/credentials";
 import {
   isCourtPaymentScope,
+  loadMercadoPagoCourtData,
+  MercadoPagoSetupError,
+  MERCADO_PAGO_CREDENTIALS_SCRIPT,
+  MERCADO_PAGO_FLAG_SCRIPT,
   paymentCredentialStatus,
-  type CourtPaymentMethodRow,
-  type CredentialStamp,
 } from "@/lib/finance/payment-credentials";
 
-const SCRIPT = "scripts/add-payment-method-credentials.sql";
-const FLAG_SCRIPT = "scripts/add-payment-method-mercadopago.sql";
+const SCRIPT = MERCADO_PAGO_CREDENTIALS_SCRIPT;
+const FLAG_SCRIPT = MERCADO_PAGO_FLAG_SCRIPT;
 
 function missingTable(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
@@ -48,13 +50,6 @@ function failure(error: unknown) {
 function missingMercadoPagoColumn(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
   return error.code === "42703" || error.code === "PGRST204" || /is_mercadopago/i.test(error.message ?? "");
-}
-
-class MercadoPagoSetupError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "MercadoPagoSetupError";
-  }
 }
 
 async function allowCredential(level: "read" | "write") {
@@ -90,32 +85,9 @@ export async function GET() {
     if (!auth.ok) return auth.response;
     const service = createServiceClient();
     const clubId = await clubIdForUser(service, auth.userId);
-    const methods = await service
-      .from("payment_methods")
-      .select("id, name, scope, is_active, is_mercadopago")
-      .eq("club_id", clubId)
-      .in("scope", ["COURT", "BOTH"])
-      .order("name", { ascending: true });
-    if (missingMercadoPagoColumn(methods.error)) {
-      return NextResponse.json({ error: `Falta aplicar ${FLAG_SCRIPT}` }, { status: 503 });
-    }
-    if (methods.error) return NextResponse.json({ error: methods.error.message }, { status: 500 });
-
-    const credentials = await service
-      .from("payment_method_credentials")
-      .select("payment_method_id, updated_at")
-      .eq("club_id", clubId)
-      .eq("provider", "mercadopago");
-    if (missingTable(credentials.error)) {
-      return NextResponse.json({ error: `Falta aplicar ${SCRIPT}` }, { status: 503 });
-    }
-    if (credentials.error) return NextResponse.json({ error: credentials.error.message }, { status: 500 });
-
+    const data = await loadMercadoPagoCourtData(service, clubId);
     return NextResponse.json({
-      methods: paymentCredentialStatus(
-        (methods.data ?? []) as CourtPaymentMethodRow[],
-        (credentials.data ?? []) as CredentialStamp[],
-      ),
+      methods: paymentCredentialStatus(data.methods, data.credentials),
     });
   } catch (error) {
     return failure(error);

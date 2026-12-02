@@ -11,18 +11,18 @@ import {
 } from "@/lib/finance/credentials";
 import { importReadySettlements } from "@/lib/finance/import-settlements";
 import { MercadoPagoError } from "@/lib/finance/mercadopago-settlement";
-import { isCourtPaymentScope } from "@/lib/finance/payment-credentials";
-
-const FLAG_SCRIPT = "scripts/add-payment-method-mercadopago.sql";
-
-function missingFlag(error: { code?: string; message?: string } | null): boolean {
-  if (!error) return false;
-  return error.code === "42703" || error.code === "PGRST204" || /is_mercadopago/i.test(error.message ?? "");
-}
+import {
+  loadMercadoPagoCourtData,
+  MercadoPagoSetupError,
+  paymentCredentialStatus,
+} from "@/lib/finance/payment-credentials";
 
 function failure(error: unknown) {
   if (error instanceof ClubContextError) {
     return NextResponse.json({ error: error.message }, { status: error.status });
+  }
+  if (error instanceof MercadoPagoSetupError) {
+    return NextResponse.json({ error: error.message }, { status: 503 });
   }
   if (error instanceof CredentialsKeyError || error instanceof MercadoPagoError) {
     return NextResponse.json({ error: error.message }, { status: error instanceof CredentialsKeyError ? 503 : 502 });
@@ -47,41 +47,26 @@ export async function POST(request: Request) {
 
     const service = createServiceClient();
     const clubId = await clubIdForUser(service, auth.userId);
-    const method = await service
-      .from("payment_methods")
-      .select("id, scope, is_mercadopago")
-      .eq("id", paymentMethodId)
-      .eq("club_id", clubId)
-      .maybeSingle();
-    if (missingFlag(method.error)) {
-      return NextResponse.json({ error: `Falta aplicar ${FLAG_SCRIPT}` }, { status: 503 });
-    }
-    if (method.error) return NextResponse.json({ error: method.error.message }, { status: 500 });
-    if (!method.data) {
+    const data = await loadMercadoPagoCourtData(service, clubId);
+    const method = data.methods.find((row) => row.id === paymentMethodId);
+    if (!method) {
       return NextResponse.json({ error: "Ese medio de pago no está en este complejo." }, { status: 404 });
     }
-    if (!isCourtPaymentScope(String(method.data.scope)) || method.data.is_mercadopago !== true) {
+    const listed = paymentCredentialStatus([method], data.credentials);
+    if (listed.length === 0) {
       return NextResponse.json({ error: "Ese medio no está marcado como Mercado Pago." }, { status: 400 });
     }
-
-    const credential = await service
-      .from("payment_method_credentials")
-      .select("token_ciphertext, token_iv, token_tag, key_version")
-      .eq("club_id", clubId)
-      .eq("payment_method_id", paymentMethodId)
-      .eq("provider", "mercadopago")
-      .maybeSingle();
-    if (credential.error) return NextResponse.json({ error: credential.error.message }, { status: 500 });
-    if (!credential.data) {
+    const stored = data.credentials.find((row) => row.payment_method_id === paymentMethodId);
+    if (!listed[0].configured || !stored) {
       return NextResponse.json({ error: "Ese medio no tiene access token." }, { status: 400 });
     }
 
     const token = decryptAccessToken(
       {
-        ciphertext: String(credential.data.token_ciphertext),
-        iv: String(credential.data.token_iv),
-        tag: String(credential.data.token_tag),
-        keyVersion: Number(credential.data.key_version),
+        ciphertext: stored.ciphertext,
+        iv: stored.iv,
+        tag: stored.tag,
+        keyVersion: stored.keyVersion,
       },
       loadCredentialsKey(),
     );
