@@ -1,17 +1,33 @@
 export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
-import { SETTLEMENT_REQUEST_HOUR, zonedParts } from "@/lib/clubs/schedule";
 import { loadClubSchedule } from "@/lib/clubs/load-club";
 import { createServiceClient } from "@/lib/supabase/service";
 import { isAuthorizedCronRequest } from "@/lib/run-daily-sales-closure";
-import { requestClubSettlementReports } from "@/lib/finance/request-settlements";
+import { requestClubSettlementReports, type SettlementRequestResult } from "@/lib/finance/request-settlements";
 
 /**
  * Una vez por día, 06:00 UTC (03:00 en Argentina).
  * Pide a Mercado Pago el reporte del día anterior y del día en curso.
- * La bajada del archivo corre a las 06:00.
+ * Si la tarea corre más tarde, el pedido se hace igual.
+ * La bajada del archivo corre en el otro cron.
  */
+function logSettlementRequest(clubId: number, reports: SettlementRequestResult[]) {
+  if (reports.length === 0) {
+    console.info(`[cron/settlement-report] club=${clubId} no llama a Mercado Pago: ningún medio de cancha con token`);
+    return;
+  }
+  for (const report of reports) {
+    if (report.error) {
+      console.info(`[cron/settlement-report] club=${clubId} medio=${report.paymentMethodId} no se pudo pedir el reporte: ${report.error}`);
+      continue;
+    }
+    console.info(
+      `[cron/settlement-report] club=${clubId} medio=${report.paymentMethodId} llamó a Mercado Pago: pidió ${report.from}..${report.to} id=${report.id ?? "-"} estado=${report.status ?? "-"} archivo=${report.fileName ?? "todavía no"}`,
+    );
+  }
+}
+
 export async function GET(request: Request) {
   try {
     if (!isAuthorizedCronRequest(request)) {
@@ -26,19 +42,14 @@ export async function GET(request: Request) {
     const results = [];
     for (const row of clubs ?? []) {
       const club = await loadClubSchedule(supabase, row.id);
-      const local = zonedParts(now, club.timezone);
-      if (local.hour !== SETTLEMENT_REQUEST_HOUR) {
-        results.push({ clubId: club.id, skipped: "hour" });
-        continue;
-      }
       try {
         const reports = await requestClubSettlementReports(supabase, club.id, club.timezone, now);
         results.push({ clubId: club.id, reports });
+        logSettlementRequest(club.id, reports);
       } catch (requestError) {
-        results.push({
-          clubId: club.id,
-          error: requestError instanceof Error ? requestError.message : "No se pudo pedir el reporte.",
-        });
+        const message = requestError instanceof Error ? requestError.message : "No se pudo pedir el reporte.";
+        results.push({ clubId: club.id, error: message });
+        console.info(`[cron/settlement-report] club=${club.id} no se pudo pedir el reporte: ${message}`);
       }
     }
 
