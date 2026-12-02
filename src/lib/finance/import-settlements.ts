@@ -11,6 +11,7 @@ import {
   listSettlementReports,
   type MpSettlementReport,
 } from "@/lib/finance/mercadopago-settlement";
+import { loadMercadoPagoCourtData, paymentCredentialStatus } from "@/lib/finance/payment-credentials";
 import { parseSettlementCsv, settlementInserts } from "@/lib/finance/settlement-rows";
 
 const SCRIPT = "scripts/add-mp-settlement-rows.sql";
@@ -179,45 +180,25 @@ export async function importClubSettlements(
   clubId: number,
   userId: string,
 ): Promise<SettlementImportCount[]> {
-  const methods = await service
-    .from("payment_methods")
-    .select("id, scope, is_mercadopago")
-    .eq("club_id", clubId)
-    .in("scope", ["COURT", "BOTH"]);
-  if (methods.error) {
-    if (methods.error.code === "42703" || /is_mercadopago/i.test(methods.error.message ?? "")) {
-      return [{ paymentMethodId: 0, importedFiles: 0, insertedRows: 0, skippedRows: 0, skippedFiles: 0, error: "Falta aplicar scripts/add-payment-method-mercadopago.sql" }];
-    }
-    throw new Error(methods.error.message);
-  }
-
-  const credentials = await service
-    .from("payment_method_credentials")
-    .select("payment_method_id, token_ciphertext, token_iv, token_tag, key_version")
-    .eq("club_id", clubId)
-    .eq("provider", "mercadopago");
-  if (credentials.error) throw new Error(credentials.error.message);
-
-  const tokenOf = new Map(
-    (credentials.data ?? []).map((row) => [Number(row.payment_method_id), row]),
-  );
+  const data = await loadMercadoPagoCourtData(service, clubId);
+  const listed = paymentCredentialStatus(data.methods, data.credentials);
+  const tokenOf = new Map(data.credentials.map((row) => [row.payment_method_id, row]));
   console.info(
-    `[mercadopago] club=${clubId} medios=${(methods.data ?? []).map((method) => method.id).join(",") || "-"} credenciales=${(credentials.data ?? []).map((row) => row.payment_method_id).join(",") || "-"}`,
+    `[mercadopago] club=${clubId} medios=${listed.map((method) => method.id).join(",") || "-"} credenciales=${listed.filter((method) => method.configured).map((method) => method.id).join(",") || "-"}`,
   );
   const results: SettlementImportCount[] = [];
 
-  for (const method of methods.data ?? []) {
-    if (!method.is_mercadopago) continue;
-    const paymentMethodId = Number(method.id);
-    const stored = tokenOf.get(paymentMethodId);
-    if (!stored) continue;
+  for (const method of listed) {
+    const stored = tokenOf.get(method.id);
+    if (!method.configured || !stored) continue;
+    const paymentMethodId = method.id;
     try {
       const token = decryptAccessToken(
         {
-          ciphertext: String(stored.token_ciphertext),
-          iv: String(stored.token_iv),
-          tag: String(stored.token_tag),
-          keyVersion: Number(stored.key_version),
+          ciphertext: stored.ciphertext,
+          iv: stored.iv,
+          tag: stored.tag,
+          keyVersion: stored.keyVersion,
         },
         loadCredentialsKey(),
       );
