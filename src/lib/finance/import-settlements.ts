@@ -4,7 +4,6 @@ import {
   decryptAccessToken,
   loadCredentialsKey,
 } from "@/lib/finance/credentials";
-import { isCourtPaymentScope } from "@/lib/finance/payment-credentials";
 import {
   downloadSettlementReport,
   isSettlementCsvBody,
@@ -184,7 +183,7 @@ export async function importClubSettlements(
     .from("payment_methods")
     .select("id, scope, is_mercadopago")
     .eq("club_id", clubId)
-    .eq("is_mercadopago", true);
+    .in("scope", ["COURT", "BOTH"]);
   if (methods.error) {
     if (methods.error.code === "42703" || /is_mercadopago/i.test(methods.error.message ?? "")) {
       return [{ paymentMethodId: 0, importedFiles: 0, insertedRows: 0, skippedRows: 0, skippedFiles: 0, error: "Falta aplicar scripts/add-payment-method-mercadopago.sql" }];
@@ -202,10 +201,13 @@ export async function importClubSettlements(
   const tokenOf = new Map(
     (credentials.data ?? []).map((row) => [Number(row.payment_method_id), row]),
   );
+  console.info(
+    `[mercadopago] club=${clubId} medios=${(methods.data ?? []).map((method) => method.id).join(",") || "-"} credenciales=${(credentials.data ?? []).map((row) => row.payment_method_id).join(",") || "-"}`,
+  );
   const results: SettlementImportCount[] = [];
 
   for (const method of methods.data ?? []) {
-    if (!isCourtPaymentScope(String(method.scope))) continue;
+    if (!method.is_mercadopago) continue;
     const paymentMethodId = Number(method.id);
     const stored = tokenOf.get(paymentMethodId);
     if (!stored) continue;

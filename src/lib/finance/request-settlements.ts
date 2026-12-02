@@ -3,7 +3,6 @@ import {
   decryptAccessToken,
   loadCredentialsKey,
 } from "@/lib/finance/credentials";
-import { isCourtPaymentScope } from "@/lib/finance/payment-credentials";
 import { requestSettlementReport } from "@/lib/finance/mercadopago-settlement";
 import { settlementRequestWindow, type SettlementRequestWindow } from "@/lib/finance/settlement-window";
 
@@ -32,7 +31,7 @@ export async function requestClubSettlementReports(
     .from("payment_methods")
     .select("id, scope, is_mercadopago")
     .eq("club_id", clubId)
-    .eq("is_mercadopago", true);
+    .in("scope", ["COURT", "BOTH"]);
   if (methods.error) {
     if (methods.error.code === "42703" || /is_mercadopago/i.test(methods.error.message ?? "")) {
       return [failed(0, timeZone, now, `Falta aplicar ${FLAG_SCRIPT}`)];
@@ -50,11 +49,14 @@ export async function requestClubSettlementReports(
   const tokenOf = new Map(
     (credentials.data ?? []).map((row) => [Number(row.payment_method_id), row]),
   );
+  console.info(
+    `[mercadopago] club=${clubId} medios=${(methods.data ?? []).map((method) => method.id).join(",") || "-"} credenciales=${(credentials.data ?? []).map((row) => row.payment_method_id).join(",") || "-"}`,
+  );
   const window = settlementRequestWindow(now, timeZone);
   const results: SettlementRequestResult[] = [];
 
   for (const method of methods.data ?? []) {
-    if (!isCourtPaymentScope(String(method.scope))) continue;
+    if (!method.is_mercadopago) continue;
     const paymentMethodId = Number(method.id);
     const stored = tokenOf.get(paymentMethodId);
     if (!stored) continue;
