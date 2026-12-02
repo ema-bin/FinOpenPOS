@@ -31,19 +31,31 @@ function missingTable(error: { code?: string; message?: string } | null): boolea
   return error.code === "42P01" || error.code === "PGRST205" || /mp_settlement_/i.test(error.message ?? "");
 }
 
+function duplicateKey(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return error.code === "23505" || /duplicate key/i.test(error.message ?? "");
+}
+
 async function knownFileNames(
   service: SupabaseClient,
   clubId: number,
   paymentMethodId: number,
 ): Promise<Set<string>> {
-  const { data, error } = await service
-    .from("mp_settlement_reports")
-    .select("file_name")
-    .eq("club_id", clubId)
-    .eq("payment_method_id", paymentMethodId);
-  if (missingTable(error)) throw new CredentialsKeyError(`Falta aplicar ${SCRIPT}`);
-  if (error) throw new Error(error.message);
-  return new Set((data ?? []).map((row) => String(row.file_name)));
+  const found = new Set<string>();
+  const page = 1000;
+  for (let from = 0; ; from += page) {
+    const { data, error } = await service
+      .from("mp_settlement_reports")
+      .select("file_name")
+      .eq("club_id", clubId)
+      .eq("payment_method_id", paymentMethodId)
+      .range(from, from + page - 1);
+    if (missingTable(error)) throw new CredentialsKeyError(`Falta aplicar ${SCRIPT}`);
+    if (error) throw new Error(error.message);
+    for (const row of data ?? []) found.add(String(row.file_name));
+    if (!data || data.length < page) break;
+  }
+  return found;
 }
 
 async function knownFingerprints(
@@ -125,6 +137,10 @@ export async function importReadySettlements(
     }
     const planned = await saveReport(service, input, report, csv, fingerprints);
     known.add(report.fileName);
+    if (!planned) {
+      skippedFiles += 1;
+      continue;
+    }
     importedFiles += 1;
     insertedRows += planned.insert.length;
     skippedRows += planned.skipped;
@@ -161,6 +177,7 @@ async function saveReport(
     })
     .select("id")
     .single();
+  if (duplicateKey(error)) return null;
   if (error) throw new Error(error.message);
   const reportId = Number(data.id);
   try {
