@@ -3,6 +3,7 @@ import {
   downloadSettlementReport,
   isSettlementCsvBody,
   isSettlementCsvName,
+  listSettlementReports,
   parseSettlementReportList,
 } from "@/lib/finance/mercadopago-settlement";
 import {
@@ -84,6 +85,38 @@ describe("lista de reportes", () => {
         beginDate: "2016-01-01T00:00:00Z",
         endDate: "2016-01-20T23:59:59Z",
         createdFrom: "manual",
+      },
+    ]);
+  });
+
+  it("lee los reportes del catálogo search, incluidos los que /list no devuelve", async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      expect(String(url)).toContain("/v1/account/settlement_report/search?limit=50&offset=0");
+      return new Response(
+        JSON.stringify({
+          paging: { total: 2, limit: 50, offset: 0 },
+          results: [
+            {
+              id: 104464837,
+              status: "processed",
+              file_name: "settlement-182299452-manual-2026-12-03-111621.csv",
+              begin_date: "2026-12-02T03:00:00Z",
+              end_date: "2026-12-04T02:59:59Z",
+            },
+            { id: 9, status: "pending" },
+          ],
+        }),
+        { status: 200 },
+      );
+    });
+    const reports = await listSettlementReports("token", fetchImpl as typeof fetch);
+    expect(reports).toEqual([
+      {
+        id: "104464837",
+        fileName: "settlement-182299452-manual-2026-12-03-111621.csv",
+        beginDate: "2026-12-02T03:00:00Z",
+        endDate: "2026-12-04T02:59:59Z",
+        createdFrom: null,
       },
     ]);
   });

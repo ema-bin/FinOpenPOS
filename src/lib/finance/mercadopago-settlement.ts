@@ -1,5 +1,6 @@
-const LIST_URL = "https://api.mercadopago.com/v1/account/settlement_report/list";
+const SEARCH_URL = "https://api.mercadopago.com/v1/account/settlement_report/search";
 const CREATE_URL = "https://api.mercadopago.com/v1/account/settlement_report";
+const SEARCH_PAGE = 50;
 
 export type MpSettlementReport = {
   id: string | null;
@@ -35,12 +36,17 @@ function textOf(value: unknown): string | null {
   return trimmed || null;
 }
 
-export function parseSettlementReportList(body: unknown): MpSettlementReport[] {
-  if (!Array.isArray(body)) {
-    throw new MercadoPagoError("Mercado Pago no devolvió la lista de liquidaciones.");
+function reportItems(body: unknown): unknown[] {
+  if (Array.isArray(body)) return body;
+  if (body && typeof body === "object" && Array.isArray((body as { results?: unknown }).results)) {
+    return (body as { results: unknown[] }).results;
   }
+  throw new MercadoPagoError("Mercado Pago no devolvió la lista de liquidaciones.");
+}
+
+export function parseSettlementReportList(body: unknown): MpSettlementReport[] {
   const reports: MpSettlementReport[] = [];
-  for (const item of body) {
+  for (const item of reportItems(body)) {
     if (!item || typeof item !== "object") continue;
     const record = item as Record<string, unknown>;
     const fileName = textOf(record.file_name);
@@ -107,10 +113,44 @@ async function mpText(response: Response, token: string): Promise<string> {
   throw new MercadoPagoError(`Mercado Pago respondió ${response.status}. ${safe}`.trim());
 }
 
+function pagingTotal(body: unknown): number | null {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  const paging = (body as { paging?: unknown }).paging;
+  if (!paging || typeof paging !== "object") return null;
+  const total = (paging as { total?: unknown }).total;
+  return typeof total === "number" && Number.isFinite(total) ? total : null;
+}
+
+function pageMarker(body: unknown): string | null {
+  const [first] = reportItems(body);
+  if (!first || typeof first !== "object") return null;
+  const record = first as Record<string, unknown>;
+  return textOf(record.id) ?? textOf(record.file_name);
+}
+
+/** El catálogo con los CSV procesados es /search. /list puede responder [] aunque existan. */
 export async function listSettlementReports(token: string, fetchImpl: typeof fetch = fetch): Promise<MpSettlementReport[]> {
-  const response = await mpFetch(LIST_URL, token, fetchImpl, { Accept: "application/json" });
-  const body = await mpText(response, token);
-  return parseSettlementReportList(JSON.parse(body));
+  const reports: MpSettlementReport[] = [];
+  const seen = new Set<string>();
+  let previous: string | null = null;
+  for (let offset = 0; offset <= 1000; offset += SEARCH_PAGE) {
+    const url = `${SEARCH_URL}?limit=${SEARCH_PAGE}&offset=${offset}`;
+    const response = await mpFetch(url, token, fetchImpl, { Accept: "application/json" });
+    const body = JSON.parse(await mpText(response, token)) as unknown;
+    const items = reportItems(body);
+    const marker = pageMarker(body);
+    if (items.length === 0 || (marker && marker === previous)) break;
+    previous = marker;
+    for (const report of parseSettlementReportList(items)) {
+      if (seen.has(report.fileName)) continue;
+      seen.add(report.fileName);
+      reports.push(report);
+    }
+    const total = pagingTotal(body);
+    if (items.length < SEARCH_PAGE) break;
+    if (total !== null && offset + items.length >= total) break;
+  }
+  return reports;
 }
 
 export type MpSettlementRequest = {
