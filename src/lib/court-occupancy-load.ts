@@ -143,7 +143,6 @@ export async function loadCourtOccupancy(
     const players = [slot.player1_id, slot.player2_id, slot.player3_id, slot.player4_id];
     if (!turnUsesCourt({
       wasPlayed: Boolean(slot.was_played),
-      reserved: text(slot.reservation_status) === "reserved",
       hasPlayer: players.some((player) => player != null),
     })) continue;
     blocks.push({

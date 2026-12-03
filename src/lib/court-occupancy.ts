@@ -24,9 +24,9 @@ export type CourtOccupancy = {
   courts: OccupancyCourt[];
 };
 
-/** Un turno vacío de la grilla no ocupa. Sí ocupa si se jugó, se reservó o tiene un jugador. */
-export function turnUsesCourt(slot: { wasPlayed: boolean; reserved: boolean; hasPlayer: boolean }): boolean {
-  return slot.wasPlayed || slot.reserved || slot.hasPlayer;
+/** Un turno de la grilla ocupa si se jugó o tiene un jugador. Una reserva vacía no ocupa. */
+export function turnUsesCourt(slot: { wasPlayed: boolean; hasPlayer: boolean }): boolean {
+  return slot.wasPlayed || slot.hasPlayer;
 }
 
 /** Minutos del rango. Si el fin es anterior al inicio, cruza la medianoche. Un rango de duración cero no mide nada. */

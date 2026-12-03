@@ -26,7 +26,7 @@ export function CourtOccupancyCard({
       <div>
         <h2 className="text-sm font-semibold">{title}</h2>
         <p className="text-xs text-muted-foreground">
-          De {occupancy.startTime} a {occupancy.endTime}. Turnos, clases y torneos ocupan; el resto queda libre.
+          De {occupancy.startTime} a {occupancy.endTime}. Ocupan los turnos jugados o con jugadores, las clases y los torneos. Una reserva vacía queda libre.
         </p>
       </div>
       <div className="rounded-lg border p-3">
