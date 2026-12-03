@@ -15,14 +15,13 @@ describe("horario de ocupación", () => {
 });
 
 describe("qué turno ocupa la cancha", () => {
-  it("un turno vacío de la grilla queda libre", () => {
-    expect(turnUsesCourt({ wasPlayed: false, reserved: false, hasPlayer: false })).toBe(false);
+  it("un turno vacío de la grilla queda libre, aunque esté reservado", () => {
+    expect(turnUsesCourt({ wasPlayed: false, hasPlayer: false })).toBe(false);
   });
 
-  it("ocupa si se jugó, si está reservado o si tiene un jugador", () => {
-    expect(turnUsesCourt({ wasPlayed: true, reserved: false, hasPlayer: false })).toBe(true);
-    expect(turnUsesCourt({ wasPlayed: false, reserved: true, hasPlayer: false })).toBe(true);
-    expect(turnUsesCourt({ wasPlayed: false, reserved: false, hasPlayer: true })).toBe(true);
+  it("ocupa si se jugó o si tiene un jugador", () => {
+    expect(turnUsesCourt({ wasPlayed: true, hasPlayer: false })).toBe(true);
+    expect(turnUsesCourt({ wasPlayed: false, hasPlayer: true })).toBe(true);
   });
 });
 
