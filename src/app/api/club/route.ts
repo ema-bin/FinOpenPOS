@@ -7,6 +7,7 @@ import { requirePermission } from "@/lib/auth/require-permission";
 import { ClubContextError, clubIdForUser } from "@/lib/clubs/actor-club";
 import { clockOf, parseClubSettings, type ClubSettings } from "@/lib/clubs/settings";
 import { DAILY_JOB_HOUR } from "@/lib/clubs/schedule";
+import { assertModulesTurningOn, PLAN_MODULE_KEYS, planLimitResponse } from "@/lib/clubs/plan-limits";
 
 const OCCUPANCY_SCRIPT = "scripts/add-court-occupancy-hours.sql";
 
@@ -105,6 +106,15 @@ export async function PATCH(request: Request) {
 
     const service = createServiceClient();
     const clubId = await clubIdForUser(service, auth.userId);
+    const current = await service.from("clubs").select(PLAN_MODULE_KEYS.join(", ")).eq("id", clubId).maybeSingle();
+    if (current.error) return NextResponse.json({ error: current.error.message }, { status: 500 });
+    if (!current.data) return NextResponse.json({ error: "No se encontró el complejo" }, { status: 404 });
+    await assertModulesTurningOn(
+      service,
+      clubId,
+      current.data as unknown as Record<(typeof PLAN_MODULE_KEYS)[number], boolean>,
+      parsed.value,
+    );
     const { data, error } = await service
       .from("clubs")
       .update({ ...parsed.value, updated_at: new Date().toISOString() })
@@ -118,7 +128,7 @@ export async function PATCH(request: Request) {
     if (!data) return NextResponse.json({ error: "No se encontró el complejo" }, { status: 404 });
     return NextResponse.json(toSettings(data));
   } catch (error) {
-    return httpError(error) ?? NextResponse.json(
+    return planLimitResponse(error) ?? httpError(error) ?? NextResponse.json(
       { error: error instanceof Error ? error.message : "Internal server error" },
       { status: 500 }
     );

@@ -5,6 +5,8 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { isPermission, normalizeAccess, type PermissionGrant } from "@/lib/auth/permissions";
 import { parseCreateUserInput } from "@/lib/auth/create-user-input";
+import { clubIdForUser } from "@/lib/clubs/actor-club";
+import { assertWithinPlan, planLimitResponse } from "@/lib/clubs/plan-limits";
 
 type RoleRow = {
   id: number;
@@ -103,6 +105,8 @@ export async function POST(request: Request) {
     const { email, password, name, roleId } = parsed.value;
 
     const service = createServiceClient();
+    const clubId = await clubIdForUser(service, auth.userId);
+    await assertWithinPlan(service, clubId, "users", 1);
     const { data: role, error: roleError } = await service
       .from("roles")
       .select("id")
@@ -137,6 +141,7 @@ export async function POST(request: Request) {
     const { error: assignError } = await service.from("user_roles").insert({
       user_id: created.user.id,
       role_id: roleId,
+      club_id: clubId,
       assigned_by: auth.userId,
     });
 
@@ -150,6 +155,8 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (error) {
+    const limited = planLimitResponse(error);
+    if (limited) return limited;
     console.error("POST /api/users error:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Internal server error" },
