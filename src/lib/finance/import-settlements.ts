@@ -49,6 +49,7 @@ async function knownFileNames(
       .select("file_name")
       .eq("club_id", clubId)
       .eq("payment_method_id", paymentMethodId)
+      .order("id", { ascending: true })
       .range(from, from + page - 1);
     if (missingTable(error)) throw new CredentialsKeyError(`Falta aplicar ${SCRIPT}`);
     if (error) throw new Error(error.message);
@@ -71,6 +72,7 @@ async function knownFingerprints(
       .select("row_fingerprint")
       .eq("club_id", clubId)
       .eq("payment_method_id", paymentMethodId)
+      .order("id", { ascending: true })
       .range(from, from + page - 1);
     if (error) throw new Error(error.message);
     for (const row of data ?? []) found.add(String(row.row_fingerprint));
@@ -79,36 +81,67 @@ async function knownFingerprints(
   return found;
 }
 
+function settlementRowRecord(
+  clubId: number,
+  paymentMethodId: number,
+  reportId: number,
+  row: ReturnType<typeof settlementInserts>["insert"][number],
+) {
+  return {
+    club_id: clubId,
+    payment_method_id: paymentMethodId,
+    report_id: reportId,
+    source_id: row.sourceId,
+    payment_method_type: row.paymentMethodType,
+    transaction_type: row.transactionType,
+    transaction_amount: row.transactionAmount,
+    transaction_date: row.transactionDate,
+    fee_amount: row.feeAmount,
+    settlement_date: row.settlementDate,
+    real_amount: row.realAmount,
+    taxes_amount: row.taxesAmount,
+    business_unit: row.businessUnit,
+    sub_unit: row.subUnit,
+    money_release_date: row.moneyReleaseDate,
+    row_fingerprint: row.fingerprint,
+    payload: row.payload,
+  };
+}
+
+/** Una fila repetida ya guardada no corta el reporte: se omite y sigue el resto. */
 async function insertRows(
   service: SupabaseClient,
   clubId: number,
   paymentMethodId: number,
   reportId: number,
   rows: ReturnType<typeof settlementInserts>["insert"],
-) {
+): Promise<{ inserted: number; skipped: number }> {
+  let inserted = 0;
+  let skipped = 0;
   for (let index = 0; index < rows.length; index += CHUNK) {
-    const chunk = rows.slice(index, index + CHUNK).map((row) => ({
-      club_id: clubId,
-      payment_method_id: paymentMethodId,
-      report_id: reportId,
-      source_id: row.sourceId,
-      payment_method_type: row.paymentMethodType,
-      transaction_type: row.transactionType,
-      transaction_amount: row.transactionAmount,
-      transaction_date: row.transactionDate,
-      fee_amount: row.feeAmount,
-      settlement_date: row.settlementDate,
-      real_amount: row.realAmount,
-      taxes_amount: row.taxesAmount,
-      business_unit: row.businessUnit,
-      sub_unit: row.subUnit,
-      money_release_date: row.moneyReleaseDate,
-      row_fingerprint: row.fingerprint,
-      payload: row.payload,
-    }));
-    const { error } = await service.from("mp_settlement_rows").insert(chunk);
-    if (error) throw new Error(error.message);
+    const chunk = rows.slice(index, index + CHUNK).map((row) => settlementRowRecord(clubId, paymentMethodId, reportId, row));
+    const { data, error } = await service
+      .from("mp_settlement_rows")
+      .upsert(chunk, { onConflict: "club_id,payment_method_id,row_fingerprint", ignoreDuplicates: true })
+      .select("id");
+    if (!error) {
+      const wrote = data?.length ?? chunk.length;
+      inserted += wrote;
+      skipped += chunk.length - wrote;
+      continue;
+    }
+    if (!duplicateKey(error)) throw new Error(error.message);
+    for (const row of chunk) {
+      const single = await service.from("mp_settlement_rows").insert(row);
+      if (duplicateKey(single.error)) {
+        skipped += 1;
+        continue;
+      }
+      if (single.error) throw new Error(single.error.message);
+      inserted += 1;
+    }
   }
+  return { inserted, skipped };
 }
 
 /** Baja los reportes de ese token que todavía no están guardados e inserta las filas nuevas. */
@@ -142,7 +175,7 @@ export async function importReadySettlements(
       continue;
     }
     importedFiles += 1;
-    insertedRows += planned.insert.length;
+    insertedRows += planned.inserted;
     skippedRows += planned.skipped;
   }
 
@@ -181,14 +214,14 @@ async function saveReport(
   if (error) throw new Error(error.message);
   const reportId = Number(data.id);
   try {
-    await insertRows(service, input.clubId, input.paymentMethodId, reportId, planned.insert);
+    const written = await insertRows(service, input.clubId, input.paymentMethodId, reportId, planned.insert);
+    for (const row of planned.insert) fingerprints.add(row.fingerprint);
+    return { inserted: written.inserted, skipped: planned.skipped + written.skipped };
   } catch (error) {
     await service.from("mp_settlement_rows").delete().eq("report_id", reportId);
     await service.from("mp_settlement_reports").delete().eq("id", reportId);
     throw error;
   }
-  for (const row of planned.insert) fingerprints.add(row.fingerprint);
-  return planned;
 }
 
 /** Todos los medios de cancha marcados como Mercado Pago que ya tienen token. */
