@@ -63,6 +63,7 @@ const pageNames: { [key: string]: string } = {
   "/admin/users": "Usuarios",
   "/admin/roles": "Roles",
   "/admin/club": "Configuración",
+  "/admin/plan": "Mi plan",
 };
 
 export function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -166,7 +167,15 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           </Link>
           <h1 className="text-xl font-bold max-md:min-w-0 max-md:truncate">{title}</h1>
 
-          <div className="ml-auto flex items-center">
+          <div className="ml-auto flex items-center gap-3">
+            {clubBrand?.trial_label ? (
+              <Link
+                href="/admin/plan"
+                className="rounded-full border px-2.5 py-1 text-xs font-medium text-foreground"
+              >
+                {clubBrand.trial_label}
+              </Link>
+            ) : null}
             <span className="hidden text-sm font-medium text-muted-foreground md:inline">
               {mounted && userName ? userName : 'Cargando...'}
             </span>

@@ -8,6 +8,7 @@ import { ClubContextError, clubIdForUser } from "@/lib/clubs/actor-club";
 import { clockOf, parseClubSettings, type ClubSettings } from "@/lib/clubs/settings";
 import { DAILY_JOB_HOUR } from "@/lib/clubs/schedule";
 import { assertModulesTurningOn, PLAN_MODULE_KEYS, planLimitResponse } from "@/lib/clubs/plan-limits";
+import { loadEffectivePlan, trialIndicatorLabel } from "@/lib/clubs/effective-plan";
 
 const OCCUPANCY_SCRIPT = "scripts/add-court-occupancy-hours.sql";
 
@@ -27,6 +28,14 @@ const COLUMNS_WITHOUT_OCCUPANCY = COLUMNS
 function missingOccupancyColumn(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
   return error.code === "42703" || error.code === "PGRST204" || /occupancy_(start|end)_time/i.test(error.message ?? "");
+}
+
+async function withTrialLabel(service: ReturnType<typeof createServiceClient>, clubId: number, settings: ClubSettings) {
+  try {
+    return { ...settings, trial_label: trialIndicatorLabel(await loadEffectivePlan(service, clubId)) };
+  } catch {
+    return { ...settings, trial_label: null };
+  }
 }
 
 function httpError(error: unknown): NextResponse | null {
@@ -83,11 +92,11 @@ export async function GET() {
       const plain = await service.from("clubs").select(COLUMNS_WITHOUT_OCCUPANCY).eq("id", clubId).maybeSingle();
       if (plain.error) return NextResponse.json({ error: plain.error.message }, { status: 500 });
       if (!plain.data) return NextResponse.json({ error: "No se encontró el complejo" }, { status: 404 });
-      return NextResponse.json(toSettings(plain.data as unknown as Record<string, unknown>));
+      return NextResponse.json(await withTrialLabel(service, clubId, toSettings(plain.data as unknown as Record<string, unknown>)));
     }
     if (loaded.error) return NextResponse.json({ error: loaded.error.message }, { status: 500 });
     if (!loaded.data) return NextResponse.json({ error: "No se encontró el complejo" }, { status: 404 });
-    return NextResponse.json(toSettings(loaded.data));
+    return NextResponse.json(await withTrialLabel(service, clubId, toSettings(loaded.data)));
   } catch (error) {
     return httpError(error) ?? NextResponse.json(
       { error: error instanceof Error ? error.message : "Internal server error" },

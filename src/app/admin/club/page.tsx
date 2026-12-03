@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
@@ -247,7 +248,10 @@ export default function ClubSettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Identidad</CardTitle>
-          <CardDescription>Nombre, logo y zona horaria del complejo.</CardDescription>
+          <CardDescription>
+            Nombre, logo y zona horaria del complejo.{" "}
+            <Link href="/admin/plan" className="underline">Mi plan</Link>
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">

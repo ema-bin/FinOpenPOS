@@ -59,6 +59,7 @@ export const PAGE_RULES: ReadonlyArray<{ prefix: string; requirement: RouteRequi
   { prefix: "/admin/users", requirement: read("users.manage") },
   { prefix: "/admin/roles", requirement: read("users.manage") },
   { prefix: "/admin/club", requirement: read("users.manage") },
+  { prefix: "/admin/plan", requirement: { kind: "authenticated" } },
   { prefix: "/admin/platform", requirement: { kind: "authenticated" } },
 ];
 
@@ -366,6 +367,8 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/roles": { GET: read("users.manage"), POST: write("users.manage") },
   "/api/roles/[id]": { PATCH: write("users.manage"), DELETE: write("users.manage") },
   "/api/club": { GET: { kind: "authenticated" }, PATCH: write("users.manage") },
+  "/api/club/plan": { GET: { kind: "authenticated" } },
+  "/api/club/plan/request": { POST: write("plan.request"), DELETE: write("plan.request") },
   "/api/club/logo": { POST: write("users.manage") },
   "/api/club/logo-image": { GET: PUBLIC },
   "/api/club/payment-methods": { GET: read("users.manage"), POST: write("users.manage") },

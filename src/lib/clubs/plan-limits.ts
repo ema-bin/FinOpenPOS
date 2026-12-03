@@ -114,6 +114,19 @@ async function countUsers(service: SupabaseClient, clubId: number): Promise<numb
   return ids.size;
 }
 
+export async function loadPlanUsage(
+  service: SupabaseClient,
+  clubId: number,
+): Promise<Record<PlanLimitKey, number>> {
+  const [courts, users, players, advertisements] = await Promise.all([
+    usageOf(service, clubId, "courts"),
+    usageOf(service, clubId, "users"),
+    usageOf(service, clubId, "players"),
+    usageOf(service, clubId, "advertisements"),
+  ]);
+  return { courts, users, players, advertisements };
+}
+
 /** Frena la creación cuando el alta pasaría el tope del plan efectivo. */
 export async function assertWithinPlan(
   service: SupabaseClient,
