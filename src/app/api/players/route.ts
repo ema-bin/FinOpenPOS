@@ -2,6 +2,10 @@
 export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server';
 import { createRepositories } from '@/lib/repository-factory';
+import { createClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/service';
+import { clubIdForUser } from '@/lib/clubs/actor-club';
+import { assertWithinPlan, planLimitResponse } from '@/lib/clubs/plan-limits';
 
 import type { PlayerStatusFilter } from "@/models/db/player";
 
@@ -61,6 +65,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Phone is required' }, { status: 400 });
     }
 
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const service = createServiceClient();
+    const clubId = await clubIdForUser(service, user.id);
+    await assertWithinPlan(service, clubId, 'players', 1);
+
     const player = await repos.players.create({
       first_name,
       last_name,
@@ -74,6 +85,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json(player, { status: 201 });
   } catch (error) {
+    const limited = planLimitResponse(error);
+    if (limited) return limited;
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

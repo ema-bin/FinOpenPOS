@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ClubAltaInput } from "@/lib/clubs/parse-club-alta";
+import { PlanAccessError } from "@/lib/clubs/effective-plan";
+import { assertModulesTurningOn, assertWithinPlan, PlanLimitError } from "@/lib/clubs/plan-limits";
 
 export class ClubAltaError extends Error {
   constructor(message: string, readonly status: number) {
@@ -156,15 +158,20 @@ export async function createClub(
 
   try {
     await assignClubPlan(service, clubId, assignerId, choice);
+    await assertWithinPlan(service, clubId, "users", 1);
+    await assertModulesTurningOn(service, clubId, {}, input.settings);
     await copyRoles(service, Number(source.id), clubId, adminId, assignerId);
     await copyTemplates(service, Number(source.id), clubId, adminId);
     await copyRankingRules(service, Number(source.id), clubId, input.points);
+    await assertWithinPlan(service, clubId, "courts", input.courts.length);
     await insertCourts(service, clubId, adminId, input.courts);
     await insertPayments(service, clubId, adminId, input);
   } catch (error) {
     await discardClub(service, clubId);
     await service.auth.admin.deleteUser(adminId);
     if (error instanceof ClubAltaError) throw error;
+    if (error instanceof PlanLimitError) throw new ClubAltaError(error.message, error.status);
+    if (error instanceof PlanAccessError) throw new ClubAltaError(error.message, error.status);
     const message = error instanceof Error ? error.message : "No se pudo crear el complejo";
     throw new ClubAltaError(message, 500);
   }

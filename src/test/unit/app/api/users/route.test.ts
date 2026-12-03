@@ -6,10 +6,19 @@ import { POST as resetPassword } from "@/app/api/users/[id]/password/route";
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceClient: vi.fn() }));
 vi.mock("@/lib/auth/load-role-permissions", () => ({ loadRolePermissions: vi.fn() }));
+vi.mock("@/lib/clubs/actor-club", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/clubs/actor-club")>("@/lib/clubs/actor-club");
+  return { ...actual, clubIdForUser: vi.fn().mockResolvedValue(1) };
+});
+vi.mock("@/lib/clubs/plan-limits", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/clubs/plan-limits")>("@/lib/clubs/plan-limits");
+  return { ...actual, assertWithinPlan: vi.fn().mockResolvedValue(undefined) };
+});
 
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { loadRolePermissions } from "@/lib/auth/load-role-permissions";
+import { assertWithinPlan, PlanLimitError } from "@/lib/clubs/plan-limits";
 
 function asUser(id: string | null, permissions: string[] | null) {
   vi.mocked(createClient).mockReturnValue({
@@ -233,8 +242,34 @@ describe("/api/users", () => {
     expect(insert).toHaveBeenCalledWith({
       user_id: "new-1",
       role_id: 3,
+      club_id: 1,
       assigned_by: "admin",
     });
+    expect(assertWithinPlan).toHaveBeenCalledWith(expect.anything(), 1, "users", 1);
+  });
+
+  it("POST 403 cuando el plan no permite otro usuario", async () => {
+    asUser("admin", ["users.manage"]);
+    const createUser = vi.fn();
+    vi.mocked(createServiceClient).mockReturnValue({
+      auth: { admin: { createUser } },
+      from: () => ({ insert: vi.fn() }),
+    } as never);
+    vi.mocked(assertWithinPlan).mockRejectedValueOnce(new PlanLimitError("Tu plan Trial permite configurar hasta 2 usuarios."));
+
+    const res = await POST(
+      new Request("http://localhost/api/users", {
+        method: "POST",
+        body: JSON.stringify({
+          email: "nuevo@club.com",
+          password: "secreto",
+          roleId: 3,
+        }),
+      })
+    );
+
+    expect(res.status).toBe(403);
+    expect(createUser).not.toHaveBeenCalled();
   });
 
   it("POST 409 si el email ya existe", async () => {
