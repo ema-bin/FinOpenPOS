@@ -14,7 +14,7 @@
       "requestMethod": "GET"
     },
     "daily-sales-closure": {
-      "schedule": "0 9 * * *",
+      "schedule": "00 14 * * *",
       "path": "/api/cron/daily-sales-closure",
       "requestMethod": "GET"
     }
