@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { withClasses } from "@/lib/class-route";
+import { assertClubCanCreate } from "@/lib/clubs/plan-limits";
 import { ClassRequestError } from "@/lib/class-request-error";
 
 export async function GET() {
@@ -12,6 +13,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   return withClasses("POST /classes/professors", async (repos) => {
+    await assertClubCanCreate();
     const body = await request.json();
     const paymentMethodId = Number(body.paymentMethodId ?? body.payment_method_id);
     if (!Number.isInteger(paymentMethodId) || paymentMethodId <= 0) {

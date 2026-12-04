@@ -136,6 +136,26 @@ function time(value: string): number {
   return parsed;
 }
 
+/** Umbrales del aviso en el header. Sin ends_at no hay aviso. */
+export const EXPIRY_NOTICE_DAYS = [7, 1];
+
+/**
+ * none no corta la operación aunque ends_at haya pasado.
+ * read_only pasa la asignación a solo lectura cuando la fecha se cumplió.
+ * Un estado ya guardado como solo lectura se mantiene.
+ */
+export function assignmentStatusAt(
+  behavior: ExpiryBehavior,
+  endsAt: string | null,
+  stored: AssignmentStatus,
+  now: Date,
+): AssignmentStatus {
+  if (stored === "read_only") return "read_only";
+  if (behavior !== "read_only" || !endsAt) return stored;
+  if (time(endsAt) <= now.getTime()) return "read_only";
+  return "active";
+}
+
 /** Días enteros que faltan. Sin fecha no hay cuenta regresiva. */
 export function daysRemaining(endsAt: string | null, now: Date): number | null {
   if (!endsAt) return null;
@@ -205,7 +225,12 @@ export function resolveEffectivePlan(input: {
     assigned: true,
     clubId: input.clubId,
     plan: input.plan,
-    status: input.assignment.status,
+    status: assignmentStatusAt(
+      input.plan.expiryBehavior,
+      input.assignment.endsAt,
+      input.assignment.status,
+      input.now,
+    ),
     startsAt: input.assignment.startsAt,
     endsAt: input.assignment.endsAt,
     daysRemaining: daysRemaining(input.assignment.endsAt, input.now),
@@ -229,6 +254,19 @@ export function trialIndicatorLabel(plan: EffectivePlan): string | null {
   if (plan.daysRemaining <= 0) return "Trial · acceso vencido";
   if (plan.daysRemaining === 1) return "Trial · 1 día restante";
   return `Trial · ${plan.daysRemaining} días restantes`;
+}
+
+/** Banda del header. Null si el plan no corta al vencer o no hay fecha. */
+export function planExpiryNotice(plan: EffectivePlan): string | null {
+  if (!plan.assigned || plan.plan.expiryBehavior !== "read_only") return null;
+  if (plan.status === "read_only") {
+    return "El acceso está en solo lectura. Podés consultar y cerrar lo que ya estaba abierto.";
+  }
+  if (plan.endsAt == null || plan.daysRemaining == null || plan.daysRemaining <= 0) return null;
+  const window = Math.max(...EXPIRY_NOTICE_DAYS);
+  if (plan.daysRemaining > window) return null;
+  if (plan.daysRemaining === 1) return "Tu acceso vence mañana.";
+  return `Tu acceso vence en ${plan.daysRemaining} días.`;
 }
 
 type AssignmentRow = {
@@ -288,7 +326,7 @@ export async function loadEffectivePlan(
   const keyRows = (keys.data ?? []) as KeyRow[];
   const capabilityRows = (capabilities.data ?? []) as CapabilityRow[];
 
-  return resolveEffectivePlan({
+  const resolved = resolveEffectivePlan({
     clubId,
     now,
     assignment: {
@@ -323,4 +361,42 @@ export async function loadEffectivePlan(
       endsAt: item.ends_at,
     })),
   });
+  if (resolved.assigned && resolved.status === "read_only" && asStatus(row.status) === "active") {
+    await service
+      .from("club_plan_assignments")
+      .update({ status: "read_only", updated_at: new Date().toISOString() })
+      .eq("club_id", clubId)
+      .eq("status", "active");
+  }
+  return resolved;
+}
+
+/** Pase programado: deja en solo lectura las asignaciones ya vencidas cuyo plan lo pide. */
+export async function markExpiredAssignments(service: SupabaseClient, now = new Date()): Promise<number> {
+  const due = await service
+    .from("club_plan_assignments")
+    .select("club_id, plan_id")
+    .eq("status", "active")
+    .not("ends_at", "is", null)
+    .lte("ends_at", now.toISOString());
+  fail(due.error);
+  const rows = (due.data ?? []) as Array<{ club_id: number; plan_id: number }>;
+  if (rows.length === 0) return 0;
+  const planIds = Array.from(new Set(rows.map((row) => Number(row.plan_id))));
+  const plans = await service.from("plans").select("id, expiry_behavior").in("id", planIds);
+  fail(plans.error);
+  const locking = new Set(
+    ((plans.data ?? []) as Array<{ id: number; expiry_behavior: string }>)
+      .filter((plan) => plan.expiry_behavior === "read_only")
+      .map((plan) => Number(plan.id)),
+  );
+  const clubIds = rows.filter((row) => locking.has(Number(row.plan_id))).map((row) => Number(row.club_id));
+  if (clubIds.length === 0) return 0;
+  const saved = await service
+    .from("club_plan_assignments")
+    .update({ status: "read_only", updated_at: now.toISOString() })
+    .in("club_id", clubIds)
+    .eq("status", "active");
+  fail(saved.error);
+  return clubIds.length;
 }

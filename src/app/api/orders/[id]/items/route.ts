@@ -7,6 +7,7 @@ import {
   type OrderForPaymentResponse,
 } from "@/lib/order-response-with-payments";
 import { assertRequestModule } from "@/lib/clubs/modules";
+import { assertClubCanCreate, planLimitResponse } from "@/lib/clubs/plan-limits";
 
 type RouteParams = { params: { id: string } };
 
@@ -15,6 +16,7 @@ type RouteParams = { params: { id: string } };
 export async function POST(request: Request, { params }: RouteParams) {
   await assertRequestModule();
   try {
+    await assertClubCanCreate();
     const repos = await createRepositories();
     const orderId = Number(params.id);
     
@@ -80,6 +82,8 @@ export async function POST(request: Request, { params }: RouteParams) {
     );
     return NextResponse.json(payload);
   } catch (error) {
+    const limited = planLimitResponse(error);
+    if (limited) return limited;
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

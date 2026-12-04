@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
 import type { TournamentStatus } from "@/models/db/tournament";
 import { assertRequestModule } from "@/lib/clubs/modules";
+import { assertClubCanCreate, planLimitResponse } from "@/lib/clubs/plan-limits";
 
 const ALLOWED_STATUSES: TournamentStatus[] = [
   "draft",
@@ -50,6 +51,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   await assertRequestModule();
   try {
+    await assertClubCanCreate();
     const repos = await createRepositories();
     const body = await request.json();
     const {
@@ -145,6 +147,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json(tournament);
   } catch (error) {
+    const limited = planLimitResponse(error);
+    if (limited) return limited;
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

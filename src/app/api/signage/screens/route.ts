@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getAppOrigin } from "@/lib/app-origin";
 import { listScreens, saveScreen } from "@/lib/signage/data";
 import { signageContext, signageHttpError } from "@/lib/signage/guard";
+import { assertClubCanCreate, planLimitResponse } from "@/lib/clubs/plan-limits";
 
 export async function GET(request: Request) {
   const ctx = await signageContext("read");
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
   const ctx = await signageContext("write");
   if (!ctx.ok) return ctx.response;
   try {
+    await assertClubCanCreate();
     const body = await request.json();
     const saved = await saveScreen(ctx.supabase, ctx.userId, body);
     return NextResponse.json({
@@ -30,6 +32,8 @@ export async function POST(request: Request) {
       playbackUrl: `${getAppOrigin(request)}/tv/${saved.playbackToken}`,
     }, { status: 201 });
   } catch (error) {
+    const limited = planLimitResponse(error);
+    if (limited) return limited;
     return signageHttpError(error);
   }
 }

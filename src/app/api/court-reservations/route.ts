@@ -6,8 +6,11 @@ import { ReservationError } from "@/lib/court-reservation-rpc";
 import { blocksForCourtSlot, classesTouchingSlot } from "@/lib/class-occupancy";
 import { isIsoDate } from "@/lib/class-time";
 import { assertRequestModule } from "@/lib/clubs/modules";
+import { assertClubCanCreate, planLimitResponse } from "@/lib/clubs/plan-limits";
 
 function httpError(error: unknown, fallback: string) {
+  const limited = planLimitResponse(error);
+  if (limited) return limited;
   if (error instanceof ReservationError) {
     return NextResponse.json({ error: error.message }, { status: 409 });
   }
@@ -57,6 +60,7 @@ export async function POST(request: Request) {
   const closed = await reservationsClosed();
   if (closed) return closed;
   try {
+    await assertClubCanCreate();
     const body = await request.json();
     const slotId = Number(body.slot_id);
     const playerId = Number(body.player_id);

@@ -3,6 +3,7 @@ import {
   additionBlock,
   moduleBlock,
   modulesTurningOn,
+  readOnlyBlock,
   type PlanModuleKey,
 } from "@/lib/clubs/plan-limits";
 import type { EffectivePlan } from "@/lib/clubs/effective-plan";
@@ -65,5 +66,15 @@ describe("módulos del plan", () => {
     expect(moduleBlock(trial, "module_buffet")).toBe(
       "Tu plan Trial no incluye Cantina. Si lo necesitás, podés solicitar una ampliación de tu acceso.",
     );
+  });
+});
+
+describe("solo lectura", () => {
+  it("frena el alta y no frena un plan que no corta", () => {
+    expect(readOnlyBlock({ ...trial, status: "read_only" })).toBe(
+      "El acceso de Trial está en solo lectura. Podés consultar y cerrar lo que ya estaba abierto.",
+    );
+    expect(readOnlyBlock(trial)).toBeNull();
+    expect(readOnlyBlock({ assigned: false, clubId: 1 })).toBeNull();
   });
 });

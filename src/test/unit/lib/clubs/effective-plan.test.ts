@@ -6,6 +6,7 @@ import {
   loadEffectivePlan,
   PlanAccessError,
   resolveEffectivePlan,
+  planExpiryNotice,
   trialIndicatorLabel,
   type CapabilitySnapshot,
   type PlanSnapshot,
@@ -156,6 +157,61 @@ describe("capacidad efectiva", () => {
     });
     expect(plan).toMatchObject({ status: "active", daysRemaining: 0 });
     expect(trialIndicatorLabel(plan)).toBe("Trial · acceso vencido");
+    expect(planExpiryNotice(plan)).toBeNull();
+  });
+
+  it("pasa a solo lectura cuando el plan lo pide y la fecha ya pasó", () => {
+    const locking = { ...trial, expiryBehavior: "read_only" as const };
+    const plan = resolve({
+      plan: locking,
+      assignment: {
+        startsAt: "2026-01-01T00:00:00.000Z",
+        endsAt: "2026-11-01T00:00:00.000Z",
+        status: "active",
+      },
+    });
+    expect(plan).toMatchObject({ status: "read_only", daysRemaining: 0 });
+    expect(planExpiryNotice(plan)).toBe(
+      "El acceso está en solo lectura. Podés consultar y cerrar lo que ya estaba abierto.",
+    );
+  });
+
+  it("avisa a los 7 días y no asusta si el plan no corta", () => {
+    const locking = { ...trial, expiryBehavior: "read_only" as const };
+    const soon = resolve({
+      plan: locking,
+      assignment: {
+        startsAt: "2026-01-01T00:00:00.000Z",
+        endsAt: "2026-12-08T15:00:00.000Z",
+        status: "active",
+      },
+    });
+    expect(soon).toMatchObject({ status: "active", daysRemaining: 7 });
+    expect(planExpiryNotice(soon)).toBe("Tu acceso vence en 7 días.");
+
+    const tomorrow = resolve({
+      plan: locking,
+      assignment: {
+        startsAt: "2026-01-01T00:00:00.000Z",
+        endsAt: "2026-12-02T15:00:00.000Z",
+        status: "active",
+      },
+    });
+    expect(planExpiryNotice(tomorrow)).toBe("Tu acceso vence mañana.");
+
+    const later = resolve({
+      plan: locking,
+      assignment: {
+        startsAt: "2026-01-01T00:00:00.000Z",
+        endsAt: "2026-12-09T15:00:00.000Z",
+        status: "active",
+      },
+    });
+    expect(planExpiryNotice(later)).toBeNull();
+    expect(planExpiryNotice(resolve({
+      plan: locking,
+      assignment: { startsAt: "2026-01-01T00:00:00.000Z", endsAt: null, status: "active" },
+    }))).toBeNull();
   });
 });
 

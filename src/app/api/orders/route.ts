@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { createRepositories } from '@/lib/repository-factory';
 import type { OrderStatus } from '@/models/db/order';
 import { assertRequestModule } from "@/lib/clubs/modules";
+import { assertClubCanCreate, planLimitResponse } from "@/lib/clubs/plan-limits";
 
 export async function GET(request: Request) {
   await assertRequestModule();
@@ -29,6 +30,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   await assertRequestModule();
   try {
+    await assertClubCanCreate();
     const repos = await createRepositories();
     const { playerId } = await request.json();
 
@@ -62,6 +64,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json(order, { status: 201 });
   } catch (error) {
+    const limited = planLimitResponse(error);
+    if (limited) return limited;
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

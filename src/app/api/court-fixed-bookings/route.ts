@@ -4,6 +4,7 @@ import { createRepositories } from "@/lib/repository-factory";
 import { loadActorClubSchedule } from "@/lib/clubs/load-club";
 import { readFixedBooking, reservationHttpError, reservationsClosed } from "@/lib/court-reservation-http";
 import { assertRequestModule } from "@/lib/clubs/modules";
+import { assertClubCanCreate } from "@/lib/clubs/plan-limits";
 
 export async function GET() {
   await assertRequestModule();
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
   const closed = await reservationsClosed();
   if (closed) return closed;
   try {
+    await assertClubCanCreate();
     const club = await loadActorClubSchedule();
     const parsed = readFixedBooking(await request.json(), null, club);
     if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });

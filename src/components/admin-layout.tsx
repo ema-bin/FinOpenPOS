@@ -168,6 +168,15 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           <h1 className="text-xl font-bold max-md:min-w-0 max-md:truncate">{title}</h1>
 
           <div className="ml-auto flex items-center gap-3">
+            {clubBrand?.plan_notice ? (
+              <Link
+                href="/admin/plan"
+                className="max-w-[16rem] truncate rounded-full border px-2.5 py-1 text-xs text-muted-foreground"
+                title={clubBrand.plan_notice}
+              >
+                {clubBrand.plan_notice}
+              </Link>
+            ) : null}
             {clubBrand?.trial_label ? (
               <Link
                 href="/admin/plan"

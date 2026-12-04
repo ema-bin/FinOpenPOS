@@ -13,6 +13,7 @@ import {
   sumPayments,
 } from "@/lib/order-payment-helpers";
 import { assertRequestModule } from "@/lib/clubs/modules";
+import { assertClubCanCreate, planLimitResponse } from "@/lib/clubs/plan-limits";
 
 // POST /api/orders/quick-sale
 // body: { playerId, items: [{ productId, quantity }], paymentMethodId }
@@ -20,6 +21,7 @@ import { assertRequestModule } from "@/lib/clubs/modules";
 export async function POST(request: Request) {
   await assertRequestModule();
   try {
+    await assertClubCanCreate();
     const repos = await createRepositories();
     const body = await request.json();
     if (bodySetsPositiveDiscount(body)) {
@@ -294,6 +296,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json(finalOrder, { status: 201 });
   } catch (error) {
+    const limited = planLimitResponse(error);
+    if (limited) return limited;
     if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

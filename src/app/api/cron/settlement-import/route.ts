@@ -7,7 +7,7 @@ import { getDailySalesClosureCronActorUid, isAuthorizedCronRequest } from "@/lib
 import { importClubSettlements, type SettlementImportCount } from "@/lib/finance/import-settlements";
 
 /**
- * Una vez por día, 15:00 UTC (12:00 en Argentina).
+ * Una vez por día, 12:00 UTC (09:00 en Argentina).
  * Baja las liquidaciones que Mercado Pago ya procesó. No cierra la caja.
  * El pedido del reporte corre a las 03:00.
  */

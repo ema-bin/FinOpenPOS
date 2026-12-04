@@ -15,6 +15,7 @@ export type ClubBrand = {
   module_packs: boolean;
   module_buffet: boolean;
   trial_label?: string | null;
+  plan_notice?: string | null;
 };
 
 export function useClubBrand() {
