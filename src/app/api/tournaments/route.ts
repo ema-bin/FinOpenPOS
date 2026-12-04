@@ -51,7 +51,6 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   await assertRequestModule();
   try {
-    await assertClubCanCreate();
     const repos = await createRepositories();
     const body = await request.json();
     const {
@@ -75,6 +74,8 @@ export async function POST(request: Request) {
     if (!name || !name.trim()) {
       return NextResponse.json({ error: "Name is required" }, { status: 400 });
     }
+
+    await assertClubCanCreate();
 
     // Convertir cadenas vacías a null para fechas opcionales
     const normalizeDate = (date: string | null | undefined): string | null => {
