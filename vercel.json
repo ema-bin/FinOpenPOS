@@ -13,8 +13,13 @@
       "path": "/api/cron/settlement-report",
       "requestMethod": "GET"
     },
+    "settlement-import": {
+      "schedule": "0 12 * * *",
+      "path": "/api/cron/settlement-import",
+      "requestMethod": "GET"
+    },
     "daily-sales-closure": {
-      "schedule": "00 14 * * *",
+      "schedule": "0 9 * * *",
       "path": "/api/cron/daily-sales-closure",
       "requestMethod": "GET"
     }

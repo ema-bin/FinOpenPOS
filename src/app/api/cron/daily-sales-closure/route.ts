@@ -9,32 +9,14 @@ import {
   isAuthorizedCronRequest,
   runDailySalesClosure,
 } from "@/lib/run-daily-sales-closure";
-import { importClubSettlements, type SettlementImportCount } from "@/lib/finance/import-settlements";
 import { runCourtReservations } from "@/lib/run-court-reservations";
 
 /**
- * Una vez por día. Hoy, 14:30 UTC (11:30 en Argentina) para poder ver el log en vivo.
- * El horario habitual es 09:00 UTC (06:00). El corte del día de caja sigue en las 06:00.
- * Baja las liquidaciones de Mercado Pago que falten, aunque la tarea corra a otra hora.
- * Cada club cierra la caja a las 06:00 o a las 11 si Ventas está activo.
+ * Una vez por día, 09:00 UTC (06:00 en Argentina).
+ * Cada club cierra la caja a las 06:00 si Ventas está activo.
+ * La bajada de liquidaciones corre en settlement-import, a las 09:00.
  * Los sábados también arma los turnos de la semana siguiente.
  */
-const CLOSURE_HOURS = new Set([DAILY_JOB_HOUR, 11]);
-function logSettlementDownload(clubId: number, settlements: SettlementImportCount[]) {
-  if (settlements.length === 0) {
-    console.info(`[cron/daily-sales-closure] club=${clubId} no llama a Mercado Pago: ningún medio de cancha con token`);
-    return;
-  }
-  for (const row of settlements) {
-    if (row.error) {
-      console.info(`[cron/daily-sales-closure] club=${clubId} medio=${row.paymentMethodId} no se pudieron bajar las liquidaciones: ${row.error}`);
-      continue;
-    }
-    console.info(
-      `[cron/daily-sales-closure] club=${clubId} medio=${row.paymentMethodId} llamó a Mercado Pago: bajó ${row.importedFiles} archivos nuevos, ${row.insertedRows} filas, ${row.skippedFiles} omitidos`,
-    );
-  }
-}
 
 export async function GET(request: Request) {
   try {
@@ -52,29 +34,13 @@ export async function GET(request: Request) {
     for (const row of clubs ?? []) {
       const club = await loadClubSchedule(supabase, row.id);
       const local = zonedParts(now, club.timezone);
-      let settlements: Awaited<ReturnType<typeof importClubSettlements>> = [];
-      try {
-        settlements = await importClubSettlements(supabase, club.id, actor);
-        logSettlementDownload(club.id, settlements);
-      } catch (importError) {
-        const message = importError instanceof Error ? importError.message : "No se pudieron traer las liquidaciones.";
-        settlements = [{
-          paymentMethodId: 0,
-          importedFiles: 0,
-          insertedRows: 0,
-          skippedRows: 0,
-          skippedFiles: 0,
-          error: message,
-        }];
-        console.info(`[cron/daily-sales-closure] club=${club.id} no se pudieron bajar las liquidaciones: ${message}`);
-      }
       if (!club.moduleBuffet || !club.autoDailyClosure) {
-        results.push({ clubId: club.id, skipped: "module", settlements });
+        results.push({ clubId: club.id, skipped: "module" });
         continue;
       }
-      if (!CLOSURE_HOURS.has(local.hour)) {
+      if (local.hour !== DAILY_JOB_HOUR) {
         console.info(`[cron/daily-sales-closure] club=${club.id} no cierra la caja: son las ${local.hour}`);
-        results.push({ clubId: club.id, skipped: "hour", settlements });
+        results.push({ clubId: club.id, skipped: "hour" });
         continue;
       }
       const businessDate = previousBusinessDate(now, businessClockOf(club));
@@ -91,7 +57,6 @@ export async function GET(request: Request) {
         replaced,
         revisionCount: closure.revision_count,
         totalSales: closure.total_sales,
-        settlements,
       });
     }
 

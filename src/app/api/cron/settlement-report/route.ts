@@ -10,7 +10,7 @@ import { requestClubSettlementReports, type SettlementRequestResult } from "@/li
  * Una vez por día, 06:00 UTC (03:00 en Argentina).
  * Pide a Mercado Pago el reporte del día anterior y del día en curso.
  * Si la tarea corre más tarde, el pedido se hace igual.
- * La bajada del archivo corre en el otro cron.
+ * La bajada del archivo corre en settlement-import, a las 09:00.
  */
 function logSettlementRequest(clubId: number, reports: SettlementRequestResult[]) {
   if (reports.length === 0) {
