@@ -22,7 +22,7 @@ function logSettlementDownload(clubId: number, settlements: SettlementImportCoun
       continue;
     }
     console.info(
-      `[cron/settlement-import] club=${clubId} medio=${row.paymentMethodId} llamó a Mercado Pago: bajó ${row.importedFiles} archivos nuevos, ${row.insertedRows} filas, ${row.skippedFiles} omitidos`,
+      `[cron/settlement-import] club=${clubId} medio=${row.paymentMethodId} llamó a Mercado Pago: ${row.importedFiles} archivos nuevos, ${row.insertedRows} filas nuevas, ${row.alreadyFiles} ya estaban, ${row.skippedFiles} omitidos`,
     );
   }
 }
@@ -55,6 +55,7 @@ export async function GET(request: Request) {
             insertedRows: 0,
             skippedRows: 0,
             skippedFiles: 0,
+            alreadyFiles: 0,
             error: message,
           }],
         });

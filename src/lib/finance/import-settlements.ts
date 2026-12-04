@@ -23,6 +23,7 @@ export type SettlementImportCount = {
   insertedRows: number;
   skippedRows: number;
   skippedFiles: number;
+  alreadyFiles: number;
   error?: string;
 };
 
@@ -106,6 +107,37 @@ function missingSaveFunction(error: { code?: string; message?: string } | null):
   return error.code === "42883" || error.code === "PGRST202" || /save_mp_settlement_report/i.test(error.message ?? "");
 }
 
+function readSaveResult(data: unknown): { duplicate?: boolean; inserted?: number; report_id?: number } | null {
+  let value = data;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value) as unknown;
+    } catch {
+      return null;
+    }
+  }
+  if (Array.isArray(value)) value = value[0];
+  if (!value || typeof value !== "object") return null;
+  const record = value as { duplicate?: boolean; inserted?: number; report_id?: number };
+  return record;
+}
+
+async function countStored(
+  service: SupabaseClient,
+  table: "mp_settlement_reports" | "mp_settlement_rows",
+  clubId: number,
+  paymentMethodId: number,
+): Promise<number> {
+  const { count, error } = await service
+    .from(table)
+    .select("id", { count: "exact", head: true })
+    .eq("club_id", clubId)
+    .eq("payment_method_id", paymentMethodId);
+  if (missingTable(error)) throw new CredentialsKeyError(`Falta aplicar ${SCRIPT}`);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
 /** Baja los reportes de ese token que todavía no están guardados e inserta las filas nuevas. */
 export async function importReadySettlements(
   service: SupabaseClient,
@@ -114,32 +146,50 @@ export async function importReadySettlements(
   const reports = await listSettlementReports(input.token);
   const known = await knownFileNames(service, input.clubId, input.paymentMethodId);
   const fingerprints = await knownFingerprints(service, input.clubId, input.paymentMethodId);
-  let importedFiles = 0;
-  let insertedRows = 0;
+  const reportsBefore = await countStored(service, "mp_settlement_reports", input.clubId, input.paymentMethodId);
+  const rowsBefore = await countStored(service, "mp_settlement_rows", input.clubId, input.paymentMethodId);
   let skippedRows = 0;
   let skippedFiles = 0;
+  let alreadyFiles = 0;
+  console.info(
+    `[mercadopago] club=${input.clubId} medio=${input.paymentMethodId} catálogo=${reports.map((report) => report.fileName).join(", ") || "-"}`,
+  );
 
   for (const report of reports) {
-    if (known.has(report.fileName)) continue;
+    if (known.has(report.fileName)) {
+      alreadyFiles += 1;
+      console.info(`[mercadopago] club=${input.clubId} medio=${input.paymentMethodId} ya estaba ${report.fileName}`);
+      continue;
+    }
     if (!isSettlementCsvName(report.fileName)) {
       skippedFiles += 1;
+      console.info(`[mercadopago] club=${input.clubId} medio=${input.paymentMethodId} omite ${report.fileName}`);
       continue;
     }
     const csv = await downloadSettlementReport(input.token, report.fileName);
     if (!isSettlementCsvBody(csv)) {
       skippedFiles += 1;
+      console.info(`[mercadopago] club=${input.clubId} medio=${input.paymentMethodId} omite ${report.fileName}`);
       continue;
     }
     const planned = await saveReport(service, input, report, csv, fingerprints);
     known.add(report.fileName);
     if (!planned) {
-      skippedFiles += 1;
+      alreadyFiles += 1;
+      console.info(`[mercadopago] club=${input.clubId} medio=${input.paymentMethodId} ya estaba ${report.fileName}`);
       continue;
     }
-    importedFiles += 1;
-    insertedRows += planned.inserted;
     skippedRows += planned.skipped;
   }
+
+  const importedFiles = Math.max(
+    0,
+    (await countStored(service, "mp_settlement_reports", input.clubId, input.paymentMethodId)) - reportsBefore,
+  );
+  const insertedRows = Math.max(
+    0,
+    (await countStored(service, "mp_settlement_rows", input.clubId, input.paymentMethodId)) - rowsBefore,
+  );
 
   return {
     paymentMethodId: input.paymentMethodId,
@@ -147,6 +197,7 @@ export async function importReadySettlements(
     insertedRows,
     skippedRows,
     skippedFiles,
+    alreadyFiles,
   };
 }
 
@@ -173,10 +224,27 @@ async function saveReport(
   if (missingSaveFunction(error)) throw new CredentialsKeyError(`Falta aplicar ${SAVE_SCRIPT}`);
   if (missingTable(error)) throw new CredentialsKeyError(`Falta aplicar ${SCRIPT}`);
   if (error) throw new Error(error.message);
-  const saved = data as { duplicate?: boolean; inserted?: number; skipped?: number } | null;
+  const saved = readSaveResult(data);
   if (!saved || saved.duplicate) return null;
+  const { data: stored, error: readError } = await service
+    .from("mp_settlement_reports")
+    .select("id")
+    .eq("club_id", input.clubId)
+    .eq("payment_method_id", input.paymentMethodId)
+    .eq("file_name", report.fileName)
+    .maybeSingle();
+  if (readError) throw new Error(readError.message);
+  if (!stored) {
+    throw new Error(`La función dijo que guardó ${report.fileName}, pero no está en la base.`);
+  }
+  const { count, error: countError } = await service
+    .from("mp_settlement_rows")
+    .select("id", { count: "exact", head: true })
+    .eq("report_id", stored.id);
+  if (countError) throw new Error(countError.message);
   for (const row of planned.insert) fingerprints.add(row.fingerprint);
-  return { inserted: Number(saved.inserted ?? 0), skipped: planned.skipped + Number(saved.skipped ?? 0) };
+  const repeated = Math.max(0, planned.insert.length - (count ?? 0));
+  return { inserted: 0, skipped: planned.skipped + repeated };
 }
 
 /** Todos los medios de cancha marcados como Mercado Pago que ya tienen token. */
@@ -215,6 +283,7 @@ export async function importClubSettlements(
         insertedRows: 0,
         skippedRows: 0,
         skippedFiles: 0,
+        alreadyFiles: 0,
         error: error instanceof Error ? error.message : "No se pudieron traer las liquidaciones.",
       });
     }
