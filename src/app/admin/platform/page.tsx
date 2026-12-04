@@ -17,6 +17,7 @@ import { DAILY_JOB_HOUR } from "@/lib/clubs/schedule";
 import type { ClubSettings } from "@/lib/clubs/settings";
 import type { TournamentRankingPointRule } from "@/models/db/tournament-ranking-point-rule";
 import { TimezoneSelect } from "@/components/club/TimezoneSelect";
+import { PlatformInbox } from "@/components/club/PlatformInbox";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -87,6 +88,7 @@ async function enterClub(clubId: number | null) {
 export default function PlatformPage() {
   const queryClient = useQueryClient();
   const [wizard, setWizard] = useState(false);
+  const [section, setSection] = useState<"clubs" | "requests">("clubs");
   const [step, setStep] = useState(0);
   const [settings, setSettings] = useState(EMPTY_SETTINGS);
   const [courts, setCourts] = useState("");
@@ -200,10 +202,23 @@ export default function PlatformPage() {
             El alta copia los roles y los mensajes de WhatsApp. Las canchas, los jugadores, los precios y los medios de pago empiezan vacíos.
           </p>
         </div>
-        <Button type="button" onClick={() => setWizard((open) => !open)}>
-          {wizard ? "Cerrar" : "Nuevo complejo"}
-        </Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant={section === "clubs" ? "default" : "outline"} onClick={() => setSection("clubs")}>
+            Complejos
+          </Button>
+          <Button type="button" variant={section === "requests" ? "default" : "outline"} onClick={() => setSection("requests")}>
+            Solicitudes
+          </Button>
+          {section === "clubs" ? (
+            <Button type="button" variant="outline" onClick={() => setWizard((open) => !open)}>
+              {wizard ? "Cerrar" : "Nuevo complejo"}
+            </Button>
+          ) : null}
+        </div>
       </div>
+
+      {section === "requests" ? <PlatformInbox /> : null}
+      {section === "clubs" ? <div className="space-y-4">
 
       {wizard ? (
         <div className="space-y-4">
@@ -615,6 +630,7 @@ export default function PlatformPage() {
           );
         })}
       </div>
+      </div> : null}
     </div>
   );
 }
