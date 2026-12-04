@@ -6,6 +6,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { allows } from "@/lib/auth/permissions";
 import { loadRolePermissions } from "@/lib/auth/load-role-permissions";
 import { clubIdForUser } from "@/lib/clubs/actor-club";
+import { recordCommercialEvent } from "@/lib/clubs/commercial-events";
 import { loadEffectivePlan, PlanAccessError, trialIndicatorLabel } from "@/lib/clubs/effective-plan";
 import { loadPlanUsage, planLimitResponse, PLAN_LIMIT_KEYS } from "@/lib/clubs/plan-limits";
 import { isOpenAccessRequest } from "@/lib/clubs/access-request";
@@ -34,7 +35,7 @@ export async function GET() {
       loadRolePermissions(supabase, user.id),
       service
         .from("access_requests")
-        .select("id, user_id, courts_requested, limits_to_expand, features, comments, contact, status, created_at")
+        .select("id, user_id, intent, capability_key, courts_requested, limits_to_expand, features, comments, contact, status, created_at")
         .eq("club_id", clubId)
         .in("status", ["pending", "in_review", "contacted"])
         .maybeSingle(),
@@ -72,7 +73,7 @@ export async function GET() {
         }))
       : [];
 
-    return NextResponse.json({
+    const body = {
       clubName: String(club.data?.name ?? ""),
       assigned: plan.assigned,
       plan: plan.assigned
@@ -102,12 +103,20 @@ export async function GET() {
             features: requestRow.features,
             comments: requestRow.comments,
             contact: requestRow.contact,
+            capabilityKey: requestRow.capability_key == null ? null : String(requestRow.capability_key),
             createdAt: requestRow.created_at,
             requesterName: requester?.name ?? "",
             requesterEmail: requester?.email ?? "",
           }
         : null,
+    };
+    await recordCommercialEvent(service, {
+      type: "plan_viewed",
+      clubId,
+      actorId: user.id,
+      payload: plan.assigned ? { code: plan.plan.code, kind: plan.plan.kind } : {},
     });
+    return NextResponse.json(body);
   } catch (error) {
     return planLimitResponse(error) ?? NextResponse.json(
       { error: error instanceof PlanAccessError ? error.message : error instanceof Error ? error.message : "Internal server error" },

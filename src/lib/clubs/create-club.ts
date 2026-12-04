@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ClubAltaInput } from "@/lib/clubs/parse-club-alta";
+import { CommercialEventError, recordCommercialEvent } from "@/lib/clubs/commercial-events";
 import { PlanAccessError } from "@/lib/clubs/effective-plan";
 import { assertModulesTurningOn, assertWithinPlan, PlanLimitError } from "@/lib/clubs/plan-limits";
 
@@ -56,7 +57,7 @@ export async function assignClubPlan(
   const lookup = planLookup(choice);
   const { data: plan, error: planError } = await service
     .from("plans")
-    .select("id")
+    .select("id, code, kind")
     .eq(lookup.column, lookup.value)
     .maybeSingle();
   if (planError) {
@@ -87,6 +88,11 @@ export async function assignClubPlan(
       missingPlans(error) ? 503 : 500
     );
   }
+  return {
+    id: Number(plan.id),
+    code: String(plan.code ?? ""),
+    kind: String(plan.kind ?? ""),
+  };
 }
 
 /** El alta de plataforma, cuando no elige plan, deja el complejo en Legacy. */
@@ -157,7 +163,7 @@ export async function createClub(
   const assignerId = choice.source === "signup" ? adminId : actorId;
 
   try {
-    await assignClubPlan(service, clubId, assignerId, choice);
+    const assigned = await assignClubPlan(service, clubId, assignerId, choice);
     await assertWithinPlan(service, clubId, "users", 1);
     await assertModulesTurningOn(service, clubId, {}, input.settings);
     await copyRoles(service, Number(source.id), clubId, adminId, assignerId);
@@ -166,12 +172,21 @@ export async function createClub(
     await assertWithinPlan(service, clubId, "courts", input.courts.length);
     await insertCourts(service, clubId, adminId, input.courts);
     await insertPayments(service, clubId, adminId, input);
+    if (choice.source === "signup" && assigned.kind === "trial") {
+      await recordCommercialEvent(service, {
+        type: "trial_activated",
+        clubId,
+        actorId: assignerId,
+        payload: { planId: assigned.id, code: assigned.code },
+      });
+    }
   } catch (error) {
     await discardClub(service, clubId);
     await service.auth.admin.deleteUser(adminId);
     if (error instanceof ClubAltaError) throw error;
     if (error instanceof PlanLimitError) throw new ClubAltaError(error.message, error.status);
     if (error instanceof PlanAccessError) throw new ClubAltaError(error.message, error.status);
+    if (error instanceof CommercialEventError) throw new ClubAltaError(error.message, error.status);
     const message = error instanceof Error ? error.message : "No se pudo crear el complejo";
     throw new ClubAltaError(message, 500);
   }

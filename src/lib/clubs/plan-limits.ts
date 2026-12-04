@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { ClubContextError, clubIdForUser } from "@/lib/clubs/actor-club";
+import { CommercialEventError, recordCommercialEvent } from "@/lib/clubs/commercial-events";
 import {
   capabilityOf,
   loadEffectivePlan,
@@ -145,8 +146,17 @@ export async function assertWithinPlan(
   const plan = await loadEffectivePlan(service, clubId);
   const locked = readOnlyBlock(plan);
   if (locked) throw new PlanLimitError(locked);
-  const message = additionBlock(plan, key, await usageOf(service, clubId, key), adding);
-  if (message) throw new PlanLimitError(message);
+  const usage = await usageOf(service, clubId, key);
+  const message = additionBlock(plan, key, usage, adding);
+  if (message) {
+    const capability = capabilityOf(plan, key);
+    await recordLimitReached(service, clubId, {
+      key,
+      usage,
+      limit: capability?.limit ?? null,
+    });
+    throw new PlanLimitError(message);
+  }
 }
 
 /** Frena solo el paso de apagado a encendido. Apagar o dejarlo como está sigue permitido. */
@@ -163,7 +173,10 @@ export async function assertModulesTurningOn(
   if (locked) throw new PlanLimitError(locked);
   for (const key of keys) {
     const message = moduleBlock(plan, key);
-    if (message) throw new PlanLimitError(message);
+    if (message) {
+      await recordLimitReached(service, clubId, { key });
+      throw new PlanLimitError(message);
+    }
   }
 }
 
@@ -181,8 +194,26 @@ export async function assertClubCanCreate(): Promise<void> {
   if (locked) throw new PlanLimitError(locked);
 }
 
+async function recordLimitReached(
+  service: SupabaseClient,
+  clubId: number,
+  payload: Record<string, unknown>,
+): Promise<void> {
+  try {
+    await recordCommercialEvent(service, { type: "limit_reached", clubId, payload });
+  } catch (error) {
+    if (error instanceof CommercialEventError && error.missing) return;
+    throw error;
+  }
+}
+
 export function planLimitResponse(error: unknown): NextResponse | null {
-  if (error instanceof PlanLimitError || error instanceof PlanAccessError || error instanceof ClubContextError) {
+  if (
+    error instanceof PlanLimitError
+    || error instanceof PlanAccessError
+    || error instanceof ClubContextError
+    || error instanceof CommercialEventError
+  ) {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
   return null;

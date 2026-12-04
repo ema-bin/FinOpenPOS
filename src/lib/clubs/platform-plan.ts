@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PLATFORM_REQUEST_STATUSES, type PlatformRequestStatus } from "@/lib/clubs/access-request";
 import { parsePlatformPlanCode } from "@/lib/clubs/create-club";
+import { recordCommercialEvent } from "@/lib/clubs/commercial-events";
 import { loadEffectivePlan, type EffectivePlan } from "@/lib/clubs/effective-plan";
 import { loadPlanUsage, PLAN_LIMIT_KEYS, type PlanLimitKey } from "@/lib/clubs/plan-limits";
 
@@ -192,6 +193,14 @@ export async function reviewAccessRequest(
     status: input.status,
     adminNotes: input.adminNotes,
   });
+  if (input.status === "approved" && current.data.status !== "approved") {
+    await recordCommercialEvent(service, {
+      type: "request_approved",
+      clubId: Number(current.data.club_id),
+      actorId,
+      payload: { requestId },
+    });
+  }
   return { changed: true as const, clubId: Number(current.data.club_id) };
 }
 
@@ -243,6 +252,14 @@ export async function changeClubPlan(service: SupabaseClient, actorId: string, c
     endsAt: assignment.data.ends_at,
     status: assignment.data.status,
   });
+  if (previous.data?.kind === "trial" && next.data.kind !== "trial") {
+    await recordCommercialEvent(service, {
+      type: "converted_off_trial",
+      clubId,
+      actorId,
+      payload: { fromCode: previous.data.code, toCode: next.data.code },
+    });
+  }
   return { changed: true as const };
 }
 

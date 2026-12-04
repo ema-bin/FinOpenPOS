@@ -14,6 +14,8 @@ export type AccessRequestInput = {
   features: string | null;
   comments: string | null;
   contact: string | null;
+  /** Presente cuando la solicitud nace de un tope. Si no, es acceso completo. */
+  capabilityKey: string | null;
 };
 
 const STATUS_LABELS: Record<AccessRequestStatus, string> = {
@@ -63,6 +65,13 @@ export function parseAccessRequest(body: unknown): { ok: true; value: AccessRequ
   const contact = optionalText(raw.contact, "El contacto", 200);
   const invalid = [limitsToExpand, features, comments, contact].find(failed);
   if (invalid) return { ok: false, error: invalid.error };
+  let capabilityKey: string | null = null;
+  if (raw.capabilityKey != null && raw.capabilityKey !== "") {
+    if (typeof raw.capabilityKey !== "string" || !/^[a-z][a-z0-9_]{0,60}$/.test(raw.capabilityKey)) {
+      return { ok: false, error: "La capacidad no es válida" };
+    }
+    capabilityKey = raw.capabilityKey;
+  }
   return {
     ok: true,
     value: {
@@ -71,6 +80,7 @@ export function parseAccessRequest(body: unknown): { ok: true; value: AccessRequ
       features: features as string | null,
       comments: comments as string | null,
       contact: contact as string | null,
+      capabilityKey,
     },
   };
 }

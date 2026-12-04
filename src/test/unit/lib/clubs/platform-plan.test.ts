@@ -48,11 +48,12 @@ describe("bandeja de plataforma", () => {
         { data: { id: 4 }, error: null },
       ],
       platform_audit: [{ data: { id: 9 }, error: null }],
+      commercial_events: [{ data: { id: 1 }, error: null }],
     });
 
     await reviewAccessRequest(client, "admin-1", 4, { status: "approved", adminNotes: "Listo" });
 
-    expect(writes.map((write) => write.table)).toEqual(["access_requests", "platform_audit"]);
+    expect(writes.map((write) => write.table)).toEqual(["access_requests", "platform_audit", "commercial_events"]);
     expect(writes[0].payload).toMatchObject({ status: "approved", admin_notes: "Listo" });
     expect(writes[0].payload).not.toHaveProperty("plan_id");
     expect(writes[1].payload).toMatchObject({
@@ -62,6 +63,26 @@ describe("bandeja de plataforma", () => {
       before: { status: "pending" },
       after: { status: "approved", adminNotes: "Listo" },
     });
+    expect(writes[2].payload).toMatchObject({
+      event_type: "request_approved",
+      club_id: 1,
+      actor_id: "admin-1",
+      payload: { requestId: 4 },
+    });
+  });
+
+  it("pasar a revisión no registra una aprobación", async () => {
+    const { client, writes } = scripted({
+      access_requests: [
+        { data: { id: 4, club_id: 1, status: "pending", admin_notes: null }, error: null },
+        { data: { id: 4 }, error: null },
+      ],
+      platform_audit: [{ data: { id: 9 }, error: null }],
+    });
+
+    await reviewAccessRequest(client, "admin-1", 4, { status: "in_review", adminNotes: null });
+
+    expect(writes.map((write) => write.table)).toEqual(["access_requests", "platform_audit"]);
   });
 
   it("cambiar de plan no modifica el vencimiento", async () => {
@@ -75,6 +96,7 @@ describe("bandeja de plataforma", () => {
         { data: { club_id: 8 }, error: null },
       ],
       platform_audit: [{ data: { id: 3 }, error: null }],
+      commercial_events: [{ data: { id: 2 }, error: null }],
     });
 
     await changeClubPlan(client, "admin-1", 8, "legacy");
@@ -86,6 +108,30 @@ describe("bandeja de plataforma", () => {
       before: { code: "trial", endsAt: "2026-02-01T00:00:00Z" },
       after: { code: "legacy", endsAt: "2026-02-01T00:00:00Z" },
     });
+    expect(writes[2].payload).toMatchObject({
+      event_type: "converted_off_trial",
+      club_id: 8,
+      actor_id: "admin-1",
+      payload: { fromCode: "trial", toCode: "legacy" },
+    });
+  });
+
+  it("salir de Legacy no es una conversión de Trial", async () => {
+    const { client, writes } = scripted({
+      plans: [
+        { data: { id: 3, code: "club", kind: "commercial" }, error: null },
+        { data: { id: 1, code: "legacy", kind: "legacy" }, error: null },
+      ],
+      club_plan_assignments: [
+        { data: { plan_id: 1, starts_at: "2026-01-01T00:00:00Z", ends_at: null, status: "active" }, error: null },
+        { data: { club_id: 8 }, error: null },
+      ],
+      platform_audit: [{ data: { id: 3 }, error: null }],
+    });
+
+    await changeClubPlan(client, "admin-1", 8, "club");
+
+    expect(writes.map((write) => write.table)).toEqual(["club_plan_assignments", "platform_audit"]);
   });
 
   it("extender solo escribe ends_at", async () => {

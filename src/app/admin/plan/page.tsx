@@ -28,6 +28,7 @@ type OpenRequest = {
   features: string | null;
   comments: string | null;
   contact: string | null;
+  capabilityKey: string | null;
   createdAt: string;
   requesterName: string;
   requesterEmail: string;
@@ -90,17 +91,19 @@ export default function PlanPage() {
   const [contact, setContact] = useState("");
 
   const send = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (capabilityKey?: string) => {
       const response = await fetch("/api/club/plan/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          courtsRequested: courtsRequested.trim() === "" ? null : Number(courtsRequested),
-          limitsToExpand,
-          features,
-          comments,
-          contact,
-        }),
+        body: JSON.stringify(capabilityKey
+          ? { capabilityKey }
+          : {
+              courtsRequested: courtsRequested.trim() === "" ? null : Number(courtsRequested),
+              limitsToExpand,
+              features,
+              comments,
+              contact,
+            }),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error ?? "No se pudo enviar la solicitud");
@@ -183,6 +186,17 @@ export default function PlanPage() {
                 ) : (
                   <UsageBar usage={item.usage ?? 0} limit={item.limit} />
                 )}
+                {data.canRequest && !data.request && item.enabled && item.limit != null && (item.usage ?? 0) >= item.limit ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={send.isPending}
+                    onClick={() => send.mutate(item.key)}
+                  >
+                    Solicitar ampliación
+                  </Button>
+                ) : null}
               </div>
             ))}
           </CardContent>
@@ -208,6 +222,7 @@ export default function PlanPage() {
               {data.request.limitsToExpand ? <p>Límites: {data.request.limitsToExpand}</p> : null}
               {data.request.features ? <p>Funcionalidades: {data.request.features}</p> : null}
               {data.request.comments ? <p>Comentarios: {data.request.comments}</p> : null}
+              {data.request.capabilityKey ? <p>Capacidad: {data.request.capabilityKey}</p> : null}
               {data.request.contact ? <p>Contacto: {data.request.contact}</p> : null}
               {data.canRequest && data.request.status === "pending" ? (
                 <Button variant="outline" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
@@ -220,7 +235,7 @@ export default function PlanPage() {
               className="space-y-3"
               onSubmit={(event) => {
                 event.preventDefault();
-                send.mutate();
+                send.mutate(undefined);
               }}
             >
               <div className="space-y-1.5">
