@@ -7,12 +7,14 @@ import { generateReservationWeek } from "@/lib/generate-reservation-week";
 import { ReservationError } from "@/lib/court-reservation-rpc";
 import { isIsoDate, weekdayOf } from "@/lib/class-time";
 import { assertRequestModule } from "@/lib/clubs/modules";
+import { assertClubCanCreate, planLimitResponse } from "@/lib/clubs/plan-limits";
 
 export async function POST(request: Request) {
   await assertRequestModule();
   const closed = await reservationsClosed();
   if (closed) return closed;
   try {
+    await assertClubCanCreate();
     const monday = String((await request.json()).monday ?? "");
     if (!isIsoDate(monday) || weekdayOf(monday) !== 1) {
       return NextResponse.json({ error: "La semana tiene que empezar un lunes" }, { status: 400 });
@@ -29,6 +31,8 @@ export async function POST(request: Request) {
     });
     return NextResponse.json(result);
   } catch (error) {
+    const limited = planLimitResponse(error);
+    if (limited) return limited;
     if (error instanceof ReservationError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }

@@ -8,7 +8,7 @@ import { ClubContextError, clubIdForUser } from "@/lib/clubs/actor-club";
 import { clockOf, parseClubSettings, type ClubSettings } from "@/lib/clubs/settings";
 import { DAILY_JOB_HOUR } from "@/lib/clubs/schedule";
 import { assertModulesTurningOn, PLAN_MODULE_KEYS, planLimitResponse } from "@/lib/clubs/plan-limits";
-import { loadEffectivePlan, trialIndicatorLabel } from "@/lib/clubs/effective-plan";
+import { loadEffectivePlan, planExpiryNotice, trialIndicatorLabel } from "@/lib/clubs/effective-plan";
 
 const OCCUPANCY_SCRIPT = "scripts/add-court-occupancy-hours.sql";
 
@@ -32,9 +32,10 @@ function missingOccupancyColumn(error: { code?: string; message?: string } | nul
 
 async function withTrialLabel(service: ReturnType<typeof createServiceClient>, clubId: number, settings: ClubSettings) {
   try {
-    return { ...settings, trial_label: trialIndicatorLabel(await loadEffectivePlan(service, clubId)) };
+    const plan = await loadEffectivePlan(service, clubId);
+    return { ...settings, trial_label: trialIndicatorLabel(plan), plan_notice: planExpiryNotice(plan) };
   } catch {
-    return { ...settings, trial_label: null };
+    return { ...settings, trial_label: null, plan_notice: null };
   }
 }
 

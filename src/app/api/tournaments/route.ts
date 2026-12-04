@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
 import type { TournamentStatus } from "@/models/db/tournament";
 import { assertRequestModule } from "@/lib/clubs/modules";
+import { assertClubCanCreate, planLimitResponse } from "@/lib/clubs/plan-limits";
 
 const ALLOWED_STATUSES: TournamentStatus[] = [
   "draft",
@@ -73,6 +74,8 @@ export async function POST(request: Request) {
     if (!name || !name.trim()) {
       return NextResponse.json({ error: "Name is required" }, { status: 400 });
     }
+
+    await assertClubCanCreate();
 
     // Convertir cadenas vacías a null para fechas opcionales
     const normalizeDate = (date: string | null | undefined): string | null => {
@@ -145,6 +148,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json(tournament);
   } catch (error) {
+    const limited = planLimitResponse(error);
+    if (limited) return limited;
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

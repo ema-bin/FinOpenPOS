@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ClubContextError } from "@/lib/clubs/actor-club";
+import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
+import { ClubContextError, clubIdForUser } from "@/lib/clubs/actor-club";
 import {
   capabilityOf,
   loadEffectivePlan,
@@ -57,6 +59,11 @@ function unassigned(): string {
 
 function excluded(planName: string, label: string): string {
   return `Tu plan ${planName} no incluye ${label}. Si lo necesitás, podés solicitar una ampliación de tu acceso.`;
+}
+
+export function readOnlyBlock(plan: EffectivePlan): string | null {
+  if (!plan.assigned || plan.status !== "read_only") return null;
+  return `El acceso de ${plan.plan.name} está en solo lectura. Podés consultar y cerrar lo que ya estaba abierto.`;
 }
 
 /** Null si la operación entra en el plan. El texto nombra el plan, el uso y el tope. */
@@ -136,6 +143,8 @@ export async function assertWithinPlan(
 ): Promise<void> {
   if (adding <= 0) return;
   const plan = await loadEffectivePlan(service, clubId);
+  const locked = readOnlyBlock(plan);
+  if (locked) throw new PlanLimitError(locked);
   const message = additionBlock(plan, key, await usageOf(service, clubId, key), adding);
   if (message) throw new PlanLimitError(message);
 }
@@ -150,10 +159,26 @@ export async function assertModulesTurningOn(
   const keys = modulesTurningOn(previous, next);
   if (keys.length === 0) return;
   const plan = await loadEffectivePlan(service, clubId);
+  const locked = readOnlyBlock(plan);
+  if (locked) throw new PlanLimitError(locked);
   for (const key of keys) {
     const message = moduleBlock(plan, key);
     if (message) throw new PlanLimitError(message);
   }
+}
+
+/** Alta de algo nuevo: cancha, usuario, reserva, torneo, clase, venta, publicidad o pantalla. */
+export async function assertClubCanCreate(): Promise<void> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Unauthorized");
+  const service = createServiceClient();
+  const clubId = await clubIdForUser(service, user.id);
+  const plan = await loadEffectivePlan(service, clubId);
+  const locked = readOnlyBlock(plan);
+  if (locked) throw new PlanLimitError(locked);
 }
 
 export function planLimitResponse(error: unknown): NextResponse | null {

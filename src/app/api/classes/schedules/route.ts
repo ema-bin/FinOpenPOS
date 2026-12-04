@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { withClasses } from "@/lib/class-route";
+import { assertClubCanCreate } from "@/lib/clubs/plan-limits";
 
 export async function GET() {
   return withClasses("GET /classes/schedules", async (repos) => {
@@ -11,6 +12,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   return withClasses("POST /classes/schedules", async (repos) => {
+    await assertClubCanCreate();
     const body = await request.json();
     const id = await repos.classes.createSchedule({
       professorId: Number(body.professorId ?? body.professor_id),

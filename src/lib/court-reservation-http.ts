@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ReservationError } from "@/lib/court-reservation-rpc";
+import { planLimitResponse } from "@/lib/clubs/plan-limits";
 import { isIsoDate } from "@/lib/class-time";
 import { buildCourtSlotGrid } from "@/lib/clubs/schedule";
 import { loadActorClubSchedule, type ClubSchedule } from "@/lib/clubs/load-club";
@@ -23,6 +24,8 @@ export async function reservationsClosed(): Promise<NextResponse | null> {
 }
 
 export function reservationHttpError(error: unknown, fallback: string) {
+  const limited = planLimitResponse(error);
+  if (limited) return limited;
   if (error instanceof ReservationError) {
     return NextResponse.json({ error: error.message }, { status: 409 });
   }

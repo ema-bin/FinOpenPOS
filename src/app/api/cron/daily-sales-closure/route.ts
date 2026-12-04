@@ -10,6 +10,7 @@ import {
   runDailySalesClosure,
 } from "@/lib/run-daily-sales-closure";
 import { runCourtReservations } from "@/lib/run-court-reservations";
+import { markExpiredAssignments } from "@/lib/clubs/effective-plan";
 
 /**
  * Una vez por día, 09:00 UTC (06:00 en Argentina).
@@ -26,6 +27,12 @@ export async function GET(request: Request) {
 
     const supabase = createServiceClient();
     const now = new Date();
+    try {
+      const marked = await markExpiredAssignments(supabase, now);
+      if (marked > 0) console.info(`[cron/daily-sales-closure] solo lectura=${marked}`);
+    } catch (expiryError) {
+      console.error("[cron/daily-sales-closure] no se pudo evaluar el vencimiento", expiryError);
+    }
     const actor = getDailySalesClosureCronActorUid();
     const { data: clubs, error } = await supabase.from("clubs").select("id").eq("is_active", true).order("id");
     if (error) throw new Error(error.message);

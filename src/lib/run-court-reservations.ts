@@ -3,6 +3,7 @@ import { isCourtReservationsEnabledServer } from "@/lib/court-reservations-flag"
 import { nextMonday } from "@/lib/court-reservation-rules";
 import { zonedParts } from "@/lib/clubs/schedule";
 import { courtSlotConfig, loadClubSchedule } from "@/lib/clubs/load-club";
+import { loadEffectivePlan } from "@/lib/clubs/effective-plan";
 import { generateReservationWeek } from "@/lib/generate-reservation-week";
 import { getDailySalesClosureCronActorUid } from "@/lib/run-daily-sales-closure";
 import { CourtSlotsRepository } from "@/repositories/court-slots.repository";
@@ -26,6 +27,11 @@ export async function runCourtReservations(supabase: SupabaseClient, now = new D
     }
     if (local.weekday !== 6 || local.weekday !== club.reservationWeekWeekday || local.hour !== club.reservationWeekHour) {
       results.push({ clubId: club.id, skipped: "hour" });
+      continue;
+    }
+    const plan = await loadEffectivePlan(supabase, club.id, now);
+    if (plan.assigned && plan.status === "read_only") {
+      results.push({ clubId: club.id, skipped: "read_only" });
       continue;
     }
     const { data: courts, error: courtsError } = await supabase

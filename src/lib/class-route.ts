@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { assertRequestModule } from "@/lib/clubs/modules";
+import { planLimitResponse } from "@/lib/clubs/plan-limits";
 import { createRepositories } from "@/lib/repository-factory";
 import { CLASSES_SQL_HINT } from "./class-payment-methods";
 import { ClassRequestError } from "./class-request-error";
@@ -23,6 +24,8 @@ export async function withClasses(
     const repos = await createRepositories();
     return await handler(repos);
   } catch (error) {
+    const limited = planLimitResponse(error);
+    if (limited) return limited;
     if (error instanceof ClassRequestError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
