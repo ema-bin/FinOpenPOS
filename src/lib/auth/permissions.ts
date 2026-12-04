@@ -29,6 +29,7 @@ export const PERMISSIONS = {
   "advertisements.manage": { label: "Publicidades", group: "Publicidades", mode: "both" },
   "signage.manage": { label: "Cartelería", group: "Cartelería", mode: "both" },
   "users.manage": { label: "Usuarios y roles", group: "Administración", mode: "both" },
+  "plan.request": { label: "Solicitar ampliación del plan", group: "Administración", mode: "both" },
 } as const satisfies Record<string, { label: string; group: string; mode: "read" | "write" | "both" }>;
 
 export type Permission = keyof typeof PERMISSIONS;
