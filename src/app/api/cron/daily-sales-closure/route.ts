@@ -13,11 +13,13 @@ import { importClubSettlements, type SettlementImportCount } from "@/lib/finance
 import { runCourtReservations } from "@/lib/run-court-reservations";
 
 /**
- * Una vez por día, 09:00 UTC (06:00 en Argentina).
+ * Una vez por día. Hoy, 14:30 UTC (11:30 en Argentina) para poder ver el log en vivo.
+ * El horario habitual es 09:00 UTC (06:00). El corte del día de caja sigue en las 06:00.
  * Baja las liquidaciones de Mercado Pago que falten, aunque la tarea corra a otra hora.
- * Cada club cierra la caja a las 06:00 si Ventas está activo.
+ * Cada club cierra la caja a las 06:00 o a las 11 si Ventas está activo.
  * Los sábados también arma los turnos de la semana siguiente.
  */
+const CLOSURE_HOURS = new Set([DAILY_JOB_HOUR, 11]);
 function logSettlementDownload(clubId: number, settlements: SettlementImportCount[]) {
   if (settlements.length === 0) {
     console.info(`[cron/daily-sales-closure] club=${clubId} no llama a Mercado Pago: ningún medio de cancha con token`);
@@ -70,11 +72,13 @@ export async function GET(request: Request) {
         results.push({ clubId: club.id, skipped: "module", settlements });
         continue;
       }
-      if (local.hour !== DAILY_JOB_HOUR) {
+      if (!CLOSURE_HOURS.has(local.hour)) {
+        console.info(`[cron/daily-sales-closure] club=${club.id} no cierra la caja: son las ${local.hour}`);
         results.push({ clubId: club.id, skipped: "hour", settlements });
         continue;
       }
       const businessDate = previousBusinessDate(now, businessClockOf(club));
+      console.info(`[cron/daily-sales-closure] club=${club.id} cierra la caja del ${businessDate}`);
       const { closure, replaced } = await runDailySalesClosure(supabase, {
         businessDate,
         actorUserUid: actor,
