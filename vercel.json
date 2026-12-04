@@ -14,7 +14,7 @@
       "requestMethod": "GET"
     },
     "settlement-import": {
-      "schedule": "0 15 * * *",
+      "schedule": "0 12 * * *",
       "path": "/api/cron/settlement-import",
       "requestMethod": "GET"
     },
