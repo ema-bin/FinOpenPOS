@@ -1,4 +1,6 @@
 export const OPEN_REQUEST_STATUSES = ["pending", "in_review", "contacted"] as const;
+export const PLATFORM_REQUEST_STATUSES = ["in_review", "contacted", "approved", "rejected"] as const;
+export type PlatformRequestStatus = (typeof PLATFORM_REQUEST_STATUSES)[number];
 
 export type AccessRequestStatus =
   | (typeof OPEN_REQUEST_STATUSES)[number]

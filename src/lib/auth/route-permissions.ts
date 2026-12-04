@@ -374,6 +374,10 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/club/payment-methods": { GET: read("users.manage"), POST: write("users.manage") },
   "/api/club/payment-methods/[id]": { PATCH: write("users.manage") },
   "/api/platform/clubs": { GET: { kind: "authenticated" }, POST: { kind: "authenticated" } },
+  "/api/platform/clubs/[id]/plan": { POST: { kind: "authenticated" }, PATCH: { kind: "authenticated" } },
+  "/api/platform/clubs/[id]/overrides": { POST: { kind: "authenticated" }, DELETE: { kind: "authenticated" } },
+  "/api/platform/access-requests": { GET: { kind: "authenticated" } },
+  "/api/platform/access-requests/[id]": { GET: { kind: "authenticated" }, PATCH: { kind: "authenticated" } },
   "/api/platform/context": { POST: { kind: "authenticated" } },
   "/api/platform/plans": { GET: { kind: "authenticated" } },
 
