@@ -84,6 +84,7 @@ async function mpFetch(
     try {
       response = await fetchImpl(current, {
         redirect: "manual",
+        cache: "no-store",
         headers: sendToken ? { ...headers, Authorization: `Bearer ${token}` } : headers,
       });
     } catch (error) {
@@ -172,6 +173,7 @@ export async function requestSettlementReport(
   try {
     response = await fetchImpl(CREATE_URL, {
       method: "POST",
+      cache: "no-store",
       headers: {
         Accept: "application/json",
         "Content-Type": "application/json",
