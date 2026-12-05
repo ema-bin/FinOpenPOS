@@ -11,12 +11,21 @@ describe("solicitud de acceso", () => {
         features: null,
         comments: null,
         contact: null,
+        capabilityKey: null,
       },
     });
     expect(parseAccessRequest({ courtsRequested: "6", comments: "  más canchas  " })).toMatchObject({
       ok: true,
       value: { courtsRequested: 6, comments: "más canchas" },
     });
+  });
+
+  it("guarda la clave cuando la solicitud nace de un tope", () => {
+    expect(parseAccessRequest({ capabilityKey: "courts" })).toMatchObject({
+      ok: true,
+      value: { capabilityKey: "courts" },
+    });
+    expect(parseAccessRequest({ capabilityKey: "Canchas" }).ok).toBe(false);
   });
 
   it("rechaza una cantidad de canchas inválida", () => {

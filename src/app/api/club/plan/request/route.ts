@@ -5,6 +5,7 @@ import { requirePermission } from "@/lib/auth/require-permission";
 import { createServiceClient } from "@/lib/supabase/service";
 import { clubIdForUser } from "@/lib/clubs/actor-club";
 import { parseAccessRequest } from "@/lib/clubs/access-request";
+import { recordCommercialEvent } from "@/lib/clubs/commercial-events";
 import { planLimitResponse } from "@/lib/clubs/plan-limits";
 
 const SCRIPT = "scripts/add-access-requests.sql";
@@ -28,12 +29,14 @@ export async function POST(request: Request) {
 
     const service = createServiceClient();
     const clubId = await clubIdForUser(service, auth.userId);
+    const capabilityKey = parsed.value.capabilityKey;
     const { data, error } = await service
       .from("access_requests")
       .insert({
         club_id: clubId,
         user_id: auth.userId,
-        intent: "full_access",
+        intent: capabilityKey ? "expansion" : "full_access",
+        capability_key: capabilityKey,
         courts_requested: parsed.value.courtsRequested,
         limits_to_expand: parsed.value.limitsToExpand,
         features: parsed.value.features,
@@ -48,6 +51,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Ya hay una solicitud abierta." }, { status: 409 });
     }
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    try {
+      await recordCommercialEvent(service, {
+        type: capabilityKey ? "expansion_requested" : "full_access_requested",
+        clubId,
+        actorId: auth.userId,
+        payload: capabilityKey
+          ? { requestId: Number(data.id), capabilityKey }
+          : { requestId: Number(data.id) },
+      });
+    } catch (eventError) {
+      await service.from("access_requests").delete().eq("id", data.id);
+      throw eventError;
+    }
     return NextResponse.json({ id: Number(data.id), status: data.status }, { status: 201 });
   } catch (error) {
     return planLimitResponse(error) ?? NextResponse.json(
