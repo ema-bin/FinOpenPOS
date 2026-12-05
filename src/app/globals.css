@@ -75,3 +75,8 @@
     @apply bg-background text-foreground;
   }
 }
+
+@keyframes signage-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
