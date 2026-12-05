@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,69 @@ const SOURCE: Record<SignageScreen["now"]["source"], string> = {
   default: "Lista de respaldo",
   fallback: "Ficha del club",
 };
+
+function ScreenSettings({
+  screen,
+  lists,
+  canWrite,
+  pending,
+  onSave,
+}: {
+  screen: SignageScreen;
+  lists: SignagePlaylist[];
+  canWrite: boolean;
+  pending: boolean;
+  onSave: (body: Record<string, unknown> & { id: number }) => void;
+}) {
+  const [name, setName] = useState(screen.name);
+  const [location, setLocation] = useState(screen.location);
+  const [active, setActive] = useState(screen.isActive);
+  const [playlistId, setPlaylistId] = useState(screen.defaultPlaylistId == null ? "" : String(screen.defaultPlaylistId));
+
+  useEffect(() => {
+    setName(screen.name);
+    setLocation(screen.location);
+    setActive(screen.isActive);
+    setPlaylistId(screen.defaultPlaylistId == null ? "" : String(screen.defaultPlaylistId));
+  }, [screen.name, screen.location, screen.isActive, screen.defaultPlaylistId]);
+
+  return (
+    <form
+      className="grid gap-3 rounded-md border bg-muted/30 p-3 md:grid-cols-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave({
+          id: screen.id,
+          name,
+          location,
+          is_active: active,
+          default_playlist_id: playlistId || null,
+        });
+      }}
+    >
+      <div className="grid gap-1">
+        <Label htmlFor={`screen-name-${screen.id}`}>Nombre</Label>
+        <Input id={`screen-name-${screen.id}`} value={name} disabled={!canWrite} onChange={(event) => setName(event.target.value)} />
+      </div>
+      <div className="grid gap-1">
+        <Label htmlFor={`screen-location-${screen.id}`}>Lugar</Label>
+        <Input id={`screen-location-${screen.id}`} value={location} disabled={!canWrite} onChange={(event) => setLocation(event.target.value)} />
+      </div>
+      <label className="grid gap-1 text-sm">
+        Lista de respaldo
+        <select className="h-9 rounded-md border bg-background px-2" value={playlistId} disabled={!canWrite} onChange={(event) => setPlaylistId(event.target.value)}>
+          <option value="">Sin lista</option>
+          {lists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
+        </select>
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <Switch checked={active} disabled={!canWrite} onCheckedChange={setActive} />
+        Activa
+      </label>
+      <Button type="submit" size="sm" className="w-fit" disabled={!canWrite || pending || !name.trim()}>Guardar pantalla</Button>
+    </form>
+  );
+}
 
 function fail(error: unknown) {
   toast.error(error instanceof Error ? error.message : "No se pudo guardar");
@@ -141,6 +204,13 @@ export function ScreensTab({ canWrite }: { canWrite: boolean }) {
                 </Button>
               </div>
               <p className="break-all text-sm">{screen.playbackUrl}</p>
+              <ScreenSettings
+                screen={screen}
+                lists={lists.data ?? []}
+                canWrite={canWrite}
+                pending={patch.isPending}
+                onSave={(body) => patch.mutate(body)}
+              />
               <div className="flex flex-wrap gap-2">
                 <Button type="button" size="sm" variant="outline" disabled={!canWrite} onClick={() => patch.mutate({ id: screen.id, rotate_token: true })}>
                   Nuevo link

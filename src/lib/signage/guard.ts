@@ -18,7 +18,9 @@ export function signageUnavailable() {
 
 export function isMissingSignageTable(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
-  return error.code === "42P01" || error.code === "PGRST205" || /signage_/i.test(error.message ?? "");
+  if (error.code === "42P01" || error.code === "PGRST205") return true;
+  const message = error.message ?? "";
+  return /signage_/i.test(message) && /schema cache|does not exist|could not find the table/i.test(message);
 }
 
 export function signageHttpError(error: unknown): NextResponse {

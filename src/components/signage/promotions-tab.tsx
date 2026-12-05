@@ -19,8 +19,6 @@ const EMPTY = {
   image_url: "",
   price: "",
   highlight: "",
-  starts_on: "",
-  ends_on: "",
   is_active: true,
   content_type: "full_image" as "full_image" | "promo_card",
 };
@@ -84,8 +82,6 @@ export function PromotionsTab({ canWrite }: { canWrite: boolean }) {
       image_url: promo.imageUrl,
       price: promo.price == null ? "" : String(promo.price),
       highlight: promo.highlight,
-      starts_on: promo.startsOn ?? "",
-      ends_on: promo.endsOn ?? "",
       is_active: promo.isActive,
       content_type: promo.contentType,
     });
@@ -98,8 +94,6 @@ export function PromotionsTab({ canWrite }: { canWrite: boolean }) {
         ...body,
         image_url: body.image_url,
         price: body.price === "" ? null : Number(body.price),
-        starts_on: body.starts_on || null,
-        ends_on: body.ends_on || null,
       };
       return body.id
         ? signageApi(`/api/signage/promotions/${body.id}`, jsonInit("PATCH", payload))
@@ -252,14 +246,6 @@ export function PromotionsTab({ canWrite }: { canWrite: boolean }) {
                 <div className="grid gap-1.5">
                   <Label htmlFor="promo-highlight">Destacado</Label>
                   <Input id="promo-highlight" value={form.highlight} disabled={!canWrite || uploading} onChange={(event) => setForm({ ...form, highlight: event.target.value })} />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor="promo-start">Desde</Label>
-                  <Input id="promo-start" type="date" value={form.starts_on} disabled={!canWrite || uploading} onChange={(event) => setForm({ ...form, starts_on: event.target.value })} />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor="promo-end">Hasta</Label>
-                  <Input id="promo-end" type="date" value={form.ends_on} disabled={!canWrite || uploading} onChange={(event) => setForm({ ...form, ends_on: event.target.value })} />
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-4">
