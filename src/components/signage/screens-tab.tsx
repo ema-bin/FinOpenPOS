@@ -19,36 +19,129 @@ const SOURCE: Record<SignageScreen["now"]["source"], string> = {
   fallback: "Ficha del club",
 };
 
-type CastConnection = { addEventListener: (type: "close", listener: () => void) => void };
-type CastRequestCtor = new (url: string) => { start: () => Promise<CastConnection> };
+type CastConnection = {
+  id: string;
+  state: string;
+  terminate: () => void;
+  addEventListener: (type: "close" | "terminate", listener: () => void) => void;
+};
+type CastRequestCtor = new (url: string) => {
+  start: () => Promise<CastConnection>;
+  reconnect: (id: string) => Promise<CastConnection>;
+};
 
-const openCasts = new Set<CastConnection>();
+function castCtor(): CastRequestCtor | null {
+  return (window as Window & { PresentationRequest?: CastRequestCtor }).PresentationRequest ?? null;
+}
 
-function sendToTv(screen: SignageScreen) {
-  const ctor = (window as Window & { PresentationRequest?: CastRequestCtor }).PresentationRequest;
-  if (!ctor) {
-    toast.error("Este navegador no busca teles. Abrí la cartelería con Chrome, en la misma red.");
-    return;
-  }
-  const host = window.location.hostname;
-  if (host === "localhost" || host === "127.0.0.1" || host === "[::1]") {
-    toast.error("La tele no puede abrir localhost. Entrá a la app con la IP de esta PC en la red.");
-    return;
-  }
-  const url = `${window.location.origin}/tv/${encodeURIComponent(screen.playbackToken)}`;
-  void new ctor(url).start().then((connection) => {
-    openCasts.add(connection);
-    connection.addEventListener("close", () => openCasts.delete(connection));
-    toast.success(`Se abrió ${screen.name} en la tele`);
-  }).catch((error: unknown) => {
-    const name = error instanceof DOMException ? error.name : "";
-    if (name === "AbortError" || name === "NotAllowedError") return;
-    if (name === "NotFoundError") {
-      toast.error("No hay teles con Cast en esta red.");
+function castKey(screenId: number) {
+  return `signage-cast:${screenId}`;
+}
+
+function castIsLive(connection: CastConnection) {
+  return connection.state === "connecting" || connection.state === "connected";
+}
+
+function rememberCast(screenId: number, connection: CastConnection, url: string) {
+  sessionStorage.setItem(castKey(screenId), JSON.stringify({ id: connection.id, url }));
+}
+
+function forgetCast(screenId: number) {
+  sessionStorage.removeItem(castKey(screenId));
+}
+
+function watchCast(screenId: number, connection: CastConnection, onEnd: () => void) {
+  const end = () => {
+    forgetCast(screenId);
+    onEnd();
+  };
+  connection.addEventListener("close", end);
+  connection.addEventListener("terminate", end);
+}
+
+function CastButton({ screen }: { screen: SignageScreen }) {
+  const [connection, setConnection] = useState<CastConnection | null>(null);
+  const [busy, setBusy] = useState(false);
+  const live = connection != null && castIsLive(connection);
+
+  useEffect(() => {
+    const ctor = castCtor();
+    const raw = sessionStorage.getItem(castKey(screen.id));
+    if (!ctor || !raw) return;
+    let stored: { id?: string; url?: string };
+    try {
+      stored = JSON.parse(raw) as { id?: string; url?: string };
+    } catch {
+      forgetCast(screen.id);
       return;
     }
-    toast.error("No se pudo enviar a la tele");
-  });
+    if (!stored.id || !stored.url) return;
+    let cancelled = false;
+    void new ctor(stored.url).reconnect(stored.id).then((next) => {
+      if (cancelled) return;
+      if (!castIsLive(next)) {
+        forgetCast(screen.id);
+        return;
+      }
+      watchCast(screen.id, next, () => setConnection(null));
+      setConnection(next);
+    }).catch(() => {
+      if (!cancelled) forgetCast(screen.id);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [screen.id]);
+
+  function send() {
+    const ctor = castCtor();
+    if (!ctor) {
+      toast.error("Este navegador no busca teles. Abrí la cartelería con Chrome, en la misma red.");
+      return;
+    }
+    const host = window.location.hostname;
+    if (host === "localhost" || host === "127.0.0.1" || host === "[::1]") {
+      toast.error("La tele no puede abrir localhost. Entrá a la app con la IP de esta PC en la red.");
+      return;
+    }
+    const url = `${window.location.origin}/tv/${encodeURIComponent(screen.playbackToken)}`;
+    setBusy(true);
+    void new ctor(url).start().then((next) => {
+      rememberCast(screen.id, next, url);
+      watchCast(screen.id, next, () => setConnection(null));
+      setConnection(next);
+      toast.success(`Se abrió ${screen.name} en la tele`);
+    }).catch((error: unknown) => {
+      const name = error instanceof DOMException ? error.name : "";
+      if (name === "AbortError" || name === "NotAllowedError") return;
+      if (name === "NotFoundError") {
+        toast.error("No hay teles con Cast en esta red.");
+        return;
+      }
+      toast.error("No se pudo enviar a la tele");
+    }).finally(() => setBusy(false));
+  }
+
+  function stop() {
+    if (!connection) return;
+    setBusy(true);
+    try {
+      connection.terminate();
+      forgetCast(screen.id);
+      setConnection(null);
+      toast.success(`Se cortó el envío de ${screen.name}`);
+    } catch {
+      toast.error("No se pudo cortar el envío");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Button type="button" size="sm" variant="outline" disabled={busy || (!live && !screen.isActive)} onClick={() => (live ? stop() : send())}>
+      {live ? "Parar el cast" : "Enviar a una tele"}
+    </Button>
+  );
 }
 
 function ScreenSettings({
@@ -227,15 +320,7 @@ export function ScreensTab({ canWrite }: { canWrite: boolean }) {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={!screen.isActive}
-                    onClick={() => sendToTv(screen)}
-                  >
-                    Enviar a una tele
-                  </Button>
+                  <CastButton screen={screen} />
                   <Button
                     type="button"
                     size="sm"
