@@ -19,6 +19,38 @@ const SOURCE: Record<SignageScreen["now"]["source"], string> = {
   fallback: "Ficha del club",
 };
 
+type CastConnection = { addEventListener: (type: "close", listener: () => void) => void };
+type CastRequestCtor = new (url: string) => { start: () => Promise<CastConnection> };
+
+const openCasts = new Set<CastConnection>();
+
+function sendToTv(screen: SignageScreen) {
+  const ctor = (window as Window & { PresentationRequest?: CastRequestCtor }).PresentationRequest;
+  if (!ctor) {
+    toast.error("Este navegador no busca teles. Abrí la cartelería con Chrome, en la misma red.");
+    return;
+  }
+  const host = window.location.hostname;
+  if (host === "localhost" || host === "127.0.0.1" || host === "[::1]") {
+    toast.error("La tele no puede abrir localhost. Entrá a la app con la IP de esta PC en la red.");
+    return;
+  }
+  const url = `${window.location.origin}/tv/${encodeURIComponent(screen.playbackToken)}`;
+  void new ctor(url).start().then((connection) => {
+    openCasts.add(connection);
+    connection.addEventListener("close", () => openCasts.delete(connection));
+    toast.success(`Se abrió ${screen.name} en la tele`);
+  }).catch((error: unknown) => {
+    const name = error instanceof DOMException ? error.name : "";
+    if (name === "AbortError" || name === "NotAllowedError") return;
+    if (name === "NotFoundError") {
+      toast.error("No hay teles con Cast en esta red.");
+      return;
+    }
+    toast.error("No se pudo enviar a la tele");
+  });
+}
+
 function ScreenSettings({
   screen,
   lists,
@@ -194,14 +226,25 @@ export function ScreensTab({ canWrite }: { canWrite: boolean }) {
                     Último contacto: {screen.lastSeenAt ? new Date(screen.lastSeenAt).toLocaleString("es-AR") : "todavía no se conectó"}
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void navigator.clipboard.writeText(screen.playbackUrl).then(() => toast.success("Link copiado"))}
-                >
-                  Copiar link
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!screen.isActive}
+                    onClick={() => sendToTv(screen)}
+                  >
+                    Enviar a una tele
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void navigator.clipboard.writeText(screen.playbackUrl).then(() => toast.success("Link copiado"))}
+                  >
+                    Copiar link
+                  </Button>
+                </div>
               </div>
               <p className="break-all text-sm">{screen.playbackUrl}</p>
               <ScreenSettings
