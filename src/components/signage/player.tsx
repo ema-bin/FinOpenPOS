@@ -42,7 +42,6 @@ export function SignagePlayer({
 
   return (
     <div className={`${frame} overflow-hidden bg-black text-white`}>
-      <style>{`@keyframes signage-fade { from { opacity: 0 } to { opacity: 1 } }`}</style>
       {!current ? (
         <div className="flex h-full flex-col items-center justify-center gap-4 p-8">
           {fallback.logoUrl ? <img src={fallback.logoUrl} alt="" className="max-h-[40%] max-w-[60%] object-contain" /> : null}
