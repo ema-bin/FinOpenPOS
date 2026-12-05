@@ -107,9 +107,6 @@ export async function savePromotion(supabase: SupabaseClient, userId: string, bo
   const imageUrl = text(body.image_url, "la imagen", 2000);
   const price = body.price == null || body.price === "" ? null : Number(body.price);
   if (price != null && (!Number.isFinite(price) || price < 0)) throw new SignageError("El precio no es válido");
-  const startsOn = day(body.starts_on);
-  const endsOn = day(body.ends_on);
-  if (startsOn && endsOn && endsOn < startsOn) throw new SignageError("La vigencia termina antes de empezar");
   const row = {
     user_uid: userId,
     name,
@@ -118,8 +115,8 @@ export async function savePromotion(supabase: SupabaseClient, userId: string, bo
     image_url: supabaseStorageService.promotionImageUrl(imageUrl),
     price,
     highlight: text(body.highlight, "el destacado", 80, false) || null,
-    starts_on: startsOn,
-    ends_on: endsOn,
+    starts_on: null,
+    ends_on: null,
     is_active: body.is_active !== false,
     content_type: contentType,
     updated_at: new Date().toISOString(),

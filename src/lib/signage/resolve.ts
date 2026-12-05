@@ -127,12 +127,10 @@ export function resolvePlayback(input: {
   return { source: "fallback", playlistId: null, scheduleId: null };
 }
 
+/** Una promoción entra en la lista si está activa. La vigencia no se evalúa: el orden lo define la lista. */
 export function promotionIsLive(
-  promo: { isActive: boolean; startsOn: string | null; endsOn: string | null },
-  today: string
+  promo: { isActive: boolean; startsOn?: string | null; endsOn?: string | null },
+  _today?: string
 ): boolean {
-  if (!promo.isActive) return false;
-  if (promo.startsOn && promo.startsOn > today) return false;
-  if (promo.endsOn && promo.endsOn < today) return false;
-  return true;
+  return promo.isActive;
 }

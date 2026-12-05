@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -21,20 +21,29 @@ function promoOf(promotions: SignagePromotion[], id: number) {
   return promotions.find((promo) => promo.id === id) ?? null;
 }
 
+function draftOf(list: SignagePlaylist): DraftItem[] {
+  return list.items.map((item) => ({ promotionId: item.promotionId, durationSeconds: item.durationSeconds }));
+}
+
 export function PlaylistsTab({ canWrite }: { canWrite: boolean }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [openId, setOpenId] = useState<number | null>(null);
   const [draft, setDraft] = useState<DraftItem[]>([]);
+  const [saved, setSaved] = useState("[]");
   const lists = useQuery({ queryKey: ["signage-playlists"], queryFn: () => signageApi<SignagePlaylist[]>("/api/signage/playlists") });
   const promotions = useQuery({ queryKey: ["signage-promotions"], queryFn: () => signageApi<SignagePromotion[]>("/api/signage/promotions") });
   const catalog = promotions.data ?? [];
+  const rows = lists.data ?? [];
 
   const save = useMutation({
-    mutationFn: () => signageApi("/api/signage/playlists", jsonInit("POST", { name, is_active: true, transition: "fade" })),
-    onSuccess: async () => {
+    mutationFn: () => signageApi<{ id: number }>("/api/signage/playlists", jsonInit("POST", { name, is_active: true, transition: "fade" })),
+    onSuccess: async (created) => {
       toast.success("Lista creada");
       setName("");
+      setOpenId(created.id);
+      setDraft([]);
+      setSaved("[]");
       await queryClient.invalidateQueries({ queryKey: ["signage-playlists"] });
     },
     onError: fail,
@@ -64,30 +73,43 @@ export function PlaylistsTab({ canWrite }: { canWrite: boolean }) {
 
   const remove = useMutation({
     mutationFn: (id: number) => signageApi(`/api/signage/playlists/${id}`, { method: "DELETE" }),
-    onSuccess: async (_data, id) => {
+    onSuccess: async () => {
       toast.success("Lista eliminada");
-      if (openId === id) setOpenId(null);
+      setOpenId(null);
+      setDraft([]);
+      setSaved("[]");
       await queryClient.invalidateQueries({ queryKey: ["signage-playlists"] });
     },
     onError: fail,
   });
 
   const saveItems = useMutation({
-    mutationFn: () => signageApi(`/api/signage/playlists/${openId}/items`, jsonInit("PUT", { items: draft })),
-    onSuccess: async () => {
-      toast.success("Orden guardado");
+    mutationFn: (body: { id: number; items: DraftItem[] }) => signageApi(`/api/signage/playlists/${body.id}/items`, jsonInit("PUT", { items: body.items })),
+    onSuccess: async (_saved, body) => {
+      const key = JSON.stringify(body.items);
+      setSaved(key);
+      toast.success("Lista guardada");
       await queryClient.invalidateQueries({ queryKey: ["signage-playlists"] });
     },
     onError: fail,
   });
 
-  function open(list: SignagePlaylist) {
-    if (openId === list.id) {
-      setOpenId(null);
-      return;
-    }
+  useEffect(() => {
+    if (openId != null || rows.length === 0) return;
+    const first = rows[0];
+    const next = draftOf(first);
+    setOpenId(first.id);
+    setDraft(next);
+    setSaved(JSON.stringify(next));
+  }, [openId, rows]);
+
+  function choose(list: SignagePlaylist) {
+    if (list.id === openId) return;
+    if (draftKey !== saved && !window.confirm("Hay cambios sin guardar. ¿Descartarlos?")) return;
+    const next = draftOf(list);
     setOpenId(list.id);
-    setDraft(list.items.map((item) => ({ promotionId: item.promotionId, durationSeconds: item.durationSeconds })));
+    setDraft(next);
+    setSaved(JSON.stringify(next));
   }
 
   function move(index: number, direction: -1 | 1) {
@@ -99,7 +121,10 @@ export function PlaylistsTab({ canWrite }: { canWrite: boolean }) {
     setDraft(copy);
   }
 
-  const openList = (lists.data ?? []).find((list) => list.id === openId) ?? null;
+  const openList = rows.find((list) => list.id === openId) ?? null;
+  const draftKey = JSON.stringify(draft);
+  const dirty = draftKey !== saved;
+  const ready = draft.every((item) => Number.isInteger(item.durationSeconds) && item.durationSeconds >= 3 && item.durationSeconds <= 180);
   const preview: PlaybackSlide[] = draft.flatMap((item, index) => {
     const promo = promoOf(catalog, item.promotionId);
     if (!promo) return [];
@@ -117,7 +142,7 @@ export function PlaylistsTab({ canWrite }: { canWrite: boolean }) {
   const available = catalog.filter((promo) => !draft.some((item) => item.promotionId === promo.id));
 
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-6">
       <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
         <div className="grid min-w-56 flex-1 gap-1.5">
           <Label htmlFor="list-name">Nueva lista</Label>
@@ -126,123 +151,132 @@ export function PlaylistsTab({ canWrite }: { canWrite: boolean }) {
         <Button type="submit" disabled={!canWrite || save.isPending || !name.trim()}>Crear</Button>
       </form>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        {(lists.data ?? []).map((list) => (
-          <article key={list.id} className={`overflow-hidden rounded-xl border bg-card shadow-sm ${openId === list.id ? "ring-2 ring-primary" : ""}`}>
-            <button type="button" className="block w-full p-3 text-left" onClick={() => open(list)}>
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <div>
-                  <p className="font-medium">{list.name}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {list.items.length} {list.items.length === 1 ? "cartel" : "carteles"} · {list.isActive ? "Activa" : "Pausada"}
-                  </p>
-                </div>
-              </div>
-              <div className="flex gap-2 overflow-x-auto">
-                {list.items.length === 0 ? (
-                  <div className="flex aspect-video w-full items-center justify-center rounded-md bg-muted text-sm text-muted-foreground">Sin carteles</div>
-                ) : list.items.map((item) => (
-                  <div key={item.id} className="relative w-36 shrink-0">
-                    <div className="aspect-video overflow-hidden rounded-md bg-black">
-                      {item.promotion?.imageUrl ? <img src={item.promotion.imageUrl} alt="" className="h-full w-full object-contain" /> : null}
-                    </div>
-                    <span className="absolute bottom-1 right-1 rounded bg-black/75 px-1.5 text-xs text-white">{item.durationSeconds}s</span>
-                  </div>
-                ))}
-              </div>
+      {rows.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {rows.map((list) => (
+            <button
+              key={list.id}
+              type="button"
+              className={`rounded-full border px-3 py-1.5 text-sm ${list.id === openId ? "border-primary bg-primary text-primary-foreground" : "bg-background"}`}
+              onClick={() => choose(list)}
+            >
+              {list.name}
+              <span className="ml-2 opacity-70">{list.items.length}</span>
             </button>
-            <div className="flex gap-2 px-3 pb-3">
-              <Button type="button" size="sm" variant="outline" onClick={() => open(list)}>{openId === list.id ? "Cerrar" : "Armar"}</Button>
-              <Button type="button" size="sm" variant="outline" disabled={!canWrite} onClick={() => duplicate.mutate(list)}>Duplicar</Button>
-              <Button type="button" size="sm" variant="outline" disabled={!canWrite} onClick={() => remove.mutate(list.id)}>Eliminar</Button>
-            </div>
-          </article>
-        ))}
-      </div>
+          ))}
+        </div>
+      ) : lists.isLoading ? null : (
+        <p className="text-sm text-muted-foreground">Todavía no hay listas. Creá una y sumale carteles.</p>
+      )}
 
       {openList ? (
-        <section className="grid gap-4 rounded-xl border p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="font-medium">{openList.name}</h3>
-            <div className="flex flex-wrap items-center gap-3 text-sm">
-              <label className="flex items-center gap-2">
-                Transición
-                <select
-                  className="rounded-md border bg-background px-2 py-1"
-                  value={openList.transition}
-                  disabled={!canWrite}
-                  onChange={(event) => update.mutate({ ...openList, transition: event.target.value === "cut" ? "cut" : "fade" })}
-                >
-                  <option value="fade">Fundido</option>
-                  <option value="cut">Corte</option>
-                </select>
-              </label>
-              <label className="flex items-center gap-2">
-                <Switch checked={openList.isActive} disabled={!canWrite} onCheckedChange={(checked) => update.mutate({ ...openList, isActive: checked })} />
-                Activa
-              </label>
-            </div>
-          </div>
-
-          <div className="flex gap-3 overflow-x-auto pb-1">
-            {draft.map((item, index) => {
-              const promo = promoOf(catalog, item.promotionId);
-              return (
-                <div key={`${item.promotionId}-${index}`} className="w-44 shrink-0 rounded-lg border p-2">
-                  <div className="relative aspect-video overflow-hidden rounded-md bg-black">
-                    {promo?.imageUrl ? <img src={promo.imageUrl} alt="" className="h-full w-full object-contain" /> : null}
-                    <span className="absolute left-1 top-1 rounded bg-black/75 px-1.5 text-xs text-white">{index + 1}</span>
-                  </div>
-                  <p className="mt-2 truncate text-sm font-medium">{promo?.name ?? "Promoción"}</p>
-                  <label className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
-                    <Input
-                      className="h-8 w-16"
-                      inputMode="numeric"
-                      value={item.durationSeconds}
-                      disabled={!canWrite}
-                      onChange={(event) => setDraft(draft.map((current, currentIndex) => currentIndex === index ? { ...current, durationSeconds: Number(event.target.value) } : current))}
-                    />
-                    seg
-                  </label>
-                  <div className="mt-2 flex gap-1">
-                    <Button type="button" size="sm" variant="outline" disabled={!canWrite} onClick={() => move(index, -1)}>←</Button>
-                    <Button type="button" size="sm" variant="outline" disabled={!canWrite} onClick={() => move(index, 1)}>→</Button>
-                    <Button type="button" size="sm" variant="outline" disabled={!canWrite} onClick={() => setDraft(draft.filter((_, currentIndex) => currentIndex !== index))}>Quitar</Button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {available.length > 0 ? (
-            <div>
-              <p className="mb-2 text-sm text-muted-foreground">Tocá un cartel para sumarlo. Entra al final, 10 segundos.</p>
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {available.map((promo) => (
-                  <button
-                    key={promo.id}
-                    type="button"
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <section className="grid gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-medium">{openList.name}</h3>
+                <p className="text-sm text-muted-foreground">El orden de arriba hacia abajo es el orden en la pantalla.</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <label className="flex items-center gap-2">
+                  Paso
+                  <select
+                    className="rounded-md border bg-background px-2 py-1"
+                    value={openList.transition}
                     disabled={!canWrite}
-                    className="w-28 shrink-0 text-left disabled:opacity-50"
-                    onClick={() => setDraft([...draft, { promotionId: promo.id, durationSeconds: 10 }])}
+                    onChange={(event) => update.mutate({ ...openList, transition: event.target.value === "cut" ? "cut" : "fade" })}
                   >
-                    <div className="aspect-video overflow-hidden rounded-md bg-black ring-1 ring-border">
-                      <img src={promo.imageUrl} alt="" className="h-full w-full object-contain" />
-                    </div>
-                    <p className="mt-1 truncate text-xs">{promo.name}</p>
-                  </button>
-                ))}
+                    <option value="fade">Fundido</option>
+                    <option value="cut">Corte</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-2">
+                  <Switch checked={openList.isActive} disabled={!canWrite} onCheckedChange={(checked) => update.mutate({ ...openList, isActive: checked })} />
+                  Activa
+                </label>
+                <Button type="button" size="sm" variant="outline" disabled={!canWrite} onClick={() => duplicate.mutate(openList)}>Duplicar</Button>
+                <Button type="button" size="sm" variant="outline" disabled={!canWrite} onClick={() => remove.mutate(openList.id)}>Eliminar</Button>
               </div>
             </div>
-          ) : null}
 
-          <div className="flex flex-wrap items-start gap-4">
-            <Button type="button" disabled={!canWrite || saveItems.isPending} onClick={() => saveItems.mutate()}>Guardar orden</Button>
-            <div className="w-full max-w-md">
-              <SignagePlayer mode="preview" items={preview} transition={openList.transition} fallback={{ name: openList.name, logoUrl: null }} />
+            {draft.length === 0 ? (
+              <p className="rounded-md border border-dashed px-3 py-8 text-center text-sm text-muted-foreground">Esta lista está vacía. Agregá un cartel de la columna de al lado.</p>
+            ) : (
+              <ol className="grid gap-2">
+                {draft.map((item, index) => {
+                  const promo = promoOf(catalog, item.promotionId);
+                  return (
+                    <li key={item.promotionId} className="flex flex-wrap items-center gap-3 rounded-md border bg-card p-2">
+                      <span className="w-6 text-center text-sm text-muted-foreground">{index + 1}</span>
+                      <div className="h-12 w-20 shrink-0 overflow-hidden rounded bg-black">
+                        {promo?.imageUrl ? <img src={promo.imageUrl} alt="" className="h-full w-full object-contain" /> : null}
+                      </div>
+                      <p className="min-w-0 flex-1 truncate text-sm font-medium">{promo?.name ?? "Promoción"}</p>
+                      <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <Input
+                          className="h-8 w-16"
+                          inputMode="numeric"
+                          aria-label={`Segundos de ${promo?.name ?? "la promoción"}`}
+                          value={item.durationSeconds}
+                          disabled={!canWrite}
+                          onChange={(event) => {
+                            const durationSeconds = Number(event.target.value);
+                            setDraft(draft.map((current, currentIndex) => currentIndex === index ? { ...current, durationSeconds } : current));
+                          }}
+                        />
+                        seg
+                      </label>
+                      <div className="flex gap-1">
+                        <Button type="button" size="sm" variant="outline" disabled={!canWrite || index === 0} onClick={() => move(index, -1)}>Subir</Button>
+                        <Button type="button" size="sm" variant="outline" disabled={!canWrite || index === draft.length - 1} onClick={() => move(index, 1)}>Bajar</Button>
+                        <Button type="button" size="sm" variant="outline" disabled={!canWrite} onClick={() => setDraft(draft.filter((current) => current.promotionId !== item.promotionId))}>Quitar</Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                disabled={!canWrite || !dirty || !ready || saveItems.isPending}
+                onClick={() => saveItems.mutate({ id: openList.id, items: draft })}
+              >
+                Guardar lista
+              </Button>
+              {!ready ? <p className="text-sm text-muted-foreground">Cada cartel se muestra entre 3 y 180 segundos.</p> : null}
+              {ready && dirty ? <p className="text-sm text-muted-foreground">Hay cambios sin guardar.</p> : null}
             </div>
-          </div>
-        </section>
+          </section>
+
+          <aside className="grid gap-4">
+            <div>
+              <p className="mb-2 text-sm font-medium">Agregar</p>
+              {available.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No quedan carteles fuera de esta lista.</p>
+              ) : (
+                <div className="grid gap-1">
+                  {available.map((promo) => (
+                    <button
+                      key={promo.id}
+                      type="button"
+                      disabled={!canWrite}
+                      className="flex items-center gap-2 rounded-md border px-2 py-1.5 text-left text-sm disabled:opacity-50"
+                      onClick={() => setDraft([...draft, { promotionId: promo.id, durationSeconds: 10 }])}
+                    >
+                      <span className="h-8 w-12 shrink-0 overflow-hidden rounded bg-black">
+                        <img src={promo.imageUrl} alt="" className="h-full w-full object-contain" />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">{promo.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <SignagePlayer mode="preview" items={preview} transition={openList.transition} fallback={{ name: openList.name, logoUrl: null }} />
+          </aside>
+        </div>
       ) : null}
       {lists.isError ? <p className="text-sm text-destructive">{lists.error instanceof Error ? lists.error.message : "No se pudieron cargar las listas"}</p> : null}
     </div>

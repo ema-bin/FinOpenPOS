@@ -97,7 +97,7 @@ describe("cartelería", () => {
       activePlaylistIds: active,
     }).source).toBe("fallback");
     expect(promotionIsLive({ isActive: false, startsOn: null, endsOn: null }, "2026-11-20")).toBe(false);
-    expect(promotionIsLive({ isActive: true, startsOn: "2026-11-21", endsOn: null }, "2026-11-20")).toBe(false);
+    expect(promotionIsLive({ isActive: true, startsOn: "2026-11-21", endsOn: "2026-11-22" }, "2026-11-20")).toBe(true);
   });
 
   it("avisa cuando dos franjas se pisan", () => {
