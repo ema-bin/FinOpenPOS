@@ -243,10 +243,12 @@ export function PromotionsTab({ canWrite }: { canWrite: boolean }) {
                   <Label htmlFor="promo-price">Precio</Label>
                   <Input id="promo-price" inputMode="decimal" value={form.price} disabled={!canWrite || uploading} onChange={(event) => setForm({ ...form, price: event.target.value })} />
                 </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor="promo-highlight">Destacado</Label>
-                  <Input id="promo-highlight" value={form.highlight} disabled={!canWrite || uploading} onChange={(event) => setForm({ ...form, highlight: event.target.value })} />
-                </div>
+                {form.content_type === "promo_card" ? null : (
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="promo-highlight">Destacado</Label>
+                    <Input id="promo-highlight" value={form.highlight} disabled={!canWrite || uploading} onChange={(event) => setForm({ ...form, highlight: event.target.value })} />
+                  </div>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-4">
                 <label className="flex items-center gap-2 text-sm">
