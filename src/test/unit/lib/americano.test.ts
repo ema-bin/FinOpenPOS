@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { durationMinutes, formatDuration, suggestedMatchMinutes } from "@/lib/americano/estimate";
 import { analyzeFixture, findCourtConflicts, generateFixture, scheduleMatches } from "@/lib/americano/fixture";
+import { requireAmericanoSchedule } from "@/lib/americano/schedule";
 import { americanoFinishError, standingsFromScores, validateAmericanoScore } from "@/lib/americano/standings";
 import type { FixedPair } from "@/lib/americano/types";
 
@@ -241,5 +242,17 @@ describe("puntuación y duración", () => {
       [{ courtId: 1, start: "19:00", end: "19:15" }],
       [{ courtId: 2, start: "19:00", end: "19:15", label: "Clase" }],
     )).toHaveLength(0);
+  });
+});
+
+describe("horario del americano", () => {
+  it("exige fecha y hora para ocupar turnos", () => {
+    expect(requireAmericanoSchedule("", "19:00").ok).toBe(false);
+    expect(requireAmericanoSchedule("2026-12-08", "").ok).toBe(false);
+    expect(requireAmericanoSchedule("2026-12-08", "19:00")).toEqual({
+      ok: true,
+      date: "2026-12-08",
+      time: "19:00",
+    });
   });
 });
