@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { americanoFinishError } from "@/lib/americano/standings";
 import type { AmericanoBoard, AmericanoView } from "@/lib/americano/types";
 import { AmericanoBoardView } from "@/components/americano/board";
 import { CastScreenButton } from "@/components/cast-screen";
+import { PlayerSearchSelect } from "@/components/player-search-select/PlayerSearchSelect";
 import { playersService } from "@/services";
 import type { PlayerDTO } from "@/models/dto/player";
 import { toast } from "sonner";
@@ -47,8 +48,6 @@ export default function AmericanoPanel({ tournamentId, name, canWrite }: { tourn
   const queryClient = useQueryClient();
   const view = useQuery({ queryKey: ["americano", tournamentId], queryFn: () => loadView(tournamentId) });
   const players = useQuery({ queryKey: ["players"], queryFn: () => playersService.getAll() as Promise<PlayerDTO[]> });
-  const [search, setSearch] = useState("");
-  const [partnerSearch, setPartnerSearch] = useState("");
   const [playerId, setPlayerId] = useState<number | null>(null);
   const [partnerId, setPartnerId] = useState<number | null>(null);
   const [points, setPoints] = useState<Record<number, { home: string; away: string }>>({});
@@ -155,12 +154,8 @@ export default function AmericanoPanel({ tournamentId, name, canWrite }: { tourn
               data={data}
               canWrite={canWrite}
               players={players.data ?? []}
-              search={search}
-              partnerSearch={partnerSearch}
               playerId={playerId}
               partnerId={partnerId}
-              onSearch={setSearch}
-              onPartnerSearch={setPartnerSearch}
               onPlayer={setPlayerId}
               onPartner={setPartnerId}
               onAdd={() => {
@@ -373,49 +368,45 @@ function Registration(props: {
   data: AmericanoView;
   canWrite: boolean;
   players: PlayerDTO[];
-  search: string;
-  partnerSearch: string;
   playerId: number | null;
   partnerId: number | null;
-  onSearch: (value: string) => void;
-  onPartnerSearch: (value: string) => void;
-  onPlayer: (id: number) => void;
-  onPartner: (id: number) => void;
+  onPlayer: (id: number | null) => void;
+  onPartner: (id: number | null) => void;
   onAdd: () => void;
   onRemove: (entrant: AmericanoView["entrants"][number]) => void;
 }) {
-  const options = useMemo(() => props.players.filter((player) => {
-    const name = `${player.first_name} ${player.last_name}`.toLowerCase();
-    return name.includes(props.search.toLowerCase());
-  }).slice(0, 20), [props.players, props.search]);
-  const partners = useMemo(() => props.players.filter((player) => {
-    const name = `${player.first_name} ${player.last_name}`.toLowerCase();
-    return player.id !== props.playerId && name.includes(props.partnerSearch.toLowerCase());
-  }).slice(0, 20), [props.players, props.partnerSearch, props.playerId]);
+  const pairs = props.data.format === "americano_pairs";
+  const ready = pairs ? props.playerId != null && props.partnerId != null && props.playerId !== props.partnerId : props.playerId != null;
   return (
     <section className="grid gap-3 rounded-lg border p-4">
-      <h3 className="font-medium">{props.data.format === "americano_pairs" ? "Parejas" : "Jugadores"}</h3>
+      <h3 className="font-medium">{pairs ? "Parejas" : "Jugadores"}</h3>
       {props.canWrite ? (
         <div className="grid gap-2 sm:grid-cols-2">
-          <Label className="grid gap-1">
-            Jugador
-            <Input value={props.search} onChange={(event) => props.onSearch(event.target.value)} placeholder="Buscar" />
-            <select className="h-9 rounded-md border bg-background px-2" value={props.playerId ?? ""} onChange={(event) => props.onPlayer(Number(event.target.value))}>
-              <option value="">Elegir</option>
-              {options.map((player) => <option key={player.id} value={player.id}>{player.first_name} {player.last_name}</option>)}
-            </select>
-          </Label>
-          {props.data.format === "americano_pairs" ? (
-            <Label className="grid gap-1">
-              Compañero
-              <Input value={props.partnerSearch} onChange={(event) => props.onPartnerSearch(event.target.value)} placeholder="Buscar" />
-              <select className="h-9 rounded-md border bg-background px-2" value={props.partnerId ?? ""} onChange={(event) => props.onPartner(Number(event.target.value))}>
-                <option value="">Elegir</option>
-                {partners.map((player) => <option key={player.id} value={player.id}>{player.first_name} {player.last_name}</option>)}
-              </select>
-            </Label>
+          <div className="grid gap-1">
+            <Label>Jugador</Label>
+            <PlayerSearchSelect
+              players={props.players}
+              value={props.playerId}
+              onValueChange={props.onPlayer}
+              placeholder="Elegí un jugador..."
+              emptyMessage="No se encontró ningún jugador."
+              searchPlaceholder="Buscar por nombre o apellido..."
+            />
+          </div>
+          {pairs ? (
+            <div className="grid gap-1">
+              <Label>Compañero</Label>
+              <PlayerSearchSelect
+                players={props.players}
+                value={props.partnerId}
+                onValueChange={props.onPartner}
+                placeholder="Elegí un jugador..."
+                emptyMessage="No se encontró ningún jugador."
+                searchPlaceholder="Buscar por nombre o apellido..."
+              />
+            </div>
           ) : null}
-          <Button type="button" onClick={props.onAdd}>Inscribir</Button>
+          <Button type="button" disabled={!ready} onClick={props.onAdd}>Inscribir</Button>
         </div>
       ) : null}
       <ul className="grid gap-1 text-sm">
