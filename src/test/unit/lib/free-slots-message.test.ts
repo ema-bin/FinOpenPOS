@@ -101,6 +101,20 @@ describe("mensaje de turnos libres", () => {
     ]);
   });
 
+  it("en la imagen de hoy arranca desde la hora actual, como el WhatsApp", () => {
+    const cards = courtAvailabilityCards({
+      courts,
+      openTime: "13:00",
+      window: { start: "13:00", end: "02:00" },
+      fromOrder: 16 * 60 + 10,
+      slots: [slot(1, "00:30"), slot(1, "13:00"), slot(1, "16:00"), slot(1, "17:30"), slot(2, "23:00")],
+    });
+    expect(cards).toEqual([
+      { courtId: 1, courtName: "C1", times: ["17:30", "00:30"] },
+      { courtId: 2, courtName: "C2", times: ["23:00"] },
+    ]);
+  });
+
   it("sin libres lo dice", () => {
     expect(freeSlotsBlock({ date: "2026-11-28", courts, openTime: "13:00", window: wide, slots: [] }))
       .toBe("*TURNOS LIBRES SÁBADO:*\nSin turnos libres");

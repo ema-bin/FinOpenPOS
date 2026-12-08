@@ -3,16 +3,18 @@
 import { useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CopyIcon, Loader2Icon, SendIcon, Share2Icon } from "lucide-react";
+import { CopyIcon, Loader2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { WhatsAppGlyph } from "@/components/share-brand-icons";
 import { courtReservationsService } from "@/services";
 import { addDaysIso, WEEKDAY_LABELS, weekdayOf } from "@/lib/class-time";
 import type { ClubSettings } from "@/lib/clubs/settings";
 import { freeSlotsBlock, freeSlotsStart } from "@/lib/free-slots-message";
+import { cn } from "@/lib/utils";
 
 const MAX_DAYS_AHEAD = 6;
 
@@ -136,17 +138,20 @@ export function FreeSlotsMessage() {
     <>
       <Button
         type="button"
-        variant="outline"
         size="sm"
-        className="h-auto shrink-0 px-3 py-1.5"
+        className={cn(
+          "h-auto shrink-0 gap-2 border-0 bg-[#25D366] px-3 py-2 text-sm font-semibold text-white shadow-sm",
+          "hover:bg-[#1ebe57] hover:text-white",
+        )}
         onClick={() => {
           setNow(new Date());
           setEdited(null);
           setOpen(true);
         }}
       >
-        <Share2Icon className="mr-1.5 h-4 w-4" />
-        Compartir libres
+        <WhatsAppGlyph className="h-4 w-4" />
+        WhatsApp
+        <span className="font-normal opacity-90">texto</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
@@ -203,10 +208,11 @@ export function FreeSlotsMessage() {
             <Button
               type="button"
               disabled={!text.trim()}
+              className="border-0 bg-[#25D366] text-white hover:bg-[#1ebe57] hover:text-white"
               onClick={() => openWhatsApp(text)}
             >
-              <SendIcon className="mr-2 h-4 w-4" />
-              WhatsApp
+              <WhatsAppGlyph className="mr-2 h-4 w-4" />
+              Enviar por WhatsApp
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -60,17 +60,28 @@ export type CourtAvailabilityCard = {
   times: string[];
 };
 
-/** Horarios libres de cada cancha, en el orden de las canchas. Las que no tienen libres no entran. */
+/**
+ * Horarios libres de cada cancha, en el orden de las canchas.
+ * Misma regla que el mensaje de WhatsApp: con fromOrder se ocultan los turnos que ya pasaron.
+ * Las canchas sin libres no entran.
+ */
 export function courtAvailabilityCards(input: {
   slots: FreeSlotInput[];
   courts: Array<{ id: number; name: string }>;
   openTime: string;
   window: { start: string; end: string };
+  fromOrder?: number;
 }): CourtAvailabilityCard[] {
   const open = minutesOf(input.openTime);
+  const from = input.fromOrder ?? -1;
   return input.courts.flatMap((court) => {
     const times = input.slots
-      .filter((slot) => slot.court_id === court.id && slotIsFree(slot) && insideWindow(slot.start_time.slice(0, 5), slot.end_time.slice(0, 5), input.window, open))
+      .filter((slot) => {
+        if (slot.court_id !== court.id || !slotIsFree(slot)) return false;
+        const start = slot.start_time.slice(0, 5);
+        if (dayOrder(start, open) < from) return false;
+        return insideWindow(start, slot.end_time.slice(0, 5), input.window, open);
+      })
       .sort((left, right) => dayOrder(left.start_time, open) - dayOrder(right.start_time, open))
       .map((slot) => slot.start_time.slice(0, 5));
     if (times.length === 0) return [];
