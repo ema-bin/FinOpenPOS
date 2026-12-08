@@ -51,6 +51,8 @@ type MatchResultFormProps = {
   team1Name?: string;
   team2Name?: string;
   hasSuperTiebreak?: boolean; // Whether this match uses super tiebreak for set 3
+  /** Sets necesarios para ganar (1 = minitorneo, 2 = estándar). Default 2. */
+  setsToWin?: 1 | 2;
   groupColor?: {
     bg: string;
     text: string;
@@ -71,6 +73,7 @@ export function MatchResultForm({
   team1Name,
   team2Name,
   hasSuperTiebreak = false,
+  setsToWin = 2,
   groupColor,
   layout = team1Name && team2Name ? "inline" : "compact",
   disabled = false,
@@ -79,6 +82,8 @@ export function MatchResultForm({
   showShareWhenFinished = false,
   instanceLabel,
 }: MatchResultFormProps) {
+  const singleSet = setsToWin === 1;
+  const effectiveHasSuperTiebreak = singleSet ? false : hasSuperTiebreak;
   // Colores por defecto si no se proporcionan
   const bgColor = groupColor?.bg || "bg-blue-50";
   const textColor = groupColor?.text || "text-blue-900";
@@ -145,30 +150,39 @@ export function MatchResultForm({
     const toNum = (v: string) =>
       v === "" ? null : Number.isNaN(Number(v)) ? null : Number(v);
 
-    const sets = [
-      { team1: toNum(set1T1), team2: toNum(set1T2) },
-      { team1: toNum(set2T1), team2: toNum(set2T2) },
-      { team1: toNum(set3T1), team2: toNum(set3T2) },
-    ];
+    const sets = singleSet
+      ? [
+          { team1: toNum(set1T1), team2: toNum(set1T2) },
+          { team1: null, team2: null },
+          { team1: null, team2: null },
+        ]
+      : [
+          { team1: toNum(set1T1), team2: toNum(set1T2) },
+          { team1: toNum(set2T1), team2: toNum(set2T2) },
+          { team1: toNum(set3T1), team2: toNum(set3T2) },
+        ];
     const thirdSetPlayed = sets[2].team1 !== null && sets[2].team2 !== null;
     const superPointsTeam1 = toNum(superT1);
     const superPointsTeam2 = toNum(superT2);
     const superPayload =
-      superPointsTeam1 !== null && superPointsTeam2 !== null
+      !singleSet && superPointsTeam1 !== null && superPointsTeam2 !== null
         ? { team1: superPointsTeam1, team2: superPointsTeam2 }
         : null;
 
-    // Validar antes de enviar si hasSuperTiebreak está definido
-    if (hasSuperTiebreak !== undefined) {
-      const validation = validateMatchSets(sets[0], sets[1], sets[2], hasSuperTiebreak);
-      if (!validation.valid) {
-        setError(validation.error || "Error de validación");
-        setShowConfirmDialog(false);
-        return;
-      }
+    const validation = validateMatchSets(
+      sets[0],
+      sets[1],
+      sets[2],
+      effectiveHasSuperTiebreak,
+      setsToWin
+    );
+    if (!validation.valid) {
+      setError(validation.error || "Error de validación");
+      setShowConfirmDialog(false);
+      return;
     }
 
-    if (hasSuperTiebreak && thirdSetPlayed) {
+    if (effectiveHasSuperTiebreak && thirdSetPlayed) {
       if (!superPayload) {
         setError("Debes informar el puntaje real del super tie-break");
         setShowConfirmDialog(false);
@@ -321,6 +335,7 @@ export function MatchResultForm({
                 disabled={disabled}
               />
             </div>
+            {!singleSet ? (
             <div className="flex items-center gap-1">
               <Input
                 className="w-10 h-7 px-2 text-xs"
@@ -338,6 +353,8 @@ export function MatchResultForm({
                 disabled={disabled}
               />
             </div>
+            ) : null}
+            {!singleSet ? (
             <div className="flex items-center gap-1">
               <Input
                 className="w-10 h-7 px-2 text-xs"
@@ -355,7 +372,8 @@ export function MatchResultForm({
                 disabled={disabled}
               />
             </div>
-        {hasSuperTiebreak && (
+            ) : null}
+        {effectiveHasSuperTiebreak && (
           <div className="flex items-center gap-1 text-[10px]">
             <span className="font-semibold text-muted-foreground">Super TB</span>
             <Input
@@ -484,7 +502,7 @@ export function MatchResultForm({
             </div>
           </div>
           
-          {/* Inputs de resultados - 3 filas (sets) */}
+          {/* Inputs de resultados */}
           <div className="flex flex-col gap-2 items-center">
             {/* Set 1 */}
             <div className="flex items-center gap-2">
@@ -504,6 +522,8 @@ export function MatchResultForm({
                 disabled={disabled}
               />
             </div>
+            {!singleSet ? (
+            <>
             {/* Set 2 */}
             <div className="flex items-center gap-2">
               <Input
@@ -540,7 +560,9 @@ export function MatchResultForm({
                 disabled={disabled}
               />
             </div>
-            {hasSuperTiebreak && (
+            </>
+            ) : null}
+            {effectiveHasSuperTiebreak && (
               <div className="flex flex-col items-center gap-1 text-[10px]">
                 <span className="text-[10px] uppercase font-semibold text-muted-foreground">
                   Super tie-break (puntos)
@@ -685,10 +707,14 @@ export function MatchResultForm({
           team1: match.set1_team1_games ?? 0,
           team2: match.set1_team2_games ?? 0,
         }}
-        set2={{
-          team1: match.set2_team1_games ?? 0,
-          team2: match.set2_team2_games ?? 0,
-        }}
+        set2={
+          match.set2_team1_games != null && match.set2_team2_games != null
+            ? {
+                team1: match.set2_team1_games,
+                team2: match.set2_team2_games,
+              }
+            : null
+        }
         set3={
           match.set3_team1_games != null || match.set3_team2_games != null
             ? {

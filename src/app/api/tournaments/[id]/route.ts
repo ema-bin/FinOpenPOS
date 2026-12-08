@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic'
 import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
 import { assertRequestModule } from "@/lib/clubs/modules";
-import { isAmericanoFormat, isTournamentFormat } from "@/lib/tournament-format";
+import { isAmericanoFormat, isMinitorneoFormat, isTournamentFormat } from "@/lib/tournament-format";
 
 type RouteParams = { params: { id: string } };
 
@@ -95,6 +95,9 @@ export async function PATCH(req: Request, { params }: RouteParams) {
       if (body.is_puntuable === false) {
         normalizedBody.is_grand_prix = false;
       }
+    }
+    if (isMinitorneoFormat(nextFormat) || isAmericanoFormat(nextFormat)) {
+      normalizedBody.has_super_tiebreak = false;
     }
 
     const tournament = await repos.tournaments.update(id, normalizedBody);

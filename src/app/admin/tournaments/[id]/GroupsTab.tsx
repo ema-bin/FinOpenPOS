@@ -10,6 +10,7 @@ import {
   CardContent,
 } from "@/components/ui/card";
 import { MatchResultForm } from "@/components/match-result-form";
+import { setsToWinMatch } from "@/lib/tournament-format";
 import { Loader2Icon, PencilIcon, CheckIcon, XIcon, ArrowLeftIcon, FlagIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -1085,6 +1086,7 @@ export default function GroupsTab({
                       team1Name={team1Name}
                       team2Name={team2Name}
                       hasSuperTiebreak={tournament.has_super_tiebreak}
+                      setsToWin={setsToWinMatch(tournament.format)}
                       onSaved={load}
                       groupColor={{
                         bg: groupColor.bg,

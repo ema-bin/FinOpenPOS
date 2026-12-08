@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Loader2Icon, CopyIcon } from "lucide-react";
 import { formatTime } from "@/lib/date-utils";
+import { formatPlayedSetsScore } from "@/lib/match-score-display";
 import type { TournamentDTO, ApiResponseStandings, MatchDTO } from "@/models/dto/tournament";
 import { tournamentsService, advertisementsService } from "@/services";
 import type { AdvertisementDTO } from "@/models/dto/advertisement";
@@ -83,22 +84,7 @@ function teamLabel(
 }
 
 function formatMatchScore(match: MatchDTO): string | null {
-  if (match.set1_team1_games === null || match.set1_team2_games === null) return null;
-  const parts = [`${match.set1_team1_games}-${match.set1_team2_games}`];
-  if (match.set2_team1_games !== null && match.set2_team2_games !== null) {
-    parts.push(`${match.set2_team1_games}-${match.set2_team2_games}`);
-  }
-  if (match.set3_team1_games !== null && match.set3_team2_games !== null) {
-    parts.push(`${match.set3_team1_games}-${match.set3_team2_games}`);
-  }
-  let score = parts.join(" · ");
-  if (
-    match.super_tiebreak_team1_points !== null &&
-    match.super_tiebreak_team2_points !== null
-  ) {
-    score += ` (${match.super_tiebreak_team1_points}-${match.super_tiebreak_team2_points})`;
-  }
-  return score;
+  return formatPlayedSetsScore(match);
 }
 
 function formatMatchMeta(match: MatchDTO): string | null {

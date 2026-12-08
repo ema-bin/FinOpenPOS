@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isGroupTestToolsEnabledServer } from "@/lib/group-test-tools";
 import { assertRequestModule } from "@/lib/clubs/modules";
+import { readTournamentFormat, setsToWinMatch } from "@/lib/tournament-format";
 
 type RouteParams = { params: { id: string } };
 
@@ -146,6 +147,8 @@ export async function POST(req: Request, { params }: RouteParams) {
       return playoff?.match_id || null;
     };
 
+    const setsToWin = setsToWinMatch(await readTournamentFormat(supabase, tournamentId));
+
     // Simular resultados para cada match en orden
     const results = [];
     const errors = [];
@@ -221,73 +224,61 @@ export async function POST(req: Request, { params }: RouteParams) {
 
         // Decidir aleatoriamente quién gana (50/50)
         const team1Wins = Math.random() < 0.5;
-        
-        // Generar sets normales (set1 y set2)
+
         const set1 = generateNormalSetScore();
-        const set2 = generateNormalSetScore();
-        
-        // Asegurar que el ganador gane al menos 2 sets
         if (team1Wins) {
           if (set1.team1 < set1.team2) {
             [set1.team1, set1.team2] = [set1.team2, set1.team1];
           }
-          if (set2.team1 < set2.team2) {
-            [set2.team1, set2.team2] = [set2.team2, set2.team1];
-          }
-        } else {
-          if (set1.team1 > set1.team2) {
-            [set1.team1, set1.team2] = [set1.team2, set1.team1];
-          }
-          if (set2.team1 > set2.team2) {
-            [set2.team1, set2.team2] = [set2.team2, set2.team1];
-          }
+        } else if (set1.team1 > set1.team2) {
+          [set1.team1, set1.team2] = [set1.team2, set1.team1];
         }
 
-        // Calcular sets ganados
-        let team1Sets = 0;
-        let team2Sets = 0;
-
-        if (set1.team1 > set1.team2) {
-          team1Sets++;
-        } else {
-          team2Sets++;
-        }
-
-        if (set2.team1 > set2.team2) {
-          team1Sets++;
-        } else {
-          team2Sets++;
-        }
-
-        // Si hay empate en sets, generar un tercer set
+        let team1Sets = set1.team1 > set1.team2 ? 1 : 0;
+        let team2Sets = set1.team1 > set1.team2 ? 0 : 1;
+        let set2: { team1: number; team2: number } | null = null;
         let set3: { team1: number; team2: number } | null = null;
-        if (team1Sets === 1 && team2Sets === 1) {
-          // En playoffs, cuartos, semifinal y final NO usan super tiebreak
-          const isSuperTiebreak = !["cuartos", "semifinal", "final"].includes(row.round) && match.has_super_tiebreak;
-          
-          if (isSuperTiebreak) {
-            set3 = generateSuperTiebreakScore();
-          } else {
-            set3 = generateNormalSetScore();
-          }
-          
+
+        if (setsToWin > 1) {
+          set2 = generateNormalSetScore();
           if (team1Wins) {
-            if (set3.team1 < set3.team2) {
-              [set3.team1, set3.team2] = [set3.team2, set3.team1];
+            if (set2.team1 < set2.team2) {
+              [set2.team1, set2.team2] = [set2.team2, set2.team1];
             }
-            team1Sets++;
-          } else {
-            if (set3.team1 > set3.team2) {
-              [set3.team1, set3.team2] = [set3.team2, set3.team1];
+          } else if (set2.team1 > set2.team2) {
+            [set2.team1, set2.team2] = [set2.team2, set2.team1];
+          }
+
+          if (set2.team1 > set2.team2) team1Sets++;
+          else team2Sets++;
+
+          if (team1Sets === 1 && team2Sets === 1) {
+            const isSuperTiebreak =
+              !["cuartos", "semifinal", "final"].includes(row.round) && match.has_super_tiebreak;
+
+            if (isSuperTiebreak) {
+              set3 = generateSuperTiebreakScore();
+            } else {
+              set3 = generateNormalSetScore();
             }
-            team2Sets++;
+
+            if (team1Wins) {
+              if (set3.team1 < set3.team2) {
+                [set3.team1, set3.team2] = [set3.team2, set3.team1];
+              }
+              team1Sets++;
+            } else {
+              if (set3.team1 > set3.team2) {
+                [set3.team1, set3.team2] = [set3.team2, set3.team1];
+              }
+              team2Sets++;
+            }
           }
         }
 
-        // Preparar los sets para el endpoint
         const sets = [
           { team1: set1.team1, team2: set1.team2 },
-          { team1: set2.team1, team2: set2.team2 },
+          set2 ? { team1: set2.team1, team2: set2.team2 } : { team1: null, team2: null },
         ];
         if (set3) {
           sets.push({ team1: set3.team1, team2: set3.team2 });

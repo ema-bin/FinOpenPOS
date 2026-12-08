@@ -4,7 +4,7 @@ import { createRepositories } from "@/lib/repository-factory";
 import type { TournamentStatus } from "@/models/db/tournament";
 import { assertRequestModule } from "@/lib/clubs/modules";
 import { assertClubCanCreate, planLimitResponse } from "@/lib/clubs/plan-limits";
-import { isAmericanoFormat } from "@/lib/tournament-format";
+import { isAmericanoFormat, isMinitorneoFormat } from "@/lib/tournament-format";
 import { suggestedMatchMinutes } from "@/lib/americano/estimate";
 import { requireAmericanoSchedule } from "@/lib/americano/schedule";
 
@@ -94,6 +94,7 @@ export async function POST(request: Request) {
     };
 
     const isMaster = format === "master";
+    const isMinitorneo = isMinitorneoFormat(format);
     const isAmericano = isAmericanoFormat(format);
     const pointsTarget = Number(points_target) || 15;
     const americanoSchedule = isAmericano ? requireAmericanoSchedule(start_date, start_time) : null;
@@ -109,6 +110,7 @@ export async function POST(request: Request) {
       is_category_specific: is_category_specific ?? false,
       is_suma_13_damas: is_suma_13_damas ?? false,
       ...(format === "master" ? { format: "master" as const } : {}),
+      ...(isMinitorneo ? { format: "minitorneo" as const } : {}),
       ...(isAmericano && americanoSchedule?.ok
         ? {
             format,
@@ -123,7 +125,7 @@ export async function POST(request: Request) {
         : {}),
       start_date: isAmericano && americanoSchedule?.ok ? americanoSchedule.date : normalizeDate(start_date),
       end_date: isAmericano && americanoSchedule?.ok ? americanoSchedule.date : normalizeDate(end_date),
-      has_super_tiebreak: isAmericano ? false : (has_super_tiebreak ?? false),
+      has_super_tiebreak: isAmericano || isMinitorneo ? false : (has_super_tiebreak ?? false),
       match_duration: isAmericano ? (Number(match_duration) || suggestedMatchMinutes(pointsTarget)) : (match_duration ?? 60),
       match_duration_quarters_onwards:
         match_duration_quarters_onwards ?? match_duration ?? 60,

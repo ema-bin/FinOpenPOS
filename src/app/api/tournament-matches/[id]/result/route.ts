@@ -4,7 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { validateMatchSets, validateSuperTiebreak } from "@/lib/match-validation";
 import { buildMastersStandingsInsertRows } from "@/lib/masters-tournament";
-import { isAmericanoFormat, isMastersFormat, readTournamentFormat } from "@/lib/tournament-format";
+import {
+  isAmericanoFormat,
+  isMastersFormat,
+  readTournamentFormat,
+  setsToWinMatch,
+} from "@/lib/tournament-format";
 import {
   buildStandingsInsertRows,
   type StandingsMatchInput,
@@ -91,9 +96,11 @@ export async function POST(req: Request, { params }: RouteParams) {
     return NextResponse.json({ error: "Match not found" }, { status: 404 });
   }
 
-  if (isAmericanoFormat(await readTournamentFormat(supabase, match.tournament_id))) {
+  const tournamentFormat = await readTournamentFormat(supabase, match.tournament_id);
+  if (isAmericanoFormat(tournamentFormat)) {
     return NextResponse.json({ error: "Este partido se carga por puntos, no por sets." }, { status: 400 });
   }
+  const setsToWin = setsToWinMatch(tournamentFormat);
 
   const isModification = match && (
     match.status === "finished" || 
@@ -135,7 +142,8 @@ export async function POST(req: Request, { params }: RouteParams) {
   // Determinar si este match debe usar super tiebreak
   // Si es fase de grupos: usar el valor del torneo
   // Si es playoffs: usar el valor del torneo EXCEPTO para cuartos, semifinal y final (siempre false)
-  let hasSuperTiebreak = tournament.has_super_tiebreak;
+  // Minitorneo: un solo set, sin super TB
+  let hasSuperTiebreak = setsToWin === 1 ? false : tournament.has_super_tiebreak;
   let playoffInfo: { round: string; bracket_pos: number } | null = null;
   
   if (match.phase === "playoff") {
@@ -276,16 +284,23 @@ export async function POST(req: Request, { params }: RouteParams) {
     }
   }
 
-  const thirdSetPlayed = set3_team1_games !== null && set3_team2_games !== null;
+  const effectiveSet2Team1 = setsToWin === 1 ? null : set2_team1_games;
+  const effectiveSet2Team2 = setsToWin === 1 ? null : set2_team2_games;
+  const effectiveSet3Team1 = setsToWin === 1 ? null : set3_team1_games;
+  const effectiveSet3Team2 = setsToWin === 1 ? null : set3_team2_games;
+
+  const thirdSetPlayed = effectiveSet3Team1 !== null && effectiveSet3Team2 !== null;
   const providedSuperTiebreak =
-    superTiebreak &&
-    superTiebreak.team1 !== null &&
-    superTiebreak.team2 !== null
-      ? {
-          team1: superTiebreak.team1,
-          team2: superTiebreak.team2,
-        }
-      : null;
+    setsToWin === 1
+      ? null
+      : superTiebreak &&
+          superTiebreak.team1 !== null &&
+          superTiebreak.team2 !== null
+        ? {
+            team1: superTiebreak.team1,
+            team2: superTiebreak.team2,
+          }
+        : null;
 
   if (providedSuperTiebreak && !hasSuperTiebreak) {
     return NextResponse.json(
@@ -314,18 +329,18 @@ export async function POST(req: Request, { params }: RouteParams) {
     }
   }
 
-  let finalSet3Team1Games = set3_team1_games;
-  let finalSet3Team2Games = set3_team2_games;
+  let finalSet3Team1Games = effectiveSet3Team1;
+  let finalSet3Team2Games = effectiveSet3Team2;
   let thirdSetWinner: "team1" | "team2" | null = null;
 
   if (thirdSetPlayed) {
-    if (set3_team1_games === set3_team2_games) {
+    if (effectiveSet3Team1 === effectiveSet3Team2) {
       return NextResponse.json(
         { error: "El tercer set no puede terminar empatado" },
         { status: 400 }
       );
     }
-    thirdSetWinner = set3_team1_games > set3_team2_games ? "team1" : "team2";
+    thirdSetWinner = effectiveSet3Team1! > effectiveSet3Team2! ? "team1" : "team2";
   }
 
   if (providedSuperTiebreak) {
@@ -358,9 +373,10 @@ export async function POST(req: Request, { params }: RouteParams) {
   // Validar los sets antes de guardar
   const validation = validateMatchSets(
     { team1: set1_team1_games, team2: set1_team2_games },
-    { team1: set2_team1_games, team2: set2_team2_games },
+    { team1: effectiveSet2Team1, team2: effectiveSet2Team2 },
     { team1: finalSet3Team1Games, team2: finalSet3Team2Games },
-    hasSuperTiebreak
+    hasSuperTiebreak,
+    setsToWin
   );
 
   if (!validation.valid) {
@@ -372,8 +388,10 @@ export async function POST(req: Request, { params }: RouteParams) {
 
   const computedSets = [
     { team1: set1_team1_games, team2: set1_team2_games },
-    { team1: set2_team1_games, team2: set2_team2_games },
   ];
+  if (setsToWin > 1) {
+    computedSets.push({ team1: effectiveSet2Team1, team2: effectiveSet2Team2 });
+  }
 
   if (finalSet3Team1Games !== null && finalSet3Team2Games !== null) {
     computedSets.push({
@@ -402,8 +420,8 @@ export async function POST(req: Request, { params }: RouteParams) {
   const updatePayload: Record<string, unknown> = {
     set1_team1_games,
     set1_team2_games,
-    set2_team1_games,
-    set2_team2_games,
+    set2_team1_games: effectiveSet2Team1,
+    set2_team2_games: effectiveSet2Team2,
     set3_team1_games: finalSet3Team1Games,
     set3_team2_games: finalSet3Team2Games,
     super_tiebreak_team1_points: superTiebreakPointsToStore?.team1 ?? null,

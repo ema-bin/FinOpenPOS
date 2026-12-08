@@ -100,6 +100,7 @@ export class TournamentsRepository extends BaseRepository {
         is_category_specific: input.is_category_specific ?? false,
         is_suma_13_damas: input.is_suma_13_damas ?? false,
         ...(input.format === "master" ? { format: "master" as const } : {}),
+        ...(input.format === "minitorneo" ? { format: "minitorneo" as const, has_super_tiebreak: false } : {}),
         ...(input.format === "americano_individual" || input.format === "americano_pairs" || input.format === "americano_mixed"
           ? {
               format: input.format,
@@ -118,7 +119,10 @@ export class TournamentsRepository extends BaseRepository {
         start_date: input.start_date ?? null,
         end_date: input.end_date ?? null,
         has_super_tiebreak:
-          input.format === "americano_individual" || input.format === "americano_pairs" || input.format === "americano_mixed"
+          input.format === "americano_individual" ||
+          input.format === "americano_pairs" ||
+          input.format === "americano_mixed" ||
+          input.format === "minitorneo"
             ? false
             : (input.has_super_tiebreak ?? false),
         match_duration: input.match_duration ?? 60,
