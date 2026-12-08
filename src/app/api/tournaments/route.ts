@@ -6,6 +6,7 @@ import { assertRequestModule } from "@/lib/clubs/modules";
 import { assertClubCanCreate, planLimitResponse } from "@/lib/clubs/plan-limits";
 import { isAmericanoFormat } from "@/lib/tournament-format";
 import { suggestedMatchMinutes } from "@/lib/americano/estimate";
+import { requireAmericanoSchedule } from "@/lib/americano/schedule";
 
 const ALLOWED_STATUSES: TournamentStatus[] = [
   "draft",
@@ -95,6 +96,10 @@ export async function POST(request: Request) {
     const isMaster = format === "master";
     const isAmericano = isAmericanoFormat(format);
     const pointsTarget = Number(points_target) || 15;
+    const americanoSchedule = isAmericano ? requireAmericanoSchedule(start_date, start_time) : null;
+    if (americanoSchedule && !americanoSchedule.ok) {
+      return NextResponse.json({ error: americanoSchedule.error }, { status: 400 });
+    }
     const tournament = await repos.tournaments.create({
       name: name.trim(),
       description: description ?? null,
@@ -104,20 +109,20 @@ export async function POST(request: Request) {
       is_category_specific: is_category_specific ?? false,
       is_suma_13_damas: is_suma_13_damas ?? false,
       ...(format === "master" ? { format: "master" as const } : {}),
-      ...(isAmericano
+      ...(isAmericano && americanoSchedule?.ok
         ? {
             format,
             points_target: pointsTarget,
             americano_rounds: americano_rounds == null || americano_rounds === "" ? null : Number(americano_rounds),
             transition_minutes: Number(transition_minutes) || 3,
-            start_time: start_time || null,
+            start_time: americanoSchedule.time,
             max_entries: max_entries == null || max_entries === "" ? null : Number(max_entries),
             americano_duration_custom: Boolean(americano_duration_custom),
             group_schedule_court_ids: Array.isArray(group_schedule_court_ids) ? group_schedule_court_ids : [],
           }
         : {}),
-      start_date: normalizeDate(start_date),
-      end_date: normalizeDate(end_date),
+      start_date: isAmericano && americanoSchedule?.ok ? americanoSchedule.date : normalizeDate(start_date),
+      end_date: isAmericano && americanoSchedule?.ok ? americanoSchedule.date : normalizeDate(end_date),
       has_super_tiebreak: isAmericano ? false : (has_super_tiebreak ?? false),
       match_duration: isAmericano ? (Number(match_duration) || suggestedMatchMinutes(pointsTarget)) : (match_duration ?? 60),
       match_duration_quarters_onwards:

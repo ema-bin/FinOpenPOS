@@ -8,6 +8,7 @@ import {
   scheduleMatches,
   validateManualMatch,
 } from "@/lib/americano/fixture";
+import { requireAmericanoSchedule } from "@/lib/americano/schedule";
 import { americanoFinishError, standingsFromScores, validateAmericanoScore, validatePointsTarget } from "@/lib/americano/standings";
 import type {
   AmericanoBoard,
@@ -25,6 +26,7 @@ import type {
 import { isAmericanoFormat } from "@/lib/tournament-format";
 
 export const AMERICANO_SCHEMA_MESSAGE = "Falta aplicar scripts/add-americano-tournaments.sql en la base.";
+export { requireAmericanoSchedule };
 
 const FEMALE = new Set(["female", "f", "femenino", "mujer"]);
 const MALE = new Set(["male", "m", "masculino", "hombre"]);
@@ -194,12 +196,19 @@ export async function saveAmericanoConfig(
   const rounds = body.roundsMode === "auto" || body.rounds == null || body.rounds === ""
     ? null
     : Math.max(1, Math.floor(Number(body.rounds)));
+  const schedule = requireAmericanoSchedule(
+    body.startDate === undefined ? tournament.start_date : body.startDate,
+    body.startTime === undefined ? tournament.start_time : body.startTime,
+  );
+  if (!schedule.ok) throw new Error(schedule.error);
+  const scheduleChanged = schedule.date !== tournament.start_date || schedule.time !== clock(tournament.start_time);
   const updates: Record<string, unknown> = {
     points_target: points,
     americano_rounds: rounds,
     transition_minutes: Math.max(0, Math.floor(Number(body.transitionMinutes ?? tournament.transition_minutes ?? 3))),
-    start_time: body.startTime ? String(body.startTime).slice(0, 5) : tournament.start_time,
-    start_date: body.startDate === "" ? null : (body.startDate ?? tournament.start_date),
+    start_time: schedule.time,
+    start_date: schedule.date,
+    end_date: schedule.date,
     max_entries: body.maxEntries === "" || body.maxEntries == null ? null : Math.max(1, Math.floor(Number(body.maxEntries))),
     group_schedule_court_ids: Array.isArray(body.courtIds) ? body.courtIds.map(Number).filter((id) => Number.isInteger(id)) : parseIds(tournament.group_schedule_court_ids),
     match_duration: matchMinutes,
@@ -210,6 +219,7 @@ export async function saveAmericanoConfig(
   };
   const { error } = await supabase.from("tournaments").update(updates).eq("id", tournamentId);
   if (error) throw new Error(isAmericanoSchemaError(error) ? AMERICANO_SCHEMA_MESSAGE : error.message);
+  if (scheduleChanged) await markStale(supabase, tournamentId);
 }
 
 export async function addPlayerEntry(supabase: SupabaseClient, tournamentId: number, playerId: number, userId: string): Promise<void> {
@@ -243,7 +253,8 @@ export async function generateAndStore(
   const view = await loadAmericanoView(supabase, tournamentId);
   if (view.status !== "draft") throw new Error("El fixture se genera antes de iniciar el torneo.");
   if (view.blocked) throw new Error(view.blocked);
-  if (!view.startDate || !view.startTime) throw new Error("Definí la fecha y la hora de inicio.");
+  const schedule = requireAmericanoSchedule(view.startDate, view.startTime);
+  if (!schedule.ok) throw new Error(schedule.error);
   if (view.courtIds.length === 0) throw new Error("Elegí al menos una cancha.");
   const entrants = view.entrants;
   const generated = generateFixture(view.format, {
@@ -252,10 +263,10 @@ export async function generateAndStore(
     courts: view.courtIds.length,
   });
   if (generated.blocked) throw new Error(generated.blocked);
-  const scheduled = scheduleMatches(generated.matches, view.courtIds, view.startDate, view.startTime, view.matchMinutes, view.transitionMinutes);
+  const scheduled = scheduleMatches(generated.matches, view.courtIds, schedule.date, schedule.time, view.matchMinutes, view.transitionMinutes);
   const internal = internalConflicts(scheduled);
   if (internal) throw new Error(internal);
-  const conflicts = await courtBusy(supabase, view.startDate, view.courtIds, tournamentId, scheduled);
+  const conflicts = await courtBusy(supabase, schedule.date, view.courtIds, tournamentId, scheduled);
   if (conflicts.length > 0 && !acknowledgeConflicts) return { conflicts, stored: false };
   const { error: deleteError } = await supabase.from("tournament_matches").delete().eq("tournament_id", tournamentId);
   if (deleteError) throw new Error(deleteError.message);
@@ -290,7 +301,7 @@ export async function generateAndStore(
     const { error: playerError } = await supabase.from("tournament_match_players").insert(players);
     if (playerError) throw new Error(isAmericanoSchemaError(playerError) ? AMERICANO_SCHEMA_MESSAGE : playerError.message);
   }
-  await supabase.from("tournaments").update({ americano_fixture_stale: false, end_date: view.startDate }).eq("id", tournamentId);
+  await supabase.from("tournaments").update({ americano_fixture_stale: false, end_date: schedule.date }).eq("id", tournamentId);
   return { conflicts, stored: true };
 }
 
@@ -365,7 +376,9 @@ export async function startAmericano(supabase: SupabaseClient, tournamentId: num
   const view = await loadAmericanoView(supabase, tournamentId);
   if (view.status !== "draft") throw new Error("El torneo ya fue iniciado.");
   if (view.matches.length === 0 || view.matches.some((match) => match.id == null)) throw new Error("Generá el fixture antes de iniciar.");
-  if (view.stale) throw new Error("Cambió la inscripción. Volvé a generar el fixture.");
+  const schedule = requireAmericanoSchedule(view.startDate, view.startTime);
+  if (!schedule.ok) throw new Error(schedule.error);
+  if (view.stale) throw new Error("Cambió la inscripción o el horario. Volvé a generar el fixture.");
   const pointsError = validatePointsTarget(view.pointsTarget);
   if (pointsError) throw new Error(pointsError);
   if (view.warnings.length > 0 && !confirmWarnings) return view.warnings;

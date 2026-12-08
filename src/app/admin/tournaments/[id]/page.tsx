@@ -137,6 +137,12 @@ export default function TournamentDetailPage() {
                 tournament.is_grand_prix &&
                 " • Grand Prix"}
               {isAmericanoFormat(tournament.format) ? " • Americano" : ""}
+              {isAmericanoFormat(tournament.format) && tournament.start_date
+                ? ` • ${new Date(`${tournament.start_date}T12:00:00`).toLocaleDateString("es-AR", { day: "numeric", month: "short" })}`
+                : ""}
+              {isAmericanoFormat(tournament.format) && tournament.start_time
+                ? ` ${String(tournament.start_time).slice(0, 5)}`
+                : ""}
               {" • "}
               {tournamentStatusLabel(tournament.status)}
             </span>

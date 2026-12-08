@@ -151,12 +151,22 @@ export default function TournamentsPage() {
 
   const handleCreate = async () => {
     if (!name.trim()) return;
+    if (isAmericanoFormat(format)) {
+      if (!startDate.trim()) {
+        toast.error("Definí la fecha del americano.");
+        return;
+      }
+      if (!startTime.trim()) {
+        toast.error("Definí la hora de inicio.");
+        return;
+      }
+    }
     try {
       setCreating(true);
       const created = await tournamentsService.create({
         name,
         start_date: isAmericanoFormat(format) ? startDate : "",
-        end_date: "",
+        end_date: isAmericanoFormat(format) ? startDate : "",
         description: null,
         category_id: isSuma13Damas ? (suma13Category?.id ?? null) : (isCategorySpecific ? categoryId ?? null : null),
         is_category_specific: isCategorySpecific && !isSuma13Damas,
@@ -543,14 +553,14 @@ export default function TournamentsPage() {
                   </select>
                 </label>
                 <label className="grid gap-1 text-sm">
-                  Fecha
-                  <Input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+                  Fecha *
+                  <Input type="date" required value={startDate} onChange={(event) => setStartDate(event.target.value)} />
                 </label>
                 <label className="grid gap-1 text-sm">
-                  Hora de inicio
-                  <Input type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} />
+                  Hora de inicio *
+                  <Input type="time" required value={startTime} onChange={(event) => setStartTime(event.target.value)} />
                 </label>
-                <p className="text-xs text-muted-foreground">Canchas, cupo y rondas se terminan en la ficha. Duración sugerida del partido: {suggestedMatchMinutes(pointsTarget)} min. Todos tienen que estar disponibles durante todo el torneo.</p>
+                <p className="text-xs text-muted-foreground">Fecha y hora definen los turnos que ocupa el americano. Canchas, cupo y rondas se terminan en la ficha. Duración sugerida del partido: {suggestedMatchMinutes(pointsTarget)} min.</p>
               </div>
             ) : null}
             {!isAmericanoFormat(format) ? <div className="space-y-1">

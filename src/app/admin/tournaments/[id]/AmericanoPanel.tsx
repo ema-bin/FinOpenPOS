@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { suggestedMatchMinutes } from "@/lib/americano/estimate";
+import { requireAmericanoSchedule } from "@/lib/americano/schedule";
 import { americanoFinishError } from "@/lib/americano/standings";
 import type { AmericanoBoard, AmericanoView } from "@/lib/americano/types";
 import { AmericanoBoardView } from "@/components/americano/board";
@@ -14,6 +15,16 @@ import { PlayerSearchSelect } from "@/components/player-search-select/PlayerSear
 import { playersService } from "@/services";
 import type { PlayerDTO } from "@/models/dto/player";
 import { toast } from "sonner";
+
+function scheduleLabel(date: string | null, start: string | null, end: string | null): string {
+  if (!date || !start) return "Falta fecha y hora";
+  const day = new Date(`${date}T12:00:00`).toLocaleDateString("es-AR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  return end ? `${day} · ${start} a ${end}` : `${day} · ${start}`;
+}
 
 async function loadView(id: number): Promise<AmericanoView> {
   const response = await fetch(`/api/tournaments/${id}/americano`);
@@ -218,8 +229,10 @@ export default function AmericanoPanel({ tournamentId, name, canWrite }: { tourn
 }
 
 function Summary({ data }: { data: AmericanoView }) {
+  const schedule = scheduleLabel(data.startDate, data.startTime, data.current?.endTime ?? null);
   const rows = [
     ["Formato", data.formatLabel],
+    ["Fecha y hora", schedule],
     ["Inscriptos", `${data.entrants.length}${data.maxEntries ? ` / ${data.maxEntries}` : ""}`],
     ["Canchas", String(data.courtIds.length)],
     ["Puntos a alcanzar", String(data.pointsTarget)],
@@ -228,17 +241,21 @@ function Summary({ data }: { data: AmericanoView }) {
     ["Por participante", data.current?.matchesPerParticipant ?? "—"],
     ["Duración por partido", `${data.matchMinutes} min`],
     ["Duración estimada", data.current?.label ?? "Todavía no se puede estimar"],
-    ["Horario", data.startTime && data.current?.endTime ? `${data.startTime} a ${data.current.endTime}` : data.startTime ?? "Sin hora"],
   ];
-  if (data.format === "americano_mixed") rows.splice(2, 0, ["Hombres / mujeres", `${data.men} / ${data.women}`]);
+  if (data.format === "americano_mixed") rows.splice(3, 0, ["Hombres / mujeres", `${data.men} / ${data.women}`]);
   return (
     <section className="grid gap-2 rounded-lg border p-4">
       <h2 className="text-lg font-semibold">{data.formatLabel}</h2>
+      <p className={`text-sm font-medium ${data.startDate && data.startTime ? "" : "text-destructive"}`}>
+        {data.startDate && data.startTime
+          ? `Ocupa turnos el ${schedule}.`
+          : "Faltan la fecha y la hora. Sin eso el americano no puede ocupar turnos ni generar el fixture."}
+      </p>
       <dl className="grid gap-1 sm:grid-cols-2">
         {rows.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-3 text-sm">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="font-medium">{value}</dd>
+            <dd className={`font-medium ${label === "Fecha y hora" ? "capitalize" : ""}`}>{value}</dd>
           </div>
         ))}
       </dl>
@@ -269,6 +286,11 @@ function ConfigForm({ data, pending, onSave }: { data: AmericanoView; pending: b
       className="grid gap-3 rounded-lg border p-4"
       onSubmit={(event) => {
         event.preventDefault();
+        const schedule = requireAmericanoSchedule(startDate, startTime);
+        if (!schedule.ok) {
+          toast.error(schedule.error);
+          return;
+        }
         onSave({
           pointsTarget: points,
           roundsMode,
@@ -276,8 +298,8 @@ function ConfigForm({ data, pending, onSave }: { data: AmericanoView; pending: b
           transitionMinutes: transition,
           matchMinutes,
           durationCustom,
-          startDate,
-          startTime,
+          startDate: schedule.date,
+          startTime: schedule.time,
           maxEntries,
           registrationFee: Number(fee) || 0,
           courtIds: courts,
@@ -322,12 +344,12 @@ function ConfigForm({ data, pending, onSave }: { data: AmericanoView; pending: b
           </label>
         ) : null}
         <label className="grid gap-1 text-sm">
-          Fecha
-          <Input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+          Fecha *
+          <Input type="date" required value={startDate} onChange={(event) => setStartDate(event.target.value)} />
         </label>
         <label className="grid gap-1 text-sm">
-          Hora de inicio
-          <Input type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} />
+          Hora de inicio *
+          <Input type="time" required value={startTime} onChange={(event) => setStartTime(event.target.value)} />
         </label>
         <label className="grid gap-1 text-sm">
           Minutos por partido
