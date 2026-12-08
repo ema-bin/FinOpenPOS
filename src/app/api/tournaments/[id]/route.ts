@@ -124,16 +124,15 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
     if (!existing) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
-    await repos.tournaments.remove(id);
+    await repos.tournaments.cancel(id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const message = error instanceof Error ? error.message : "No se pudo cancelar el torneo.";
+    const status = message === "Not found" ? 404 : message === "El torneo ya está cancelado." ? 400 : 500;
     console.error("DELETE /tournaments/:id error:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "No se pudo eliminar el torneo." },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: message === "Not found" ? "Not found" : message }, { status });
   }
 }
