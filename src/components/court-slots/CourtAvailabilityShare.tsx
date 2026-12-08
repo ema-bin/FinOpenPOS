@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { CopyIcon, ImageIcon, Instagram, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
@@ -10,9 +11,27 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/Logo";
 import { CopyImageError, copyPngBlobToClipboard } from "@/lib/copy-image-url";
-import { courtAvailabilityCards, type CourtAvailabilityCard, type FreeSlotInput } from "@/lib/free-slots-message";
+import { courtAvailabilityCards, freeSlotsStart, type CourtAvailabilityCard, type FreeSlotInput } from "@/lib/free-slots-message";
 import { parseLocalDate } from "@/lib/court-slots-utils";
 import type { ClubSettings } from "@/lib/clubs/settings";
+
+function localClock(now: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
+  return {
+    date: `${pick("year")}-${pick("month")}-${pick("day")}`,
+    hour: Number(pick("hour")) % 24,
+    minute: Number(pick("minute")),
+  };
+}
 import {
   captureShareElementToPng,
   scaleCanvasToInstagramStory,
@@ -360,6 +379,7 @@ function AvailabilityFlyer({
 export function CourtAvailabilityShare({ initialDate }: { initialDate: string }) {
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(initialDate);
+  const [now, setNow] = useState(() => new Date());
   const [copying, setCopying] = useState(false);
   const [sharing, setSharing] = useState(false);
   const busy = copying || sharing;
@@ -398,9 +418,16 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
     queryKey: ["court-availability-card", date],
     queryFn: () => loadDay(date),
     enabled: open,
+    staleTime: 0,
   });
 
   const openTime = club.data?.open_time ?? "10:00";
+  const start = freeSlotsStart({
+    ...localClock(now, club.data?.timezone ?? "America/Argentina/Buenos_Aires"),
+    openTime,
+    closeTime: club.data?.close_time ?? "01:00",
+    overnight: club.data?.overnight_slot ?? true,
+  });
   const cards = courtAvailabilityCards({
     slots: day.data ?? [],
     courts: courts.data ?? [],
@@ -409,9 +436,16 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
       start: club.data?.occupancy_start_time ?? openTime,
       end: club.data?.occupancy_end_time ?? club.data?.close_time ?? "01:00",
     },
+    // Mismo corte que WhatsApp: el día en curso, solo desde ahora. Un día pasado no muestra libres.
+    fromOrder: date === start.date ? start.fromOrder : date < start.date ? Number.POSITIVE_INFINITY : undefined,
   });
   const colors = paletteOf(club.data);
   const waiting = day.isLoading || courts.isLoading || club.isLoading || background.isLoading;
+
+  function refreshClock(sync = false) {
+    if (sync) flushSync(() => setNow(new Date()));
+    else setNow(new Date());
+  }
 
   async function flyerBlob(node: HTMLElement): Promise<Blob> {
     const dataUrl = await captureShareElementToPng(node, {
@@ -483,6 +517,8 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
         variant="outline"
         size="sm"
         onClick={() => {
+          const stamp = new Date();
+          setNow(stamp);
           setDate(initialDate);
           setOpen(true);
         }}
@@ -495,12 +531,24 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
           <DialogHeader>
             <DialogTitle>Turnos para compartir</DialogTitle>
             <DialogDescription>
-              Un flier vertical con los horarios libres de cada cancha. Usa los colores del complejo y la foto de fondo cargada en Configuración.
+              Mismos libres que el WhatsApp: el día en curso, desde la hora actual. Usa los colores del complejo y la foto de fondo de Configuración.
             </DialogDescription>
           </DialogHeader>
-          <div className="flex items-end gap-2">
+          <div className="flex flex-wrap items-end gap-2">
             <Label htmlFor="availability-date" className="text-sm font-normal">Fecha</Label>
-            <Input id="availability-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} className="w-40" />
+            <Input
+              id="availability-date"
+              type="date"
+              value={date}
+              onChange={(event) => {
+                refreshClock();
+                setDate(event.target.value);
+              }}
+              className="w-40"
+            />
+            <Button type="button" variant="outline" size="sm" onClick={() => { refreshClock(); void day.refetch(); }}>
+              Actualizar
+            </Button>
           </div>
           {waiting ? (
             <div className="flex justify-center py-8"><Loader2Icon className="h-5 w-5 animate-spin" /></div>
@@ -523,6 +571,7 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
                   variant="outline"
                   disabled={busy}
                   onClick={(event) => {
+                    refreshClock(true);
                     const node = flyerNode(event.currentTarget);
                     if (node) void copyFlyer(node);
                   }}
@@ -534,6 +583,7 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
                   type="button"
                   disabled={busy}
                   onClick={(event) => {
+                    refreshClock(true);
                     const node = flyerNode(event.currentTarget);
                     if (node) void shareOnInstagram(node);
                   }}
