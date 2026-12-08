@@ -187,7 +187,7 @@ class TournamentsService {
       is_grand_prix?: boolean;
       is_category_specific: boolean;
       is_suma_13_damas: boolean;
-      format?: "standard" | "master" | "americano_individual" | "americano_pairs" | "americano_mixed";
+      format?: "standard" | "minitorneo" | "master" | "americano_individual" | "americano_pairs" | "americano_mixed";
       start_date: string | null;
       end_date: string | null;
       has_super_tiebreak: boolean;

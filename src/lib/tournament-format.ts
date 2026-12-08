@@ -5,6 +5,7 @@ import type { AmericanoFormat } from "@/lib/americano/types";
 /** Formatos conocidos. Cada uno distinto de `standard` tiene su propia puerta. */
 export const TOURNAMENT_FORMATS = [
   "standard",
+  "minitorneo",
   "master",
   "americano_individual",
   "americano_pairs",
@@ -16,6 +17,7 @@ export type TournamentFormat = (typeof TOURNAMENT_FORMATS)[number];
 export function isTournamentFormat(value: unknown): value is TournamentFormat {
   return (
     value === "standard" ||
+    value === "minitorneo" ||
     value === "master" ||
     value === "americano_individual" ||
     value === "americano_pairs" ||
@@ -27,8 +29,21 @@ export function isMastersFormat(value: unknown): boolean {
   return value === "master";
 }
 
+export function isMinitorneoFormat(value: unknown): boolean {
+  return value === "minitorneo";
+}
+
 export function isAmericanoFormat(value: unknown): value is AmericanoFormat {
   return value === "americano_individual" || value === "americano_pairs" || value === "americano_mixed";
+}
+
+/**
+ * Sets necesarios para ganar un partido (best-of).
+ * Minitorneo = 1 set; estándar / master = 2 sets.
+ * Los americanos no usan esta regla (van a puntos).
+ */
+export function setsToWinMatch(format: unknown): 1 | 2 {
+  return isMinitorneoFormat(format) ? 1 : 2;
 }
 
 /**
@@ -47,8 +62,7 @@ export async function readTournamentFormat(
       .maybeSingle();
     if (error || !data) return "standard";
     const format = (data as { format?: string | null }).format;
-    if (isMastersFormat(format)) return "master";
-    if (isAmericanoFormat(format)) return format;
+    if (isTournamentFormat(format)) return format;
     return "standard";
   } catch {
     return "standard";

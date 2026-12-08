@@ -40,13 +40,21 @@ import { RankingPuntuableSection } from "@/components/ranking-puntuable-section"
 import { RegistrationPricingSettingsSection } from "./RegistrationPricingSettingsSection";
 import { usePermissions } from "@/components/permissions-provider";
 import { toast } from "sonner";
-import { isAmericanoFormat } from "@/lib/tournament-format";
+import { isAmericanoFormat, isMinitorneoFormat } from "@/lib/tournament-format";
 import { suggestedMatchMinutes } from "@/lib/americano/estimate";
 
-type FormatChoice = "standard" | "master" | "americano_individual" | "americano_pairs" | "americano_mixed";
+type FormatChoice = "standard" | "minitorneo" | "master" | "americano_individual" | "americano_pairs" | "americano_mixed";
 
 function asFormat(value: string): FormatChoice {
-  if (value === "master" || value === "americano_individual" || value === "americano_pairs" || value === "americano_mixed") return value;
+  if (
+    value === "minitorneo" ||
+    value === "master" ||
+    value === "americano_individual" ||
+    value === "americano_pairs" ||
+    value === "americano_mixed"
+  ) {
+    return value;
+  }
   return "standard";
 }
 
@@ -173,7 +181,7 @@ export default function TournamentsPage() {
         is_suma_13_damas: isSuma13Damas,
         is_puntuable: format === "master" || isAmericanoFormat(format) ? false : isPuntuable,
         is_grand_prix: format === "master" || isAmericanoFormat(format) ? false : isPuntuable && isGrandPrix,
-        ...(format === "master" || isAmericanoFormat(format) ? { format } : {}),
+        ...(format === "master" || format === "minitorneo" || isAmericanoFormat(format) ? { format } : {}),
         ...(isAmericanoFormat(format)
           ? {
               points_target: pointsTarget,
@@ -182,7 +190,7 @@ export default function TournamentsPage() {
               group_schedule_court_ids: selectedCourts,
             }
           : {}),
-        has_super_tiebreak: isAmericanoFormat(format) ? false : hasSuperTiebreak,
+        has_super_tiebreak: isAmericanoFormat(format) || isMinitorneoFormat(format) ? false : hasSuperTiebreak,
         match_duration: isAmericanoFormat(format) ? suggestedMatchMinutes(pointsTarget) : matchDuration,
         match_duration_quarters_onwards: matchDurationQuarters,
         registration_fee: registrationFee,
@@ -253,15 +261,12 @@ export default function TournamentsPage() {
         category_id: isSuma13Damas ? (suma13Category?.id ?? null) : (isCategorySpecific ? categoryId : null),
         is_puntuable: format === "master" || isAmericanoFormat(format) ? false : isPuntuable,
         is_grand_prix: format === "master" || isAmericanoFormat(format) ? false : isPuntuable && isGrandPrix,
-        ...(tournamentToEdit.status === "draft" &&
-        (format === "master" || isAmericanoFormat(format) || tournamentToEdit.format === "master" || isAmericanoFormat(tournamentToEdit.format))
-          ? { format }
-          : {}),
+        ...(tournamentToEdit.status === "draft" ? { format } : {}),
         is_category_specific: isCategorySpecific && !isSuma13Damas,
         is_suma_13_damas: isSuma13Damas,
         match_duration: matchDuration,
         match_duration_quarters_onwards: matchDurationQuarters,
-        has_super_tiebreak: hasSuperTiebreak,
+        has_super_tiebreak: isMinitorneoFormat(format) ? false : hasSuperTiebreak,
         registration_fee: registrationFee,
       });
       setTournaments((prev) =>
@@ -364,6 +369,7 @@ export default function TournamentsPage() {
                   <div className="text-xs text-muted-foreground">
                     {t.category ?? "Sin categoría"} • {tournamentStatusLabel(t.status)}
                     {t.format === "master" ? " • Master" : ""}
+                    {t.format === "minitorneo" ? " • Minitorneo" : ""}
                     {isAmericanoFormat(t.format) ? " • Americano" : ""}
                   </div>
                 </button>
@@ -440,6 +446,9 @@ export default function TournamentsPage() {
                     setIsPuntuable(false);
                     setIsGrandPrix(false);
                   }
+                  if (next === "minitorneo" || isAmericanoFormat(next)) {
+                    setHasSuperTiebreak(false);
+                  }
                 }}
               >
                 <SelectTrigger>
@@ -447,6 +456,7 @@ export default function TournamentsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="standard">Estándar</SelectItem>
+                  <SelectItem value="minitorneo">Minitorneo (a un set)</SelectItem>
                   <SelectItem value="master">Master (8 parejas, o 6 por excepción)</SelectItem>
                   <SelectItem value="americano_individual">Americano individual</SelectItem>
                   <SelectItem value="americano_pairs">Americano de parejas fijas</SelectItem>
@@ -458,7 +468,9 @@ export default function TournamentsPage() {
                   ? "2 zonas. Con 8 parejas, todos contra todos. Con 6, cada una juega 2 partidos. Clasifican 2 y juegan semis cruzadas."
                   : isAmericanoFormat(format)
                     ? "Evento continuo, a puntos. Todos tienen que estar disponibles durante todo el torneo."
-                    : "El formato de siempre."}
+                    : format === "minitorneo"
+                      ? "Igual que el estándar, pero todos los partidos (zonas y playoffs) se juegan a un solo set."
+                      : "El formato de siempre."}
               </p>
             </div>
             {format !== "master" && !isAmericanoFormat(format) && (
@@ -602,7 +614,7 @@ export default function TournamentsPage() {
                 Monto en la moneda que uses (0 = sin cuota)
               </p>
             </div>
-            {!isAmericanoFormat(format) ? <div className="flex items-center justify-between space-x-2 py-2">
+            {!isAmericanoFormat(format) && !isMinitorneoFormat(format) ? <div className="flex items-center justify-between space-x-2 py-2">
               <div className="space-y-0.5">
                 <Label htmlFor="super-tiebreak">Super Tie-Break en 3er set</Label>
                 <p className="text-xs text-muted-foreground">
@@ -743,6 +755,9 @@ export default function TournamentsPage() {
                     setIsPuntuable(false);
                     setIsGrandPrix(false);
                   }
+                  if (next === "minitorneo" || isAmericanoFormat(next)) {
+                    setHasSuperTiebreak(false);
+                  }
                 }}
                 disabled={tournamentToEdit?.status !== "draft"}
               >
@@ -751,6 +766,7 @@ export default function TournamentsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="standard">Estándar</SelectItem>
+                  <SelectItem value="minitorneo">Minitorneo (a un set)</SelectItem>
                   <SelectItem value="master">Master (8 parejas, o 6 por excepción)</SelectItem>
                   <SelectItem value="americano_individual">Americano individual</SelectItem>
                   <SelectItem value="americano_pairs">Americano de parejas fijas</SelectItem>
@@ -883,6 +899,7 @@ export default function TournamentsPage() {
                 Monto en la moneda que uses (0 = sin cuota)
               </p>
             </div>
+            {!isMinitorneoFormat(format) ? (
             <div className="flex items-center justify-between space-x-2 py-2">
               <div className="space-y-0.5">
                 <Label htmlFor="edit-super-tiebreak">Super Tie-Break en 3er set</Label>
@@ -896,6 +913,7 @@ export default function TournamentsPage() {
                 onCheckedChange={setHasSuperTiebreak}
               />
             </div>
+            ) : null}
           </div>
           <DialogFooter>
             <Button

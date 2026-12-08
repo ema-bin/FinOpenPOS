@@ -21,6 +21,7 @@ import {
 import { Loader2Icon, PencilIcon, CheckIcon, XIcon, TrashIcon, PlayIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { MatchResultForm } from "@/components/match-result-form";
+import { setsToWinMatch } from "@/lib/tournament-format";
 import { formatDate, formatTimeRange, resolveMatchEndTime } from "@/lib/date-utils";
 import { playoffMatchDurationMinutes } from "@/lib/playoff-match-duration";
 import {
@@ -72,7 +73,7 @@ export default function PlayoffsTab({
 }: {
   tournament: Pick<
     TournamentDTO,
-    "id" | "has_super_tiebreak" | "status" | "match_duration" | "match_duration_quarters_onwards"
+    "id" | "has_super_tiebreak" | "status" | "match_duration" | "match_duration_quarters_onwards" | "format"
   >;
 }) {
   const queryClient = useQueryClient();
@@ -530,6 +531,7 @@ export default function PlayoffsTab({
                   team1Name={team1Name}
                   team2Name={team2Name}
                   hasSuperTiebreak={hasSuperTiebreak}
+                  setsToWin={setsToWinMatch(tournament.format)}
                   groupColor={{ bg: roundColor.bg, text: roundColor.text }}
                   onSaved={() => {
                     load();

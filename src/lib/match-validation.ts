@@ -162,14 +162,41 @@ export function validateSuperTiebreak(
 }
 
 /**
- * Validates all sets of a match
+ * Validates all sets of a match.
+ * `setsToWin` = 1 (minitorneo) o 2 (estándar / master). Default 2.
  */
 export function validateMatchSets(
   set1: { team1: number | null; team2: number | null },
   set2: { team1: number | null; team2: number | null },
   set3: { team1: number | null; team2: number | null },
-  hasSuperTiebreak: boolean
+  hasSuperTiebreak: boolean,
+  setsToWin: 1 | 2 = 2
 ): ValidationResult {
+  if (setsToWin === 1) {
+    if (set1.team1 === null || set1.team2 === null) {
+      return { valid: false, error: "El set debe tener valores para ambos equipos" };
+    }
+    if (
+      set2.team1 !== null ||
+      set2.team2 !== null ||
+      set3.team1 !== null ||
+      set3.team2 !== null
+    ) {
+      return {
+        valid: false,
+        error: "En minitorneo solo se disputa un set",
+      };
+    }
+    const set1Validation = validateNormalSet(set1.team1, set1.team2);
+    if (!set1Validation.valid) {
+      return { valid: false, error: `Set: ${set1Validation.error}` };
+    }
+    if (set1.team1 === set1.team2) {
+      return { valid: false, error: "Debe haber un ganador del set" };
+    }
+    return { valid: true };
+  }
+
   // Los sets 1 y 2 siempre deben tener valores
   if (set1.team1 === null || set1.team2 === null) {
     return { valid: false, error: "El set 1 debe tener valores para ambos equipos" };
@@ -281,4 +308,3 @@ export function validateMatchSets(
 
   return { valid: true };
 }
-

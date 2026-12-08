@@ -20,6 +20,7 @@ import {
 import { Loader2Icon } from "lucide-react";
 import { formatDate, formatTimeRange } from "@/lib/date-utils";
 import { parseLocalDate } from "@/lib/court-slots-utils";
+import { formatPlayedSetsScore } from "@/lib/match-score-display";
 
 import type {
   GroupDTO,
@@ -399,30 +400,7 @@ export default function StandingsTab({ tournament }: { tournament: Pick<Tourname
                               </div>
                               {hasResult ? (
                                 <div className="flex items-center gap-1 text-xs font-semibold">
-                                  <span>
-                                    {match.set1_team1_games}-{match.set1_team2_games}
-                                  </span>
-                                  <span className="text-muted-foreground">|</span>
-                                  <span>
-                                    {match.set2_team1_games}-{match.set2_team2_games}
-                                  </span>
-                                  {match.set3_team1_games !== null &&
-                                    match.set3_team2_games !== null && (
-                                      <>
-                                        <span className="text-muted-foreground">|</span>
-                                        <span>
-                                          {match.set3_team1_games}-
-                                          {match.set3_team2_games}
-                                        </span>
-                                        {match.super_tiebreak_team1_points !== null &&
-                                          match.super_tiebreak_team2_points !== null && (
-                                            <span className="text-muted-foreground text-[10px] ml-1">
-                                              ({match.super_tiebreak_team1_points}-
-                                              {match.super_tiebreak_team2_points})
-                                            </span>
-                                          )}
-                                      </>
-                                    )}
+                                  <span>{formatPlayedSetsScore(match, " | ")}</span>
                                 </div>
                               ) : (
                                 <span className="text-muted-foreground text-xs">vs</span>

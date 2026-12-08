@@ -21,8 +21,8 @@ export interface Tournament {
   is_grand_prix: boolean;
   is_category_specific: boolean;
   is_suma_13_damas: boolean;
-  /** standard = formato de siempre. master = 8 parejas. americano_* = americano. */
-  format?: "standard" | "master" | "americano_individual" | "americano_pairs" | "americano_mixed";
+  /** standard = formato de siempre. minitorneo = estándar a 1 set. master = 8 parejas. americano_* = americano. */
+  format?: "standard" | "minitorneo" | "master" | "americano_individual" | "americano_pairs" | "americano_mixed";
   points_target?: number | null;
   americano_rounds?: number | null;
   transition_minutes?: number;
@@ -150,7 +150,7 @@ export interface CreateTournamentInput {
   is_grand_prix?: boolean;
   is_category_specific?: boolean;
   is_suma_13_damas?: boolean;
-  format?: "standard" | "master" | "americano_individual" | "americano_pairs" | "americano_mixed";
+  format?: "standard" | "minitorneo" | "master" | "americano_individual" | "americano_pairs" | "americano_mixed";
   points_target?: number | null;
   americano_rounds?: number | null;
   transition_minutes?: number;

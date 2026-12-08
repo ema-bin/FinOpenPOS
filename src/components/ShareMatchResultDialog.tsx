@@ -28,7 +28,7 @@ type ShareMatchResultDialogProps = {
   team1Name: string;
   team2Name: string;
   set1: { team1: number; team2: number };
-  set2: { team1: number; team2: number };
+  set2?: { team1: number; team2: number } | null;
   set3?: { team1: number; team2: number } | null;
   superTiebreak?: { team1: number; team2: number } | null;
   photoUrl: string | null;
@@ -181,7 +181,7 @@ export function ShareMatchResultDialog({
 
   const scoreLine = [
     `${set1.team1}-${set1.team2}`,
-    `${set2.team1}-${set2.team2}`,
+    set2 != null ? `${set2.team1}-${set2.team2}` : null,
     set3 != null ? `${set3.team1}-${set3.team2}` : null,
     superTiebreak != null ? `(${superTiebreak.team1}-${superTiebreak.team2})` : null,
   ]
@@ -190,9 +190,10 @@ export function ShareMatchResultDialog({
 
   const setScores = [
     { s: set1.team1, t: set1.team2 },
-    { s: set2.team1, t: set2.team2 },
+    set2 != null ? { s: set2.team1, t: set2.team2 } : null,
     set3 != null ? { s: set3.team1, t: set3.team2 } : null,
-  ];
+  ].filter((set): set is { s: number; t: number } => set != null);
+  const lastSetIndex = setScores.length - 1;
 
   const team1Apellidos = onlyLastNames(team1Name);
   const team2Apellidos = onlyLastNames(team2Name);
@@ -346,26 +347,26 @@ export function ShareMatchResultDialog({
         const capCenters = Array.from({ length: nCaps }, (_, i) =>
           capStartX + capR + (capR * 2 + capGap) * i
         );
-        [set1.team1, set2.team1, set3?.team1].forEach((v, i) => {
+        setScores.forEach((set, i) => {
           drawCapScore(
             ctx,
             capCenters[i],
             row1Y,
             capR,
-            v,
-            i === 2 ? superTiebreak?.team1 : null,
+            set.s,
+            i === lastSetIndex && set3 != null ? superTiebreak?.team1 : null,
             Sw,
             Sh,
           );
         });
-        [set1.team2, set2.team2, set3?.team2].forEach((v, i) => {
+        setScores.forEach((set, i) => {
           drawCapScore(
             ctx,
             capCenters[i],
             row2Y,
             capR,
-            v,
-            i === 2 ? superTiebreak?.team2 : null,
+            set.t,
+            i === lastSetIndex && set3 != null ? superTiebreak?.team2 : null,
             Sw,
             Sh,
           );
@@ -492,9 +493,11 @@ export function ShareMatchResultDialog({
                   {setScores.map((set, i) => (
                     <ShareSetScoreBadge
                       key={i}
-                      value={set ? set.s : "–"}
+                      value={set.s}
                       superValue={
-                        i === 2 && superTiebreak != null ? superTiebreak.team1 : null
+                        i === lastSetIndex && set3 != null && superTiebreak != null
+                          ? superTiebreak.team1
+                          : null
                       }
                     />
                   ))}
@@ -508,9 +511,11 @@ export function ShareMatchResultDialog({
                   {setScores.map((set, i) => (
                     <ShareSetScoreBadge
                       key={i}
-                      value={set ? set.t : "–"}
+                      value={set.t}
                       superValue={
-                        i === 2 && superTiebreak != null ? superTiebreak.team2 : null
+                        i === lastSetIndex && set3 != null && superTiebreak != null
+                          ? superTiebreak.team2
+                          : null
                       }
                     />
                   ))}

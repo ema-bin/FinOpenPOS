@@ -13,6 +13,7 @@ import {
 import { Loader2Icon } from "lucide-react";
 import { TournamentBracketV2 } from "@/components/tournament-bracket-v2";
 import { formatDate, formatTimeRange, resolveMatchEndTime } from "@/lib/date-utils";
+import { formatPlayedSetsScore } from "@/lib/match-score-display";
 import { playoffMatchDurationMinutes } from "@/lib/playoff-match-duration";
 import type { PlayoffRow, TeamDTO, TournamentDTO } from "@/models/dto/tournament";
 
@@ -342,9 +343,7 @@ export default function PlayoffsViewTab({
                               
                               {match.status === "finished" && match.set1_team1_games !== null && (
                                 <div className="text-xs font-semibold text-green-600 pt-1">
-                                  {match.set1_team1_games}-{match.set1_team2_games} •{" "}
-                                  {match.set2_team1_games}-{match.set2_team2_games}
-                                  {match.set3_team1_games !== null && ` • ${match.set3_team1_games}-${match.set3_team2_games}`}
+                                  {formatPlayedSetsScore(match, " • ")}
                                 </div>
                               )}
                             </div>
@@ -381,9 +380,7 @@ export default function PlayoffsViewTab({
                               </div>
                               {match.status === "finished" && match.set1_team1_games !== null && (
                                 <div className="text-xs font-semibold text-green-600">
-                                  {match.set1_team1_games}-{match.set1_team2_games} •{" "}
-                                  {match.set2_team1_games}-{match.set2_team2_games}
-                                  {match.set3_team1_games !== null && ` • ${match.set3_team1_games}-${match.set3_team2_games}`}
+                                  {formatPlayedSetsScore(match, " • ")}
                                 </div>
                               )}
                             </div>

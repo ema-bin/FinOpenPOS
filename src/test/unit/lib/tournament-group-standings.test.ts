@@ -44,6 +44,24 @@ describe("tournament-group-standings (lib)", () => {
     expect(g.get(3)?.wins).toBe(0);
   });
 
+  it("minitorneo (1-0): mismos criterios de posición con un set por partido", () => {
+    const matches = [
+      finished(1, 2, 1, 0, { team1_games_total: 6, team2_games_total: 4 }),
+      finished(1, 3, 1, 0, { team1_games_total: 6, team2_games_total: 2 }),
+      finished(2, 3, 1, 0, { team1_games_total: 7, team2_games_total: 5 }),
+    ];
+    const map = aggregateGroupStandingsFromMatches(matches);
+    const g = map.get(G1)!;
+    expect(g.get(1)?.wins).toBe(2);
+    expect(g.get(1)?.sets_won).toBe(2);
+    expect(g.get(1)?.sets_lost).toBe(0);
+    expect(g.get(2)?.wins).toBe(1);
+    expect(g.get(3)?.wins).toBe(0);
+
+    const ranked = rankedStandingsForGroup([1, 2, 3], matches, g);
+    expect(ranked.map((r) => r.team_id)).toEqual([1, 2, 3]);
+  });
+
   it("desempata por diferencia de sets y games", () => {
     const map = aggregateGroupStandingsFromMatches([
       finished(10, 20, 2, 1),

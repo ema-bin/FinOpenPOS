@@ -37,7 +37,7 @@ import SharePlayoffPreviewTab from "./SharePlayoffPreviewTab";
 import PlayoffPreviewTab from "./PlayoffPreviewTab";
 import AmericanoPanel from "./AmericanoPanel";
 import type { TournamentDTO } from "@/models/dto/tournament";
-import { isAmericanoFormat } from "@/lib/tournament-format";
+import { isAmericanoFormat, isMinitorneoFormat } from "@/lib/tournament-format";
 import { tournamentsService } from "@/services";
 import { toast } from "sonner";
 import { tournamentStatusLabel } from "@/lib/tournament-status-labels";
@@ -136,6 +136,7 @@ export default function TournamentDetailPage() {
                 tournament.is_puntuable &&
                 tournament.is_grand_prix &&
                 " • Grand Prix"}
+              {isMinitorneoFormat(tournament.format) ? " • Minitorneo" : ""}
               {isAmericanoFormat(tournament.format) ? " • Americano" : ""}
               {isAmericanoFormat(tournament.format) && tournament.start_date
                 ? ` • ${new Date(`${tournament.start_date}T12:00:00`).toLocaleDateString("es-AR", { day: "numeric", month: "short" })}`
