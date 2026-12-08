@@ -1079,7 +1079,7 @@ export class TournamentMatchesRepository extends BaseRepository {
     return data as TournamentMatch;
   }
 
-  /** Partidos con cancha y horario ese día. Los cancelados no ocupan el turno. */
+  /** Partidos con cancha y horario ese día. Un partido cancelado, o uno de un torneo cancelado, no ocupa el turno. */
   async listCourtOccupancy(date: string): Promise<
     Array<{
       courtId: number;
@@ -1095,7 +1095,7 @@ export class TournamentMatchesRepository extends BaseRepository {
         `
         court_id, start_time, end_time, status,
         notes,
-        tournament:tournament_id (name),
+        tournament:tournament_id!inner (name, status),
         team1:team1_id (
           display_name,
           player1:player1_id (last_name),
@@ -1110,6 +1110,7 @@ export class TournamentMatchesRepository extends BaseRepository {
       )
       .eq("match_date", date)
       .neq("status", "cancelled")
+      .neq("tournament.status", "cancelled")
       .not("court_id", "is", null)
       .not("start_time", "is", null)
       .not("end_time", "is", null);

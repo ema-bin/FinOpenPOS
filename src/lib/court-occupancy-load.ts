@@ -129,11 +129,12 @@ export async function loadCourtOccupancy(
     eachPage((fromRow, toRow) =>
       service
         .from("tournament_matches")
-        .select("court_id, match_date, start_time, end_time, status")
+        .select("court_id, match_date, start_time, end_time, status, tournament:tournament_id!inner(status)")
         .eq("club_id", clubId)
         .gte("match_date", from)
         .lte("match_date", to)
         .neq("status", "cancelled")
+        .neq("tournament.status", "cancelled")
         .range(fromRow, toRow),
     ),
   ]);

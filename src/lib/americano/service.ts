@@ -644,10 +644,11 @@ async function courtBusy(
   }
   const others = await supabase
     .from("tournament_matches")
-    .select("court_id, start_time, end_time, tournament:tournament_id (name)")
+    .select("court_id, start_time, end_time, tournament:tournament_id!inner (name, status)")
     .eq("match_date", date)
     .neq("tournament_id", tournamentId)
     .neq("status", "cancelled")
+    .neq("tournament.status", "cancelled")
     .in("court_id", courtIds);
   for (const match of others.data ?? []) {
     const tournament = one(match.tournament) as { name?: string | null } | null;
