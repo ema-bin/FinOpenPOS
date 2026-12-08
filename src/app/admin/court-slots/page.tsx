@@ -16,6 +16,7 @@ import { useDayReport } from "@/components/court-slots/hooks/useDayReport";
 import { usePdfGenerator } from "@/components/court-slots/hooks/usePdfGenerator";
 import { CourtSlotFilters } from "@/components/court-slots/CourtSlotFilters";
 import { CourtAvailabilityShare } from "@/components/court-slots/CourtAvailabilityShare";
+import { FreeSlotsMessage } from "@/components/reservations/FreeSlotsMessage";
 import { DayNotesEditor } from "@/components/court-slots/DayNotesEditor";
 import { ColorLegend } from "@/components/court-slots/ColorLegend";
 import { CourtSlotTable } from "@/components/court-slots/CourtSlotTable";
@@ -447,7 +448,11 @@ export default function CourtSlotsPage() {
                 isRefreshing={fetchingSlots}
                 canGenerate={canEditSlots}
               />
-              <CourtAvailabilityShare initialDate={selectedDate} />
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Compartir</span>
+                <FreeSlotsMessage />
+                <CourtAvailabilityShare initialDate={selectedDate} />
+              </div>
             </div>
 
             <DayNotesEditor

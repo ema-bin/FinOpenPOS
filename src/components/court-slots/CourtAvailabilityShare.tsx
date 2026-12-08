@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { CopyIcon, ImageIcon, Instagram, Loader2Icon } from "lucide-react";
+import { CopyIcon, Instagram, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/Logo";
+import { cn } from "@/lib/utils";
 import { CopyImageError, copyPngBlobToClipboard } from "@/lib/copy-image-url";
 import { courtAvailabilityCards, freeSlotsStart, type CourtAvailabilityCard, type FreeSlotInput } from "@/lib/free-slots-message";
 import { parseLocalDate } from "@/lib/court-slots-utils";
@@ -514,8 +515,12 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
     <>
       <Button
         type="button"
-        variant="outline"
         size="sm"
+        className={cn(
+          "h-auto shrink-0 gap-2 border-0 px-3 py-2 text-sm font-semibold text-white shadow-sm",
+          "bg-[linear-gradient(45deg,#f09433_0%,#e6683c_25%,#dc2743_50%,#cc2366_75%,#bc1888_100%)]",
+          "hover:opacity-95 hover:text-white",
+        )}
         onClick={() => {
           const stamp = new Date();
           setNow(stamp);
@@ -523,8 +528,9 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
           setOpen(true);
         }}
       >
-        <ImageIcon className="mr-1.5 h-4 w-4" />
-        Imagen del día
+        <Instagram className="h-4 w-4" />
+        Instagram
+        <span className="font-normal opacity-90">imagen</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
@@ -589,7 +595,7 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
                   }}
                 >
                   {sharing ? <Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> : <Instagram className="mr-2 h-4 w-4" />}
-                  Compartir en Instagram
+                  Compartir story
                 </Button>
               </div>
             </div>
