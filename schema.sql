@@ -25,6 +25,8 @@ DROP TABLE IF EXISTS registration_pricing_settings;
 DROP TABLE IF EXISTS tournament_registration_payments;
 DROP TABLE IF EXISTS tournament_group_standings;
 DROP TABLE IF EXISTS tournament_playoffs;
+DROP TABLE IF EXISTS tournament_match_players;
+DROP TABLE IF EXISTS tournament_entries;
 DROP TABLE IF EXISTS tournament_matches;
 DROP TABLE IF EXISTS tournament_group_teams;
 DROP TABLE IF EXISTS tournament_groups;
@@ -1406,7 +1408,14 @@ CREATE TABLE tournaments (
     is_suma_13_damas    BOOLEAN NOT NULL DEFAULT FALSE,  -- torneo damas: ambas mujeres y categorías suman >= 13
     -- standard = formato de siempre. master = 8 parejas, 2 zonas todos contra todos, semis cruzadas.
     format      VARCHAR(20) NOT NULL DEFAULT 'standard'
-                 CHECK (format IN ('standard', 'master')),
+                 CHECK (format IN ('standard', 'master', 'americano_individual', 'americano_pairs', 'americano_mixed')),
+    points_target INTEGER,
+    americano_rounds INTEGER,
+    transition_minutes INTEGER NOT NULL DEFAULT 3,
+    start_time TIME,
+    max_entries INTEGER,
+    americano_fixture_stale BOOLEAN NOT NULL DEFAULT FALSE,
+    americano_duration_custom BOOLEAN NOT NULL DEFAULT FALSE,
     start_date  DATE,
     end_date    DATE,
     status      VARCHAR(20) NOT NULL DEFAULT 'draft'
@@ -1601,8 +1610,31 @@ CREATE TABLE tournament_matches (
     team1_games_total   INTEGER DEFAULT 0,
     team2_games_total   INTEGER DEFAULT 0,
 
+    round_number        INTEGER,
+    wave_number         INTEGER,
+    points_team1        INTEGER,
+    points_team2        INTEGER,
+
     notes               TEXT,
     created_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE tournament_entries (
+    id            BIGSERIAL PRIMARY KEY,
+    tournament_id BIGINT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+    player_id     BIGINT NOT NULL REFERENCES players(id),
+    user_uid      UUID NOT NULL,
+    created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (tournament_id, player_id)
+);
+
+CREATE TABLE tournament_match_players (
+    id         BIGSERIAL PRIMARY KEY,
+    match_id   BIGINT NOT NULL REFERENCES tournament_matches(id) ON DELETE CASCADE,
+    side       SMALLINT NOT NULL CHECK (side IN (1, 2)),
+    player_id  BIGINT NOT NULL REFERENCES players(id),
+    user_uid   UUID NOT NULL,
+    UNIQUE (match_id, player_id)
 );
 
 -- =========================================================

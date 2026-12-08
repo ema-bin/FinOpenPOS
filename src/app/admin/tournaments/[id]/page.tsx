@@ -35,7 +35,9 @@ import ShareTournamentFlyerTab from "./ShareTournamentFlyerTab";
 import SharePlayoffsTab from "./SharePlayoffsTab";
 import SharePlayoffPreviewTab from "./SharePlayoffPreviewTab";
 import PlayoffPreviewTab from "./PlayoffPreviewTab";
+import AmericanoPanel from "./AmericanoPanel";
 import type { TournamentDTO } from "@/models/dto/tournament";
+import { isAmericanoFormat } from "@/lib/tournament-format";
 import { tournamentsService } from "@/services";
 import { toast } from "sonner";
 import { tournamentStatusLabel } from "@/lib/tournament-status-labels";
@@ -131,11 +133,12 @@ export default function TournamentDetailPage() {
                 tournament.is_puntuable &&
                 tournament.is_grand_prix &&
                 " • Grand Prix"}
+              {isAmericanoFormat(tournament.format) ? " • Americano" : ""}
               {" • "}
               {tournamentStatusLabel(tournament.status)}
             </span>
           </CardTitle>
-          {canWrite ? <Button
+          {canWrite && !isAmericanoFormat(tournament.format) ? <Button
             type="button"
             variant="outline"
             size="sm"
@@ -154,6 +157,9 @@ export default function TournamentDetailPage() {
         </div>
       </CardHeader>
       <CardContent className="p-0 pt-2">
+        {isAmericanoFormat(tournament.format) ? (
+          <AmericanoPanel tournamentId={tournament.id} name={tournament.name} canWrite={canWrite} />
+        ) : (
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <div className="space-y-3">
             {/* Sección de edición */}
@@ -303,6 +309,7 @@ export default function TournamentDetailPage() {
             </TabsContent>
           )}
         </Tabs>
+        )}
       </CardContent>
 
       <Dialog open={durationDialogOpen} onOpenChange={setDurationDialogOpen}>

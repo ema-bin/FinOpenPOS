@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
 import { assertRequestModule } from "@/lib/clubs/modules";
+import { isAmericanoFormat, isTournamentFormat } from "@/lib/tournament-format";
 
 type RouteParams = { params: { id: string } };
 
@@ -59,7 +60,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     };
 
     if (body.format !== undefined) {
-      if (body.format !== "standard" && body.format !== "master") {
+      if (!isTournamentFormat(body.format)) {
         return NextResponse.json({ error: "Formato inválido" }, { status: 400 });
       }
       const existingForFormat = await repos.tournaments.findById(id);
@@ -70,14 +71,19 @@ export async function PATCH(req: Request, { params }: RouteParams) {
         delete normalizedBody.format;
       }
     }
+    if (body.points_target !== undefined) {
+      const existingForPoints = await repos.tournaments.findById(id);
+      if (existingForPoints && existingForPoints.status !== "draft") {
+        return NextResponse.json({ error: "Los puntos a alcanzar quedan fijos una vez iniciado el torneo." }, { status: 400 });
+      }
+    }
 
     const existing = await repos.tournaments.findById(id);
-    const nextFormat =
-      normalizedBody.format === "master" || normalizedBody.format === "standard"
-        ? normalizedBody.format
-        : existing?.format;
+    const nextFormat = isTournamentFormat(normalizedBody.format)
+      ? normalizedBody.format
+      : existing?.format;
 
-    if (nextFormat === "master") {
+    if (nextFormat === "master" || isAmericanoFormat(nextFormat)) {
       normalizedBody.is_puntuable = false;
       normalizedBody.is_grand_prix = false;
     } else if (body.is_grand_prix !== undefined || body.is_puntuable !== undefined) {

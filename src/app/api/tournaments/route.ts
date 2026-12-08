@@ -4,6 +4,8 @@ import { createRepositories } from "@/lib/repository-factory";
 import type { TournamentStatus } from "@/models/db/tournament";
 import { assertRequestModule } from "@/lib/clubs/modules";
 import { assertClubCanCreate, planLimitResponse } from "@/lib/clubs/plan-limits";
+import { isAmericanoFormat } from "@/lib/tournament-format";
+import { suggestedMatchMinutes } from "@/lib/americano/estimate";
 
 const ALLOWED_STATUSES: TournamentStatus[] = [
   "draft",
@@ -69,6 +71,13 @@ export async function POST(request: Request) {
       match_duration_quarters_onwards,
       registration_fee,
       group_slots,
+      points_target,
+      americano_rounds,
+      transition_minutes,
+      start_time,
+      max_entries,
+      americano_duration_custom,
+      group_schedule_court_ids,
     } = body;
 
     if (!name || !name.trim()) {
@@ -84,6 +93,8 @@ export async function POST(request: Request) {
     };
 
     const isMaster = format === "master";
+    const isAmericano = isAmericanoFormat(format);
+    const pointsTarget = Number(points_target) || 15;
     const tournament = await repos.tournaments.create({
       name: name.trim(),
       description: description ?? null,
@@ -93,16 +104,28 @@ export async function POST(request: Request) {
       is_category_specific: is_category_specific ?? false,
       is_suma_13_damas: is_suma_13_damas ?? false,
       ...(format === "master" ? { format: "master" as const } : {}),
+      ...(isAmericano
+        ? {
+            format,
+            points_target: pointsTarget,
+            americano_rounds: americano_rounds == null || americano_rounds === "" ? null : Number(americano_rounds),
+            transition_minutes: Number(transition_minutes) || 3,
+            start_time: start_time || null,
+            max_entries: max_entries == null || max_entries === "" ? null : Number(max_entries),
+            americano_duration_custom: Boolean(americano_duration_custom),
+            group_schedule_court_ids: Array.isArray(group_schedule_court_ids) ? group_schedule_court_ids : [],
+          }
+        : {}),
       start_date: normalizeDate(start_date),
       end_date: normalizeDate(end_date),
-      has_super_tiebreak: has_super_tiebreak ?? false,
-      match_duration: match_duration ?? 60,
+      has_super_tiebreak: isAmericano ? false : (has_super_tiebreak ?? false),
+      match_duration: isAmericano ? (Number(match_duration) || suggestedMatchMinutes(pointsTarget)) : (match_duration ?? 60),
       match_duration_quarters_onwards:
         match_duration_quarters_onwards ?? match_duration ?? 60,
       registration_fee: typeof registration_fee === "number" ? registration_fee : Number(registration_fee) || 0,
     });
 
-    if (Array.isArray(group_slots) && group_slots.length > 0) {
+    if (!isAmericano && Array.isArray(group_slots) && group_slots.length > 0) {
       const durationMinutes = Math.max(15, Number(match_duration) || 60);
 
       const timeToMinutes = (timeStr: string, asEndOfDay = false): number => {
@@ -154,8 +177,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     console.error("POST /tournaments error:", error);
+    const message = error instanceof Error ? error.message : "Internal server error";
+    if (/tournaments_format_check|points_target|americano_/i.test(message)) {
+      return NextResponse.json({ error: "Falta aplicar scripts/add-americano-tournaments.sql en la base." }, { status: 503 });
+    }
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: message },
       { status: 500 }
     );
   }

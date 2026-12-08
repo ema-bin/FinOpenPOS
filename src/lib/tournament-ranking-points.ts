@@ -5,7 +5,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isMastersFormat, readTournamentFormat } from "@/lib/tournament-format";
+import { isAmericanoFormat, isMastersFormat, readTournamentFormat } from "@/lib/tournament-format";
 import {
   applyPlayoffResultsToTeamPoints,
   buildPlayerTournamentPointRows,
@@ -59,7 +59,8 @@ export async function computeAndSaveTournamentRankingPoints(
     throw new Error("Falta aplicar el script de club_id en la base.");
   }
   const roundPoints = await getRoundPointsMap(supabase, clubId);
-  if (isMastersFormat(await readTournamentFormat(supabase, tournamentId))) {
+  const format = await readTournamentFormat(supabase, tournamentId);
+  if (isMastersFormat(format) || isAmericanoFormat(format)) {
     return { saved: 0 };
   }
   if (!tournament.is_puntuable || tournament.category_id == null) {

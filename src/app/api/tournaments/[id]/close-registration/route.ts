@@ -8,7 +8,7 @@ import {
 } from "@/lib/group-zone-team-order";
 import { buildDefaultGroupOfFourMatchPayloads } from "@/lib/group-of-four-pairings";
 import { closeMastersRegistration } from "@/lib/masters-registration";
-import { isMastersFormat, readTournamentFormat } from "@/lib/tournament-format";
+import { isAmericanoFormat, isMastersFormat, readTournamentFormat } from "@/lib/tournament-format";
 import { assertRequestModule } from "@/lib/clubs/modules";
 
 type RouteParams = { params: { id: string } };
@@ -54,6 +54,13 @@ export async function POST(req: Request, { params }: RouteParams) {
   if (t.status !== "draft") {
     return NextResponse.json(
       { error: "Registration already closed or tournament started" },
+      { status: 400 }
+    );
+  }
+
+  if (isAmericanoFormat(await readTournamentFormat(supabase, tournamentId))) {
+    return NextResponse.json(
+      { error: "Un americano no usa zonas. Generá el fixture desde la ficha del torneo." },
       { status: 400 }
     );
   }

@@ -303,6 +303,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/signage/schedules": { GET: read("signage.manage"), POST: write("signage.manage") },
   "/api/signage/schedules/[id]": { PATCH: write("signage.manage"), DELETE: write("signage.manage") },
   "/api/signage/play/[token]": { GET: PUBLIC },
+  "/api/tv/americano/[id]": { GET: PUBLIC },
 
   // Mensajes de WhatsApp (invitaciones de torneo; recordatorios de deuda a futuro)
   "/api/whatsapp-message-templates": crud("tournaments.manage", "sales.operate"),
@@ -318,6 +319,12 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/registration-pricing-settings": crud("tournaments.manage"),
   "/api/tournaments": crud("tournaments.manage"),
   "/api/tournaments/[id]": crud("tournaments.manage"),
+  "/api/tournaments/[id]/americano": crud("tournaments.manage"),
+  "/api/tournaments/[id]/americano/entries": crud("tournaments.manage"),
+  "/api/tournaments/[id]/americano/fixture": crud("tournaments.manage"),
+  "/api/tournaments/[id]/americano/matches/[matchId]": crud("tournaments.manage"),
+  "/api/tournaments/[id]/americano/start": crud("tournaments.manage"),
+  "/api/tournaments/[id]/americano/finish": crud("tournaments.manage"),
   "/api/tournaments/[id]/clear-group-results": crud("tournaments.manage"),
   "/api/tournaments/[id]/close-groups": crud("tournaments.manage"),
   "/api/tournaments/[id]/close-groups/preview": crud("tournaments.manage"),

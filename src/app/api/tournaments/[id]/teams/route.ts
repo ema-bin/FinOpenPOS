@@ -2,7 +2,9 @@ export const dynamic = 'force-dynamic'
 import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
 import { validateCategoryEligibility, validateSuma13DamasEligibility } from "@/lib/tournament-category-eligibility";
-import { isMastersFormat } from "@/lib/tournament-format";
+import { isAmericanoFormat, isMastersFormat } from "@/lib/tournament-format";
+import { markAmericanoStale } from "@/lib/americano/service";
+import { createClient } from "@/lib/supabase/server";
 import { MASTERS_TEAM_COUNT } from "@/lib/masters-tournament";
 import { assertRequestModule } from "@/lib/clubs/modules";
 
@@ -149,7 +151,10 @@ export async function POST(req: Request, { params }: RouteParams) {
     // Fetch team with player details
     const teams = await repos.tournamentTeams.findByTournamentId(tournamentId);
     const createdTeam = teams.find((t) => t.id === team.id);
-    
+    if (isAmericanoFormat(tournament.format)) {
+      await markAmericanoStale(createClient(), tournamentId);
+    }
+
     return NextResponse.json(createdTeam ?? team);
   } catch (error) {
     if (error instanceof Error && error.message === 'Unauthorized') {
@@ -203,8 +208,10 @@ export async function DELETE(req: Request, { params }: RouteParams) {
       );
     }
 
-    // Delete team
     await repos.tournamentTeams.delete(teamId);
+    if (isAmericanoFormat(tournament.format)) {
+      await markAmericanoStale(createClient(), tournamentId);
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof Error && error.message === 'Unauthorized') {

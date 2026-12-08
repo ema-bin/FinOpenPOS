@@ -15,7 +15,15 @@ export interface TournamentDTO {
   is_grand_prix: boolean;
   is_category_specific: boolean;
   is_suma_13_damas: boolean;
-  format?: "standard" | "master";
+  format?: "standard" | "master" | "americano_individual" | "americano_pairs" | "americano_mixed";
+  points_target?: number | null;
+  americano_rounds?: number | null;
+  transition_minutes?: number;
+  start_time?: string | null;
+  max_entries?: number | null;
+  americano_fixture_stale?: boolean;
+  americano_duration_custom?: boolean;
+  group_schedule_court_ids?: number[] | null;
   status: TournamentStatus;
   has_super_tiebreak: boolean;
   match_duration: number;
@@ -38,7 +46,15 @@ export interface TournamentListItem {
   is_grand_prix: boolean;
   is_category_specific: boolean;
   is_suma_13_damas: boolean;
-  format?: "standard" | "master";
+  format?: "standard" | "master" | "americano_individual" | "americano_pairs" | "americano_mixed";
+  points_target?: number | null;
+  americano_rounds?: number | null;
+  transition_minutes?: number;
+  start_time?: string | null;
+  max_entries?: number | null;
+  americano_fixture_stale?: boolean;
+  americano_duration_custom?: boolean;
+  group_schedule_court_ids?: number[] | null;
   status: TournamentStatus;
 }
 

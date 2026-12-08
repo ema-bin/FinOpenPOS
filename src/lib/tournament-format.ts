@@ -1,16 +1,34 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import type { AmericanoFormat } from "@/lib/americano/types";
+
 /** Formatos conocidos. Cada uno distinto de `standard` tiene su propia puerta. */
-export const TOURNAMENT_FORMATS = ["standard", "master"] as const;
+export const TOURNAMENT_FORMATS = [
+  "standard",
+  "master",
+  "americano_individual",
+  "americano_pairs",
+  "americano_mixed",
+] as const;
 
 export type TournamentFormat = (typeof TOURNAMENT_FORMATS)[number];
 
 export function isTournamentFormat(value: unknown): value is TournamentFormat {
-  return value === "standard" || value === "master";
+  return (
+    value === "standard" ||
+    value === "master" ||
+    value === "americano_individual" ||
+    value === "americano_pairs" ||
+    value === "americano_mixed"
+  );
 }
 
 export function isMastersFormat(value: unknown): boolean {
   return value === "master";
+}
+
+export function isAmericanoFormat(value: unknown): value is AmericanoFormat {
+  return value === "americano_individual" || value === "americano_pairs" || value === "americano_mixed";
 }
 
 /**
@@ -28,9 +46,10 @@ export async function readTournamentFormat(
       .eq("id", tournamentId)
       .maybeSingle();
     if (error || !data) return "standard";
-    return isMastersFormat((data as { format?: string | null }).format)
-      ? "master"
-      : "standard";
+    const format = (data as { format?: string | null }).format;
+    if (isMastersFormat(format)) return "master";
+    if (isAmericanoFormat(format)) return format;
+    return "standard";
   } catch {
     return "standard";
   }
