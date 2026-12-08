@@ -28,6 +28,8 @@ const EMPTY_SETTINGS: Omit<ClubSettings, "id"> = {
   name: "",
   short_name: "",
   logo_url: null,
+  share_background_url: null,
+  reservation_contact: null,
   primary_color: "142 60% 35%",
   accent_color: "20 80% 50%",
   on_primary_color: "0 0% 100%",

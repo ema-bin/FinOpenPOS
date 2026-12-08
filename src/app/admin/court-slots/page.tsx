@@ -15,6 +15,7 @@ import { useCourtSlotsMutations } from "@/components/court-slots/hooks/useCourtS
 import { useDayReport } from "@/components/court-slots/hooks/useDayReport";
 import { usePdfGenerator } from "@/components/court-slots/hooks/usePdfGenerator";
 import { CourtSlotFilters } from "@/components/court-slots/CourtSlotFilters";
+import { CourtAvailabilityShare } from "@/components/court-slots/CourtAvailabilityShare";
 import { DayNotesEditor } from "@/components/court-slots/DayNotesEditor";
 import { ColorLegend } from "@/components/court-slots/ColorLegend";
 import { CourtSlotTable } from "@/components/court-slots/CourtSlotTable";
@@ -436,15 +437,18 @@ export default function CourtSlotsPage() {
       <CardContent className="space-y-4 p-0">
         <div className="flex flex-col md:flex-row gap-6">
           <div className="flex-1 space-y-4">
-            <CourtSlotFilters
-              selectedDate={selectedDate}
-              onDateChange={setSelectedDate}
-              onRefresh={handleRefresh}
-              onGenerate={handleGenerateDay}
-              isGenerating={generateMutation.isPending}
-              isRefreshing={fetchingSlots}
-              canGenerate={canEditSlots}
-            />
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <CourtSlotFilters
+                selectedDate={selectedDate}
+                onDateChange={setSelectedDate}
+                onRefresh={handleRefresh}
+                onGenerate={handleGenerateDay}
+                isGenerating={generateMutation.isPending}
+                isRefreshing={fetchingSlots}
+                canGenerate={canEditSlots}
+              />
+              <CourtAvailabilityShare initialDate={selectedDate} />
+            </div>
 
             <DayNotesEditor
               notes={dayNotes}

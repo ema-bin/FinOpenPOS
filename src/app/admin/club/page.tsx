@@ -204,6 +204,19 @@ export default function ClubSettingsPage() {
     onError: (uploadError) => toast.error(uploadError instanceof Error ? uploadError.message : "No se pudo subir el logo"),
   });
 
+  const uploadBackground = useMutation({
+    mutationFn: async (file: File) => {
+      const form = new FormData();
+      form.set("file", file);
+      const response = await fetch("/api/club/share-background", { method: "POST", body: form });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.error ?? "No se pudo subir la imagen");
+      return String(body.url);
+    },
+    onSuccess: (url) => setDraft((current) => (current ? { ...current, share_background_url: url } : current)),
+    onError: (uploadError) => toast.error(uploadError instanceof Error ? uploadError.message : "No se pudo subir la imagen"),
+  });
+
   if (isLoading || !draft) {
     return (
       <div className="flex justify-center py-16">
@@ -293,6 +306,41 @@ export default function ClubSettingsPage() {
             <ColorField label="Principal" hsl={draft.primary_color} disabled={!canWrite} onChange={(value) => set("primary_color", value)} />
             <ColorField label="Acento" hsl={draft.accent_color} disabled={!canWrite} onChange={(value) => set("accent_color", value)} />
             <ColorField label="Texto sobre principal" hsl={draft.on_primary_color} disabled={!canWrite} onChange={(value) => set("on_primary_color", value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="club-contact">Contacto de reservas</Label>
+            <Input
+              id="club-contact"
+              value={draft.reservation_contact ?? ""}
+              disabled={!canWrite}
+              placeholder="Teléfono o WhatsApp. Si queda vacío, el flier no lo muestra."
+              onChange={(event) => set("reservation_contact", event.target.value || null)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="club-share-bg">Fondo del flier de turnos</Label>
+            <p className="text-sm text-muted-foreground">
+              Se sube al almacenamiento del complejo. Si no hay imagen, el flier usa un fondo con los colores de arriba.
+            </p>
+            {draft.share_background_url ? (
+              <img src={draft.share_background_url} alt="" className="h-28 w-full rounded-md object-cover" />
+            ) : null}
+            <Input
+              id="club-share-bg"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              disabled={!canWrite || uploadBackground.isPending}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) uploadBackground.mutate(file);
+                event.target.value = "";
+              }}
+            />
+            {draft.share_background_url ? (
+              <Button type="button" variant="outline" size="sm" disabled={!canWrite} onClick={() => set("share_background_url", null)}>
+                Quitar imagen
+              </Button>
+            ) : null}
           </div>
         </CardContent>
       </Card>
