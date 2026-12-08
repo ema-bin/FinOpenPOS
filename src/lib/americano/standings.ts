@@ -14,25 +14,16 @@ export type FinishCheckMatch = {
   points2: number | null;
 };
 
-function finishMatchLabel(match: FinishCheckMatch): string {
-  const when = [match.courtName, match.start].filter((part) => part).join(" ");
-  const sides = `${match.side1} vs ${match.side2}`;
-  return when ? `${when}, ${sides}` : sides;
-}
-
-/** null si se puede cerrar. Si no, el motivo: partidos sin resultado o resultados que no llegan a la meta. */
+/** null si se puede cerrar. Si no, el motivo, sin listar los partidos. */
 export function americanoFinishError(pointsTarget: number, matches: FinishCheckMatch[]): string | null {
-  if (matches.length === 0) return "No hay partidos cargados. Generá el fixture antes de finalizar.";
-  const pending = matches.filter((match) => match.points1 == null || match.points2 == null);
-  if (pending.length > 0) {
-    const listed = pending.slice(0, 3).map(finishMatchLabel).join("; ");
-    const rest = pending.length > 3 ? ` y ${pending.length - 3} más` : "";
-    const noun = pending.length === 1 ? "partido" : "partidos";
-    return `Faltan resultados en ${pending.length} ${noun}: ${listed}${rest}.`;
+  if (matches.length === 0) return "No hay partidos cargados.";
+  const pending = matches.filter((match) => match.points1 == null || match.points2 == null).length;
+  if (pending > 0) {
+    return pending === 1 ? "Falta el resultado de un partido." : `Faltan resultados en ${pending} partidos.`;
   }
   for (const match of matches) {
     const scoreError = validateAmericanoScore(pointsTarget, match.points1 ?? -1, match.points2 ?? -1);
-    if (scoreError) return `${finishMatchLabel(match)}: ${scoreError}`;
+    if (scoreError) return "Hay un resultado que no llega a los puntos del torneo.";
   }
   return null;
 }

@@ -206,11 +206,10 @@ describe("puntuación y duración", () => {
   it("no deja finalizar si falta un resultado o no llega a la meta", () => {
     const played = { courtName: "C1", start: "19:52", side1: "Ana / Bea", side2: "Caro / Dani", points1: 11, points2: 7 };
     const pending = { ...played, start: "20:05", points1: null, points2: null };
-    expect(americanoFinishError(11, [])).toMatch(/fixture/i);
+    expect(americanoFinishError(11, [])).toMatch(/partidos cargados/i);
     expect(americanoFinishError(11, [played])).toBeNull();
-    expect(americanoFinishError(11, [played, pending])).toMatch(/Faltan resultados en 1 partido/);
-    expect(americanoFinishError(11, [played, pending])).toMatch(/C1 20:05/);
-    expect(americanoFinishError(11, [{ ...played, points1: 9, points2: 8 }])).toMatch(/llegar/);
+    expect(americanoFinishError(11, [played, pending])).toBe("Falta el resultado de un partido.");
+    expect(americanoFinishError(11, [{ ...played, points1: 9, points2: 8 }])).toMatch(/puntos del torneo/);
   });
 
   it("suma los puntos a cada jugador y no duplica al recalcular", () => {
