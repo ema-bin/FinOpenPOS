@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMissingRelation } from "@/lib/class-occupancy";
 import { clockOf } from "@/lib/clubs/settings";
 import { courtOccupancy, turnUsesCourt, type CourtOccupancy, type OccupancyBlock } from "@/lib/court-occupancy";
+import { listTournamentOccupancy } from "@/lib/tournament-court-occupancy";
 
 type Row = Record<string, unknown>;
 
@@ -115,29 +116,21 @@ export async function loadCourtOccupancy(
 
   const slots = await slotRows(service, clubId, from, to);
 
-  const [classes, matches] = await Promise.all([
-    eachPage((fromRow, toRow) =>
-      service
-        .from("class_sessions")
-        .select("court_id, session_date, start_time, end_time, status")
-        .eq("club_id", clubId)
-        .eq("status", "scheduled")
-        .gte("session_date", from)
-        .lte("session_date", to)
-        .range(fromRow, toRow),
-    ),
-    eachPage((fromRow, toRow) =>
-      service
-        .from("tournament_matches")
-        .select("court_id, match_date, start_time, end_time, status, tournament:tournament_id!inner(status)")
-        .eq("club_id", clubId)
-        .gte("match_date", from)
-        .lte("match_date", to)
-        .neq("status", "cancelled")
-        .neq("tournament.status", "cancelled")
-        .range(fromRow, toRow),
-    ),
-  ]);
+  const classes = await eachPage((fromRow, toRow) =>
+    service
+      .from("class_sessions")
+      .select("court_id, session_date, start_time, end_time, status")
+      .eq("club_id", clubId)
+      .eq("status", "scheduled")
+      .gte("session_date", from)
+      .lte("session_date", to)
+      .range(fromRow, toRow),
+  );
+  const tournamentSessions = (
+    await Promise.all(days.map((day) => listTournamentOccupancy(service, day, clubId)))
+  ).flatMap((sessions, index) =>
+    sessions.map((session) => ({ ...session, date: days[index] })),
+  );
 
   const blocks: OccupancyBlock[] = [];
   for (const slot of slots) {
@@ -161,13 +154,12 @@ export async function loadCourtOccupancy(
       end: text(session.end_time),
     });
   }
-  for (const match of matches) {
-    if (match.court_id == null || match.start_time == null || match.end_time == null) continue;
+  for (const match of tournamentSessions) {
     blocks.push({
-      courtId: Number(match.court_id),
-      date: text(match.match_date).slice(0, 10),
-      start: text(match.start_time),
-      end: text(match.end_time),
+      courtId: match.courtId,
+      date: match.date,
+      start: match.startTime,
+      end: match.endTime,
     });
   }
 

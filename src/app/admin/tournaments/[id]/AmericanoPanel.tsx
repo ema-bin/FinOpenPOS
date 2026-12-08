@@ -248,7 +248,7 @@ function Summary({ data }: { data: AmericanoView }) {
       <h2 className="text-lg font-semibold">{data.formatLabel}</h2>
       <p className={`text-sm font-medium ${data.startDate && data.startTime ? "" : "text-destructive"}`}>
         {data.startDate && data.startTime
-          ? `Ocupa turnos el ${schedule}.`
+          ? `Ocupa turnos el ${schedule}${data.matches.some((match) => match.id != null) ? " (fixture guardado)" : data.matches.length > 0 ? " (horario previsto con la inscripción actual)" : ""}. Solo deja de ocupar si el torneo está cancelado.`
           : "Faltan la fecha y la hora. Sin eso el americano no puede ocupar turnos ni generar el fixture."}
       </p>
       <dl className="grid gap-1 sm:grid-cols-2">
