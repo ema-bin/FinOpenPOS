@@ -11,9 +11,10 @@ import { assertModulesTurningOn, PLAN_MODULE_KEYS, planLimitResponse } from "@/l
 import { loadEffectivePlan, planExpiryNotice, trialIndicatorLabel } from "@/lib/clubs/effective-plan";
 
 const OCCUPANCY_SCRIPT = "scripts/add-court-occupancy-hours.sql";
+const SHARE_SCRIPT = "scripts/add-club-share-flyer.sql";
 
 const COLUMNS = `
-  id, name, short_name, logo_url, primary_color, accent_color, on_primary_color,
+  id, name, short_name, logo_url, share_background_url, reservation_contact, primary_color, accent_color, on_primary_color,
   timezone, open_time, close_time, occupancy_start_time, occupancy_end_time,
   slot_duration_minutes, overnight_slot, fixed_weekdays,
   class_player_limit, registration_discount_percent,
@@ -22,12 +23,21 @@ const COLUMNS = `
   reservation_week_weekday, reservation_week_hour
 `;
 
-const COLUMNS_WITHOUT_OCCUPANCY = COLUMNS
-  .replace("occupancy_start_time, occupancy_end_time,\n", "");
-
-function missingOccupancyColumn(error: { code?: string; message?: string } | null): boolean {
+function mentionsColumn(error: { message?: string } | null, pattern: RegExp): boolean {
   if (!error) return false;
-  return error.code === "42703" || error.code === "PGRST204" || /occupancy_(start|end)_time/i.test(error.message ?? "");
+  return pattern.test(error.message ?? "");
+}
+
+function missingOccupancyColumn(error: { message?: string } | null): boolean {
+  return mentionsColumn(error, /occupancy_(start|end)_time/i);
+}
+
+function missingShareColumn(error: { message?: string } | null): boolean {
+  return mentionsColumn(error, /share_background_url|reservation_contact/i);
+}
+
+function withoutColumns(columns: string, names: string[]): string {
+  return names.reduce((current, name) => current.replace(new RegExp(`${name},\\s*`), ""), columns);
 }
 
 async function withTrialLabel(service: ReturnType<typeof createServiceClient>, clubId: number, settings: ClubSettings) {
@@ -46,12 +56,51 @@ function httpError(error: unknown): NextResponse | null {
   return null;
 }
 
+async function loadClubRow(service: ReturnType<typeof createServiceClient>, clubId: number) {
+  const attempts = [
+    COLUMNS,
+    withoutColumns(COLUMNS, ["share_background_url", "reservation_contact"]),
+    withoutColumns(COLUMNS, ["share_background_url", "reservation_contact", "occupancy_start_time", "occupancy_end_time"]),
+  ];
+  let last: { message: string } | null = null;
+  for (const columns of attempts) {
+    const loaded = await service.from("clubs").select(columns).eq("id", clubId).maybeSingle();
+    if (!loaded.error) return loaded;
+    last = loaded.error;
+    if (!missingShareColumn(loaded.error) && !missingOccupancyColumn(loaded.error)) return loaded;
+  }
+  return { data: null, error: last };
+}
+
+async function saveClubRow(
+  service: ReturnType<typeof createServiceClient>,
+  clubId: number,
+  value: Omit<ClubSettings, "id">,
+): Promise<{ data: Record<string, unknown> | null; error: string | null } | { missing: "share" | "occupancy" }> {
+  const stamp = new Date().toISOString();
+  const first = await service.from("clubs").update({ ...value, updated_at: stamp }).eq("id", clubId).select(COLUMNS).maybeSingle();
+  if (!first.error) return { data: first.data as Record<string, unknown>, error: null };
+  if (missingShareColumn(first.error)) {
+    const { share_background_url, reservation_contact, ...rest } = value;
+    if (share_background_url || reservation_contact) return { missing: "share" };
+    const columns = withoutColumns(COLUMNS, ["share_background_url", "reservation_contact"]);
+    const second = await service.from("clubs").update({ ...rest, updated_at: stamp }).eq("id", clubId).select(columns).maybeSingle();
+    if (second.error && missingOccupancyColumn(second.error)) return { missing: "occupancy" };
+    if (second.error) return { data: null, error: second.error.message };
+    return { data: second.data as unknown as Record<string, unknown>, error: null };
+  }
+  if (missingOccupancyColumn(first.error)) return { missing: "occupancy" };
+  return { data: null, error: first.error.message };
+}
+
 function toSettings(row: Record<string, unknown>): ClubSettings {
   return {
     id: Number(row.id),
     name: String(row.name),
     short_name: String(row.short_name),
     logo_url: row.logo_url == null ? null : String(row.logo_url),
+    share_background_url: row.share_background_url == null || row.share_background_url === "" ? null : String(row.share_background_url),
+    reservation_contact: row.reservation_contact == null || String(row.reservation_contact).trim() === "" ? null : String(row.reservation_contact).trim(),
     primary_color: String(row.primary_color),
     accent_color: String(row.accent_color),
     on_primary_color: String(row.on_primary_color),
@@ -88,16 +137,10 @@ export async function GET() {
 
     const service = createServiceClient();
     const clubId = await clubIdForUser(service, user.id);
-    const loaded = await service.from("clubs").select(COLUMNS).eq("id", clubId).maybeSingle();
-    if (loaded.error && missingOccupancyColumn(loaded.error)) {
-      const plain = await service.from("clubs").select(COLUMNS_WITHOUT_OCCUPANCY).eq("id", clubId).maybeSingle();
-      if (plain.error) return NextResponse.json({ error: plain.error.message }, { status: 500 });
-      if (!plain.data) return NextResponse.json({ error: "No se encontró el complejo" }, { status: 404 });
-      return NextResponse.json(await withTrialLabel(service, clubId, toSettings(plain.data as unknown as Record<string, unknown>)));
-    }
+    const loaded = await loadClubRow(service, clubId);
     if (loaded.error) return NextResponse.json({ error: loaded.error.message }, { status: 500 });
     if (!loaded.data) return NextResponse.json({ error: "No se encontró el complejo" }, { status: 404 });
-    return NextResponse.json(await withTrialLabel(service, clubId, toSettings(loaded.data)));
+    return NextResponse.json(await withTrialLabel(service, clubId, toSettings(loaded.data as unknown as Record<string, unknown>)));
   } catch (error) {
     return httpError(error) ?? NextResponse.json(
       { error: error instanceof Error ? error.message : "Internal server error" },
@@ -125,18 +168,14 @@ export async function PATCH(request: Request) {
       current.data as unknown as Record<(typeof PLAN_MODULE_KEYS)[number], boolean>,
       parsed.value,
     );
-    const { data, error } = await service
-      .from("clubs")
-      .update({ ...parsed.value, updated_at: new Date().toISOString() })
-      .eq("id", clubId)
-      .select(COLUMNS)
-      .maybeSingle();
-    if (error && missingOccupancyColumn(error)) {
-      return NextResponse.json({ error: `Falta aplicar ${OCCUPANCY_SCRIPT}` }, { status: 503 });
+    const saved = await saveClubRow(service, clubId, parsed.value);
+    if ("missing" in saved) {
+      const script = saved.missing === "share" ? SHARE_SCRIPT : OCCUPANCY_SCRIPT;
+      return NextResponse.json({ error: `Falta aplicar ${script}` }, { status: 503 });
     }
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    if (!data) return NextResponse.json({ error: "No se encontró el complejo" }, { status: 404 });
-    return NextResponse.json(toSettings(data));
+    if (saved.error) return NextResponse.json({ error: saved.error }, { status: 500 });
+    if (!saved.data) return NextResponse.json({ error: "No se encontró el complejo" }, { status: 404 });
+    return NextResponse.json(toSettings(saved.data));
   } catch (error) {
     return planLimitResponse(error) ?? httpError(error) ?? NextResponse.json(
       { error: error instanceof Error ? error.message : "Internal server error" },

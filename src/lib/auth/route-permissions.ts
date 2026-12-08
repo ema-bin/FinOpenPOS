@@ -379,6 +379,8 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/club/plan/request": { POST: write("plan.request"), DELETE: write("plan.request") },
   "/api/club/logo": { POST: write("users.manage") },
   "/api/club/logo-image": { GET: PUBLIC },
+  "/api/club/share-background": { POST: write("users.manage") },
+  "/api/club/share-background-image": { GET: { kind: "authenticated" } },
   "/api/club/payment-methods": { GET: read("users.manage"), POST: write("users.manage") },
   "/api/club/payment-methods/[id]": { PATCH: write("users.manage") },
   "/api/platform/clubs": { GET: { kind: "authenticated" }, POST: { kind: "authenticated" } },

@@ -54,6 +54,30 @@ export function freeSlotsStart(input: {
   return { date: input.date, fromOrder: now };
 }
 
+export type CourtAvailabilityCard = {
+  courtId: number;
+  courtName: string;
+  times: string[];
+};
+
+/** Horarios libres de cada cancha, en el orden de las canchas. Las que no tienen libres no entran. */
+export function courtAvailabilityCards(input: {
+  slots: FreeSlotInput[];
+  courts: Array<{ id: number; name: string }>;
+  openTime: string;
+  window: { start: string; end: string };
+}): CourtAvailabilityCard[] {
+  const open = minutesOf(input.openTime);
+  return input.courts.flatMap((court) => {
+    const times = input.slots
+      .filter((slot) => slot.court_id === court.id && slotIsFree(slot) && insideWindow(slot.start_time.slice(0, 5), slot.end_time.slice(0, 5), input.window, open))
+      .sort((left, right) => dayOrder(left.start_time, open) - dayOrder(right.start_time, open))
+      .map((slot) => slot.start_time.slice(0, 5));
+    if (times.length === 0) return [];
+    return [{ courtId: court.id, courtName: court.name, times }];
+  });
+}
+
 /** El turno entero cae dentro del rango del índice de ocupación. */
 function insideWindow(start: string, end: string, window: { start: string; end: string }, open: number): boolean {
   const windowStart = dayOrder(window.start, open);

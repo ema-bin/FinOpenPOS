@@ -79,6 +79,8 @@ export type CaptureShareElementOptions = {
   excludeAttribute?: string;
   /** Fuerza ancho de captura (evita franja estrecha a la izquierda). */
   captureWidth?: number;
+  /** Fuerza alto de captura. Sirve cuando el lienzo es fijo y el contenido no debe agrandar la historia. */
+  captureHeight?: number;
 };
 
 /** Captura el nodo completo (scrollHeight) para no cortar sponsors ni pie. */
@@ -89,12 +91,11 @@ export async function captureShareElementToPng(
   const { toPng } = await import("html-to-image");
   const excludeAttr = options.excludeAttribute ?? "data-share-capture-exclude";
 
-  const width = Math.max(
-    options.captureWidth ?? 0,
-    element.scrollWidth,
-    element.offsetWidth,
-  );
-  const height = element.scrollHeight;
+  const lockSize = options.captureWidth != null && options.captureHeight != null;
+  const width = lockSize
+    ? options.captureWidth!
+    : Math.max(options.captureWidth ?? 0, element.scrollWidth, element.offsetWidth);
+  const height = options.captureHeight ?? element.scrollHeight;
 
   return toPng(element, {
     pixelRatio: 2,

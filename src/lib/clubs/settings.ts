@@ -6,6 +6,8 @@ export type ClubSettings = {
   name: string;
   short_name: string;
   logo_url: string | null;
+  share_background_url: string | null;
+  reservation_contact: string | null;
   primary_color: string;
   accent_color: string;
   on_primary_color: string;
@@ -65,6 +67,25 @@ function flag(value: unknown): boolean | { error: string } {
   return value;
 }
 
+function optionalUrl(value: unknown): string | null | { error: string } {
+  if (value == null || value === "") return null;
+  const cleaned = String(value).trim();
+  if (!cleaned) return null;
+  if (cleaned.length > 800 || !/^https?:\/\//i.test(cleaned)) {
+    return { error: "La imagen de fondo tiene que ser una URL" };
+  }
+  return cleaned;
+}
+
+function optionalLine(value: unknown, label: string, max: number): string | null | { error: string } {
+  if (value == null || value === "") return null;
+  if (typeof value !== "string") return { error: `${label} no es válido` };
+  const cleaned = value.trim();
+  if (!cleaned) return null;
+  if (cleaned.length > max) return { error: `${label} es demasiado largo` };
+  return cleaned;
+}
+
 function failed(value: unknown): value is { error: string } {
   return typeof value === "object" && value != null && "error" in value;
 }
@@ -75,6 +96,8 @@ export function parseClubSettings(body: unknown): { ok: true; value: Omit<ClubSe
   const shortName = text(raw.short_name, "el nombre corto", 20);
   const logo = raw.logo_url == null || raw.logo_url === "" ? null : String(raw.logo_url).trim();
   if (logo && !/^https?:\/\//i.test(logo)) return { ok: false, error: "El logo tiene que ser una URL" };
+  const background = optionalUrl(raw.share_background_url);
+  const contact = optionalLine(raw.reservation_contact, "El contacto de reservas", 80);
   const primary = hsl(raw.primary_color, "El color principal");
   const accent = hsl(raw.accent_color, "El color de acento");
   const onPrimary = hsl(raw.on_primary_color, "El color de texto");
@@ -106,7 +129,7 @@ export function parseClubSettings(body: unknown): { ok: true; value: Omit<ClubSe
     return { ok: false, error: "Elegí al menos un día para los turnos fijos" };
   }
   const checked = [
-    name, shortName, primary, accent, onPrimary, timezone, openTime, closeTime,
+    name, shortName, background, contact, primary, accent, onPrimary, timezone, openTime, closeTime,
     occupancyStart, occupancyEnd, duration,
     classLimit, weekHour, weekDay, overnight, reservations, classes, tournaments,
     packs, buffet, autoClosure, autoWeek,
@@ -125,6 +148,8 @@ export function parseClubSettings(body: unknown): { ok: true; value: Omit<ClubSe
       name: name as string,
       short_name: shortName as string,
       logo_url: logo,
+      share_background_url: background as string | null,
+      reservation_contact: contact as string | null,
       primary_color: primary as string,
       accent_color: accent as string,
       on_primary_color: onPrimary as string,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freeSlotsBlock, freeSlotsStart, type FreeSlotInput } from "@/lib/free-slots-message";
+import { courtAvailabilityCards, freeSlotsBlock, freeSlotsStart, type FreeSlotInput } from "@/lib/free-slots-message";
 
 const courts = [
   { id: 1, name: "C1" },
@@ -77,6 +77,28 @@ describe("mensaje de turnos libres", () => {
       slots: [slot(1, "00:30"), slot(1, "16:00"), slot(1, "17:30"), slot(2, "23:00")],
     });
     expect(text).toBe("*TURNOS LIBRES VIERNES:*\n-17:30 hs C1\n-23:00 hs C2\n-00:30 hs C1");
+  });
+
+  it("arma los libres de cada cancha y deja afuera las que no tienen", () => {
+    const cards = courtAvailabilityCards({
+      courts: [...courts, { id: 3, name: "C3" }],
+      openTime: "10:00",
+      window: { start: "13:00", end: "23:30" },
+      slots: [
+        slot(1, "10:00"),
+        slot(1, "13:00"),
+        slot(1, "14:30", { reservation_status: "reserved", reservation_source: "manual" }),
+        slot(1, "16:00", { class_block: { label: "Clase" } }),
+        slot(2, "13:00", { was_played: true }),
+        slot(2, "22:00"),
+        slot(2, "23:30"),
+        slot(3, "18:00", { tournament_block: { label: "Torneo" } }),
+      ],
+    });
+    expect(cards).toEqual([
+      { courtId: 1, courtName: "C1", times: ["13:00"] },
+      { courtId: 2, courtName: "C2", times: ["22:00"] },
+    ]);
   });
 
   it("sin libres lo dice", () => {

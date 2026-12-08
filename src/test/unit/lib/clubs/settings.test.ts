@@ -66,6 +66,25 @@ describe("ficha del complejo", () => {
     expect(parseClubSettings({ ...valid, occupancy_end_time: "18:00" }).ok).toBe(false);
   });
 
+  it("el fondo y el contacto del flier son opcionales", () => {
+    const empty = parseClubSettings(valid);
+    expect(empty.ok).toBe(true);
+    if (!empty.ok) return;
+    expect(empty.value.share_background_url).toBeNull();
+    expect(empty.value.reservation_contact).toBeNull();
+
+    const filled = parseClubSettings({
+      ...valid,
+      share_background_url: "https://ejemplo.test/cancha.jpg",
+      reservation_contact: "  2915 73-0917  ",
+    });
+    expect(filled.ok).toBe(true);
+    if (!filled.ok) return;
+    expect(filled.value.share_background_url).toBe("https://ejemplo.test/cancha.jpg");
+    expect(filled.value.reservation_contact).toBe("2915 73-0917");
+    expect(parseClubSettings({ ...valid, share_background_url: "no-es-url" }).ok).toBe(false);
+  });
+
   it("exige al menos un día de turno fijo", () => {
     const parsed = parseClubSettings({ ...valid, fixed_weekdays: [] });
     expect(parsed.ok).toBe(false);
