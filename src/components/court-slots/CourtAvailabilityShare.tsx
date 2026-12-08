@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CopyIcon, ImageIcon, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
@@ -14,7 +14,6 @@ import { courtAvailabilityCards, type CourtAvailabilityCard, type FreeSlotInput 
 import { parseLocalDate } from "@/lib/court-slots-utils";
 import type { ClubSettings } from "@/lib/clubs/settings";
 import {
-  SHARE_PORTRAIT_CAPTURE_WIDTH,
   captureShareElementToPng,
   scaleCanvasToInstagramStory,
 } from "@/lib/share-image-export";
@@ -45,7 +44,6 @@ type FlyerPalette = {
   onAccent: string;
   onLift: string;
   veil: (alpha: number) => string;
-  glow: string;
 };
 
 function readHsl(value: string | undefined, fallback: Hsl): Hsl {
@@ -71,8 +69,41 @@ function paletteOf(club: ClubSettings | null | undefined): FlyerPalette {
     onAccent: accent.l > 68 ? cssHsl(ink) : "#fff",
     onLift: lift.l > 68 ? cssHsl(ink) : "#fff",
     veil: (alpha) => cssHsl(ink, alpha),
-    glow: cssHsl(accent, 0.55),
   };
+}
+
+/** Reparte los horarios en filas lo más parejas posible. Cinco horarios quedan 3 y 2, no 4 y 1. */
+export function balancedTimeRows(count: number, maxPerRow: number): number[] {
+  if (count <= 0) return [];
+  const max = Math.max(1, Math.floor(maxPerRow));
+  if (count <= max) return [count];
+  const rows = Math.ceil(count / max);
+  const base = Math.floor(count / rows);
+  const extra = count % rows;
+  return Array.from({ length: rows }, (_, index) => base + (index < extra ? 1 : 0));
+}
+
+function maxTimesPerRow(times: string[], fontSize: number): number {
+  const available = FLYER_WIDTH - 44 - 28;
+  const gap = 8;
+  const separator = Math.max(12, fontSize * 0.72);
+  const widthOf = (time: string) => {
+    if (typeof document === "undefined") return time.length * fontSize * 0.62;
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    if (!context) return time.length * fontSize * 0.62;
+    context.font = `900 ${fontSize}px Inter, sans-serif`;
+    return context.measureText(time).width;
+  };
+  let used = 0;
+  let fit = 0;
+  for (const time of times) {
+    const next = fit === 0 ? widthOf(time) : used + gap + separator + gap + widthOf(time);
+    if (fit > 0 && next > available) break;
+    used = next;
+    fit += 1;
+  }
+  return Math.max(1, fit);
 }
 
 function toFreeSlot(row: SlotRow): FreeSlotInput | null {
@@ -132,45 +163,42 @@ async function readDataUrl(response: Response): Promise<string | null> {
   });
 }
 
+const FLYER_WIDTH = 405;
+const FLYER_HEIGHT = 720;
+const DEFAULT_COURT_PHOTO = "/PCP-cartel-frente.jpeg";
+
 function densityFor(count: number, longest: number) {
-  if (count >= 8) return { title: 34, time: 15, gap: 5, pad: 16, name: 12, cta: 18 };
-  if (count >= 6) return { title: 38, time: 17, gap: 6, pad: 18, name: 13, cta: 20 };
-  if (count >= 4) return { title: 46, time: longest > 6 ? 18 : 22, gap: 8, pad: 20, name: 14, cta: 22 };
-  return { title: 52, time: longest > 8 ? 18 : longest > 5 ? 22 : 28, gap: 10, pad: 22, name: 16, cta: 24 };
+  const lines = Math.max(1, Math.ceil(longest / 4));
+  const crowded = count >= 6 || (count >= 4 && lines >= 2);
+  return {
+    title: crowded ? 36 : 42,
+    time: crowded ? 16 : lines >= 3 ? 18 : lines >= 2 ? 22 : 30,
+    name: crowded ? 15 : 18,
+    cta: crowded ? 18 : 22,
+  };
 }
 
 function TimeLines({ times, fontSize, separator }: { times: string[]; fontSize: number; separator: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const root = ref.current;
-    if (!root) return;
-    const items = Array.from(root.querySelectorAll<HTMLElement>("[data-time]"));
-    const seps = Array.from(root.querySelectorAll<HTMLElement>("[data-sep]"));
-    for (let pass = 0; pass < 4; pass += 1) {
-      let changed = false;
-      seps.forEach((sep, index) => {
-        const previous = items[index];
-        const next = items[index + 1];
-        const sameLine = Boolean(previous && next && Math.abs(previous.offsetTop - next.offsetTop) < 3);
-        const display = sameLine ? "inline-block" : "none";
-        if (sep.style.display !== display) {
-          sep.style.display = display;
-          changed = true;
-        }
-      });
-      if (!changed) break;
-    }
-  }, [times.join("|"), fontSize]);
-
+  const counts = balancedTimeRows(times.length, maxTimesPerRow(times, fontSize));
+  const rows: string[][] = [];
+  let cursor = 0;
+  for (const count of counts) {
+    rows.push(times.slice(cursor, cursor + count));
+    cursor += count;
+  }
   return (
-    <div ref={ref} style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", columnGap: 8, rowGap: 2 }}>
-      {times.map((time, index) => (
-        <span key={`${time}-${index}`} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-          {index > 0 ? (
-            <span data-sep="" style={{ color: separator, fontWeight: 800, fontSize: Math.max(12, fontSize * 0.72), lineHeight: 1 }}>|</span>
-          ) : null}
-          <span data-time="" style={{ fontSize, fontWeight: 900, letterSpacing: "0.01em", lineHeight: 1.15 }}>{time}</span>
-        </span>
+    <div style={{ display: "flex", width: "100%", flexDirection: "column", alignItems: "center", gap: 2 }}>
+      {rows.map((row, rowIndex) => (
+        <div key={rowIndex} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+          {row.map((time, index) => (
+            <span key={`${rowIndex}-${time}-${index}`} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              {index > 0 ? (
+                <span style={{ color: separator, fontWeight: 800, fontSize: Math.max(12, fontSize * 0.72), lineHeight: 1 }}>|</span>
+              ) : null}
+              <span style={{ fontSize, fontWeight: 900, letterSpacing: "0.01em", lineHeight: 1.15 }}>{time}</span>
+            </span>
+          ))}
+        </div>
       ))}
     </div>
   );
@@ -197,8 +225,8 @@ function AvailabilityFlyer({
         position: "relative",
         display: "flex",
         flexDirection: "column",
-        width: 400,
-        minHeight: 711,
+        width: FLYER_WIDTH,
+        height: FLYER_HEIGHT,
         overflow: "hidden",
         color: "#fff",
         background: colors.ink,
@@ -211,77 +239,118 @@ function AvailabilityFlyer({
         style={{
           position: "absolute",
           inset: 0,
-          background: background
-            ? `linear-gradient(180deg, ${colors.veil(0.84)} 0%, ${colors.veil(0.62)} 38%, ${colors.veil(0.88)} 100%)`
-            : `radial-gradient(circle at 100% 0%, ${colors.glow}, transparent 42%), linear-gradient(180deg, ${colors.ink} 0%, ${colors.ink} 100%)`,
+          background: `linear-gradient(180deg, ${colors.veil(0.86)} 0%, ${colors.veil(0.62)} 38%, ${colors.veil(0.78)} 100%)`,
         }}
       />
       <div
         style={{
           position: "absolute",
           inset: 0,
-          backgroundImage: "repeating-linear-gradient(-18deg, transparent, transparent 11px, rgba(255,255,255,0.045) 11px, rgba(255,255,255,0.045) 12px)",
+          backgroundImage: "repeating-linear-gradient(-22deg, transparent, transparent 14px, rgba(255,255,255,0.035) 14px, rgba(255,255,255,0.035) 15px)",
         }}
       />
-      <div style={{ position: "absolute", top: -70, right: -70, width: 120, height: 220, background: colors.accent, transform: "rotate(28deg)" }} />
-      <div style={{ position: "absolute", top: -40, right: 8, width: 14, height: 180, background: colors.lift, transform: "rotate(28deg)" }} />
+      <svg aria-hidden viewBox="0 0 100 100" style={{ position: "absolute", left: 16, bottom: 36, width: 108, height: 108, opacity: 0.55 }}>
+        <circle cx="50" cy="50" r="46" fill={colors.lift} />
+        <path d="M16 40c20 12 48 12 68 0" fill="none" stroke="#fff" strokeWidth="3" />
+        <path d="M16 62c20-12 48-12 68 0" fill="none" stroke="#fff" strokeWidth="3" />
+      </svg>
+      <svg aria-hidden viewBox="0 0 120 170" style={{ position: "absolute", right: -6, bottom: 8, width: 150, height: 210, opacity: 0.42, transform: "rotate(-14deg)" }}>
+        <ellipse cx="60" cy="58" rx="44" ry="52" fill="none" stroke={colors.accent} strokeWidth="8" />
+        <path d="M28 40c16 18 48 18 64 0M28 76c16-16 48-16 64 0" fill="none" stroke={colors.accent} strokeWidth="3" opacity="0.7" />
+        <rect x="52" y="106" width="16" height="52" rx="8" fill={colors.accent} />
+      </svg>
 
-      <div style={{ position: "relative", display: "flex", minHeight: 0, flex: 1, flexDirection: "column", padding: density.pad }}>
+      <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", padding: "16px 22px 14px" }}>
         <header>
-          <h2 style={{ margin: 0, maxWidth: "92%", fontSize: density.title, fontWeight: 900, fontStyle: "italic", lineHeight: 0.86, letterSpacing: "-0.03em", textTransform: "uppercase" }}>
-            Turnos
-            <span style={{ display: "block", color: colors.accent }}>disponibles</span>
+          <h2 style={{ margin: 0, fontSize: density.title, fontWeight: 900, fontStyle: "italic", lineHeight: 0.88, letterSpacing: "-0.04em", textTransform: "uppercase" }}>
+            <span style={{ display: "block", whiteSpace: "nowrap" }}>Turnos</span>
+            <span style={{ display: "block", whiteSpace: "nowrap", color: colors.accent }}>disponibles</span>
           </h2>
+          <div style={{ width: 88, height: 5, marginTop: 6, background: colors.lift, transform: "skewX(-18deg)" }} />
           <p
             style={{
-              margin: "14px 0 0",
+              margin: "8px 0 0",
               width: "fit-content",
               background: colors.lift,
               color: colors.onLift,
-              padding: "7px 16px",
-              fontSize: 13,
+              padding: "4px 12px",
+              fontSize: 12,
               fontWeight: 800,
               letterSpacing: "0.04em",
               textTransform: "uppercase",
-              transform: "skewX(-12deg)",
+              transform: "skewX(-10deg)",
             }}
           >
-            <span style={{ display: "inline-block", transform: "skewX(12deg)" }}>{dateLabel(date)}</span>
+            <span style={{ display: "inline-block", transform: "skewX(10deg)" }}>{dateLabel(date)}</span>
           </p>
         </header>
 
-        <div style={{ display: "flex", minHeight: 0, flex: 1, flexDirection: "column", justifyContent: "center", gap: density.gap, marginTop: 16 }}>
-          {cards.map((card, index) => {
-            const band = index % 2 === 0 ? colors.accent : colors.lift;
-            const onBand = index % 2 === 0 ? colors.onAccent : colors.onLift;
-            return (
-              <section
-                key={card.courtId}
+        <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 18 }}>
+          {cards.map((card) => (
+            <section
+              key={card.courtId}
+              style={{
+                position: "relative",
+                borderRadius: 14,
+                border: `2px solid ${colors.accent}`,
+                background: "rgba(0,0,0,0.62)",
+                padding: "18px 14px 12px",
+              }}
+            >
+              <p
                 style={{
+                  position: "absolute",
+                  top: 0,
+                  left: "50%",
+                  maxWidth: "90%",
+                  minWidth: 92,
+                  margin: 0,
                   overflow: "hidden",
-                  borderRadius: 16,
-                  border: `2px solid ${band}`,
-                  background: "rgba(0,0,0,0.5)",
-                  boxShadow: "0 12px 28px rgba(0,0,0,0.35)",
+                  transform: "translate(-50%, -50%)",
+                  borderRadius: 999,
+                  background: colors.accent,
+                  color: colors.onAccent,
+                  padding: "6px 22px",
+                  fontSize: density.name,
+                  fontWeight: 900,
+                  fontStyle: "italic",
+                  letterSpacing: "0.06em",
+                  lineHeight: 1.15,
+                  textAlign: "center",
+                  textOverflow: "ellipsis",
+                  textTransform: "uppercase",
+                  whiteSpace: "nowrap",
                 }}
               >
-                <p style={{ margin: 0, background: band, color: onBand, padding: "5px 12px", textAlign: "center", fontSize: density.name, fontWeight: 900, fontStyle: "italic", letterSpacing: "0.06em", textTransform: "uppercase" }}>
-                  {card.courtName}
-                </p>
-                <div style={{ padding: "8px 10px 10px" }}>
-                  <TimeLines times={card.times} fontSize={density.time} separator={colors.accent} />
-                </div>
-              </section>
-            );
-          })}
+                {card.courtName}
+              </p>
+              <TimeLines times={card.times} fontSize={density.time} separator={colors.accent} />
+            </section>
+          ))}
         </div>
 
-        <footer style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 14 }}>
-          <div>
+        <footer
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            marginTop: 10,
+            borderRadius: 14,
+            border: "1px solid rgba(255,255,255,0.22)",
+            borderLeft: `4px solid ${colors.accent}`,
+            background: "rgba(0,0,0,0.62)",
+            padding: "8px 12px",
+          }}
+        >
+          <Logo className="h-12 shrink-0" alt="" />
+          <div style={{ minWidth: 0 }}>
             <p style={{ margin: 0, fontSize: density.cta, fontWeight: 900, fontStyle: "italic", lineHeight: 1 }}>¡Reservá tu turno!</p>
-            {contact ? <p style={{ margin: "6px 0 0", color: colors.accent, fontSize: Math.max(14, density.cta - 6), fontWeight: 800 }}>{contact}</p> : null}
+            {contact ? (
+              <p style={{ margin: "4px 0 0", overflow: "hidden", color: colors.accent, fontSize: Math.max(13, density.cta - 6), fontWeight: 800, textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {contact}
+              </p>
+            ) : null}
           </div>
-          <Logo className="h-14 shrink-0" alt="" />
         </footer>
       </div>
     </article>
@@ -304,9 +373,15 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
     staleTime: 60_000,
   });
   const background = useQuery({
-    queryKey: ["club-share-background", club.data?.share_background_url],
-    queryFn: async () => readDataUrl(await fetch("/api/club/share-background-image")),
-    enabled: open && Boolean(club.data?.share_background_url),
+    queryKey: ["club-share-background", club.data?.share_background_url ?? "court"],
+    queryFn: async () => {
+      if (club.data?.share_background_url) {
+        const custom = await readDataUrl(await fetch("/api/club/share-background-image"));
+        if (custom) return custom;
+      }
+      return readDataUrl(await fetch(DEFAULT_COURT_PHOTO));
+    },
+    enabled: open && club.isFetched,
   });
   const courts = useQuery({
     queryKey: ["courts", "active"],
@@ -334,14 +409,15 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
     },
   });
   const colors = paletteOf(club.data);
-  const waiting = day.isLoading || courts.isLoading || club.isLoading || (Boolean(club.data?.share_background_url) && background.isLoading);
+  const waiting = day.isLoading || courts.isLoading || club.isLoading || background.isLoading;
 
   async function copyFlyer(node: HTMLElement) {
     setCopying(true);
     try {
       const dataUrl = await captureShareElementToPng(node, {
         backgroundColor: colors.ink,
-        captureWidth: SHARE_PORTRAIT_CAPTURE_WIDTH,
+        captureWidth: FLYER_WIDTH,
+        captureHeight: FLYER_HEIGHT,
       });
       const image = await new Promise<HTMLImageElement>((resolve, reject) => {
         const next = new Image();
@@ -353,7 +429,7 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
       raw.width = image.width;
       raw.height = image.height;
       raw.getContext("2d")?.drawImage(image, 0, 0);
-      const canvas = scaleCanvasToInstagramStory(raw, colors.ink);
+      const canvas = scaleCanvasToInstagramStory(raw, colors.ink, 0);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((value) => resolve(value), "image/png", 1));
       if (!blob) throw new Error("No se pudo armar la imagen");
       await copyPngBlobToClipboard(blob);
@@ -384,7 +460,7 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
           <DialogHeader>
             <DialogTitle>Turnos para compartir</DialogTitle>
             <DialogDescription>
-              Un flier vertical con los horarios libres de cada cancha. Usa los colores del complejo y, si hay una, la imagen de fondo cargada en Configuración.
+              Un flier vertical con los horarios libres de cada cancha. Usa los colores del complejo y la foto de fondo cargada en Configuración.
             </DialogDescription>
           </DialogHeader>
           <div className="flex items-end gap-2">
