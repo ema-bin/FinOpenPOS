@@ -38,6 +38,16 @@ import { tournamentsService } from "@/services";
 import { RankingPuntuableSection } from "@/components/ranking-puntuable-section";
 import { RegistrationPricingSettingsSection } from "./RegistrationPricingSettingsSection";
 import { usePermissions } from "@/components/permissions-provider";
+import { toast } from "sonner";
+import { isAmericanoFormat } from "@/lib/tournament-format";
+import { suggestedMatchMinutes } from "@/lib/americano/estimate";
+
+type FormatChoice = "standard" | "master" | "americano_individual" | "americano_pairs" | "americano_mixed";
+
+function asFormat(value: string): FormatChoice {
+  if (value === "master" || value === "americano_individual" || value === "americano_pairs" || value === "americano_mixed") return value;
+  return "standard";
+}
 
 export default function TournamentsPage() {
   const { can, loading: permsLoading } = usePermissions();
@@ -48,7 +58,12 @@ export default function TournamentsPage() {
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [isPuntuable, setIsPuntuable] = useState(false);
-  const [format, setFormat] = useState<"standard" | "master">("standard");
+  const [format, setFormat] = useState<FormatChoice>("standard");
+  const [pointsTarget, setPointsTarget] = useState(15);
+  const [startDate, setStartDate] = useState("");
+  const [startTime, setStartTime] = useState("19:00");
+  const [transitionMinutes, setTransitionMinutes] = useState(3);
+  const [selectedCourts, setSelectedCourts] = useState<number[]>([]);
   const [isGrandPrix, setIsGrandPrix] = useState(false);
   const [isSuma13Damas, setIsSuma13Damas] = useState(false);
 
@@ -136,17 +151,25 @@ export default function TournamentsPage() {
       setCreating(true);
       const created = await tournamentsService.create({
         name,
-        start_date: "",
+        start_date: isAmericanoFormat(format) ? startDate : "",
         end_date: "",
         description: null,
         category_id: isSuma13Damas ? (suma13Category?.id ?? null) : (isCategorySpecific ? categoryId ?? null : null),
         is_category_specific: isCategorySpecific && !isSuma13Damas,
         is_suma_13_damas: isSuma13Damas,
-        is_puntuable: format === "master" ? false : isPuntuable,
-        is_grand_prix: format === "master" ? false : isPuntuable && isGrandPrix,
-        ...(format === "master" ? { format: "master" as const } : {}),
-        has_super_tiebreak: hasSuperTiebreak,
-        match_duration: matchDuration,
+        is_puntuable: format === "master" || isAmericanoFormat(format) ? false : isPuntuable,
+        is_grand_prix: format === "master" || isAmericanoFormat(format) ? false : isPuntuable && isGrandPrix,
+        ...(format === "master" || isAmericanoFormat(format) ? { format } : {}),
+        ...(isAmericanoFormat(format)
+          ? {
+              points_target: pointsTarget,
+              start_time: startTime,
+              transition_minutes: transitionMinutes,
+              group_schedule_court_ids: selectedCourts,
+            }
+          : {}),
+        has_super_tiebreak: isAmericanoFormat(format) ? false : hasSuperTiebreak,
+        match_duration: isAmericanoFormat(format) ? suggestedMatchMinutes(pointsTarget) : matchDuration,
         match_duration_quarters_onwards: matchDurationQuarters,
         registration_fee: registrationFee,
         group_slots:
@@ -180,6 +203,7 @@ export default function TournamentsPage() {
       router.push(`/admin/tournaments/${created.id}`);
     } catch (err) {
       console.error(err);
+      toast.error(err instanceof Error ? err.message : "No se pudo crear el torneo.");
     } finally {
       setCreating(false);
     }
@@ -192,7 +216,7 @@ export default function TournamentsPage() {
       setName(full.name);
       setCategoryId(full.category_id ?? null);
       setIsPuntuable(full.is_puntuable ?? false);
-      setFormat(full.format === "master" ? "master" : "standard");
+      setFormat(asFormat(full.format ?? "standard"));
       setIsGrandPrix(full.is_grand_prix ?? false);
       setIsCategorySpecific(full.is_category_specific ?? false);
       setIsSuma13Damas(full.is_suma_13_damas ?? false);
@@ -213,10 +237,10 @@ export default function TournamentsPage() {
       const updated = await tournamentsService.update(tournamentToEdit.id, {
         name: name.trim(),
         category_id: isSuma13Damas ? (suma13Category?.id ?? null) : (isCategorySpecific ? categoryId : null),
-        is_puntuable: format === "master" ? false : isPuntuable,
-        is_grand_prix: format === "master" ? false : isPuntuable && isGrandPrix,
+        is_puntuable: format === "master" || isAmericanoFormat(format) ? false : isPuntuable,
+        is_grand_prix: format === "master" || isAmericanoFormat(format) ? false : isPuntuable && isGrandPrix,
         ...(tournamentToEdit.status === "draft" &&
-        (format === "master" || tournamentToEdit.format === "master")
+        (format === "master" || isAmericanoFormat(format) || tournamentToEdit.format === "master" || isAmericanoFormat(tournamentToEdit.format))
           ? { format }
           : {}),
         is_category_specific: isCategorySpecific && !isSuma13Damas,
@@ -326,6 +350,7 @@ export default function TournamentsPage() {
                   <div className="text-xs text-muted-foreground">
                     {t.category ?? "Sin categoría"} • {tournamentStatusLabel(t.status)}
                     {t.format === "master" ? " • Master" : ""}
+                    {isAmericanoFormat(t.format) ? " • Americano" : ""}
                   </div>
                 </button>
                 {canWrite && t.status === "draft" && (
@@ -377,9 +402,9 @@ export default function TournamentsPage() {
               <Select
                 value={format}
                 onValueChange={(value) => {
-                  const next = value === "master" ? "master" : "standard";
+                  const next = asFormat(value);
                   setFormat(next);
-                  if (next === "master") {
+                  if (next === "master" || isAmericanoFormat(next)) {
                     setIsPuntuable(false);
                     setIsGrandPrix(false);
                   }
@@ -391,15 +416,20 @@ export default function TournamentsPage() {
                 <SelectContent>
                   <SelectItem value="standard">Estándar</SelectItem>
                   <SelectItem value="master">Master (8 parejas, o 6 por excepción)</SelectItem>
+                  <SelectItem value="americano_individual">Americano individual</SelectItem>
+                  <SelectItem value="americano_pairs">Americano de parejas fijas</SelectItem>
+                  <SelectItem value="americano_mixed">Americano mixto</SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
                 {format === "master"
                   ? "2 zonas. Con 8 parejas, todos contra todos. Con 6, cada una juega 2 partidos. Clasifican 2 y juegan semis cruzadas."
-                  : "El formato de siempre."}
+                  : isAmericanoFormat(format)
+                    ? "Evento continuo, a puntos. Todos tienen que estar disponibles durante todo el torneo."
+                    : "El formato de siempre."}
               </p>
             </div>
-            {format !== "master" && (
+            {format !== "master" && !isAmericanoFormat(format) && (
               <>
                 <div className="flex items-center justify-between space-x-2 py-2">
                   <div className="space-y-0.5">
@@ -480,7 +510,28 @@ export default function TournamentsPage() {
                 </Select>
               </div>
             )}
-            <div className="space-y-1">
+            {isAmericanoFormat(format) ? (
+              <div className="grid gap-3 rounded-md border p-3">
+                <label className="grid gap-1 text-sm">
+                  Puntos a alcanzar
+                  <select className="h-9 rounded-md border bg-background px-2" value={pointsTarget} onChange={(event) => setPointsTarget(Number(event.target.value))}>
+                    <option value={11}>11</option>
+                    <option value={15}>15</option>
+                    <option value={21}>21</option>
+                  </select>
+                </label>
+                <label className="grid gap-1 text-sm">
+                  Fecha
+                  <Input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  Hora de inicio
+                  <Input type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} />
+                </label>
+                <p className="text-xs text-muted-foreground">Canchas, cupo y rondas se terminan en la ficha. Duración sugerida del partido: {suggestedMatchMinutes(pointsTarget)} min. Todos tienen que estar disponibles durante todo el torneo.</p>
+              </div>
+            ) : null}
+            {!isAmericanoFormat(format) ? <div className="space-y-1">
               <Label>Fase de grupos (minutos)</Label>
               <Input
                 type="number"
@@ -490,8 +541,8 @@ export default function TournamentsPage() {
                 onChange={(e) => setMatchDuration(Number(e.target.value) || 90)}
                 placeholder="60"
               />
-            </div>
-            <div className="space-y-1">
+            </div> : null}
+            {!isAmericanoFormat(format) ? <div className="space-y-1">
               <Label>Playoffs —todas las rondas— (minutos)</Label>
               <Input
                 type="number"
@@ -504,7 +555,7 @@ export default function TournamentsPage() {
               <p className="text-xs text-muted-foreground">
                 Primera: grupos. Segunda: todos los partidos de playoffs (16avos, octavos, cuartos, etc.).
               </p>
-            </div>
+            </div> : null}
             <div className="space-y-1">
               <Label>Cuota de inscripción</Label>
               <Input
@@ -519,7 +570,7 @@ export default function TournamentsPage() {
                 Monto en la moneda que uses (0 = sin cuota)
               </p>
             </div>
-            <div className="flex items-center justify-between space-x-2 py-2">
+            {!isAmericanoFormat(format) ? <div className="flex items-center justify-between space-x-2 py-2">
               <div className="space-y-0.5">
                 <Label htmlFor="super-tiebreak">Super Tie-Break en 3er set</Label>
                 <p className="text-xs text-muted-foreground">
@@ -531,9 +582,9 @@ export default function TournamentsPage() {
                 checked={hasSuperTiebreak}
                 onCheckedChange={setHasSuperTiebreak}
               />
-            </div>
+            </div> : null}
 
-            <div className="space-y-2 pt-2 border-t">
+            {!isAmericanoFormat(format) ? <div className="space-y-2 pt-2 border-t">
               <Label>Rangos horarios para partidos de zona</Label>
               <p className="text-xs text-muted-foreground">
                 Definí por cada día un rango (ej. 9:00 a 22:00). Se generarán automáticamente slots de {matchDuration} min (duración del partido) dentro de cada rango.
@@ -602,7 +653,7 @@ export default function TournamentsPage() {
                 <PlusIcon className="h-4 w-4 mr-1" />
                 Agregar rango horario
               </Button>
-            </div>
+            </div> : null}
           </div>
           <DialogFooter className="px-6 py-4 border-t shrink-0">
             <Button
@@ -654,9 +705,9 @@ export default function TournamentsPage() {
               <Select
                 value={format}
                 onValueChange={(value) => {
-                  const next = value === "master" ? "master" : "standard";
+                  const next = asFormat(value);
                   setFormat(next);
-                  if (next === "master") {
+                  if (next === "master" || isAmericanoFormat(next)) {
                     setIsPuntuable(false);
                     setIsGrandPrix(false);
                   }
@@ -669,6 +720,9 @@ export default function TournamentsPage() {
                 <SelectContent>
                   <SelectItem value="standard">Estándar</SelectItem>
                   <SelectItem value="master">Master (8 parejas, o 6 por excepción)</SelectItem>
+                  <SelectItem value="americano_individual">Americano individual</SelectItem>
+                  <SelectItem value="americano_pairs">Americano de parejas fijas</SelectItem>
+                  <SelectItem value="americano_mixed">Americano mixto</SelectItem>
                 </SelectContent>
               </Select>
               {tournamentToEdit?.status !== "draft" && (
@@ -677,7 +731,7 @@ export default function TournamentsPage() {
                 </p>
               )}
             </div>
-            {format !== "master" && (
+            {format !== "master" && !isAmericanoFormat(format) && (
               <>
                 <div className="flex items-center justify-between space-x-2 py-2">
                   <div className="space-y-0.5">

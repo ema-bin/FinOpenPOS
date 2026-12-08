@@ -15,7 +15,7 @@ import {
   sortTeamIdsWithZoneHeadFirst,
 } from "@/lib/group-zone-team-order";
 import { buildDefaultGroupOfFourMatchPayloads } from "@/lib/group-of-four-pairings";
-import { isMastersFormat, readTournamentFormat } from "@/lib/tournament-format";
+import { isAmericanoFormat, isMastersFormat, readTournamentFormat } from "@/lib/tournament-format";
 import type { ScheduleConfig } from "@/models/dto/tournament";
 import { assertRequestModule } from "@/lib/clubs/modules";
 
@@ -45,7 +45,14 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    if (isMastersFormat(await readTournamentFormat(supabase, tournamentId))) {
+    const tournamentFormat = await readTournamentFormat(supabase, tournamentId);
+    if (isAmericanoFormat(tournamentFormat)) {
+      return new Response(
+        JSON.stringify({ error: "Un americano no usa zonas. Generá el fixture desde la ficha del torneo." }),
+        { status: 400, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (isMastersFormat(tournamentFormat)) {
       return new Response(
         JSON.stringify({
           error:

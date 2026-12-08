@@ -42,6 +42,8 @@ export const CLUB_SCOPED_TABLES: ReadonlySet<string> = new Set([
   "tournament_groups",
   "tournament_group_teams",
   "tournament_matches",
+  "tournament_entries",
+  "tournament_match_players",
   "tournament_group_standings",
   "tournament_playoffs",
   "player_tournament_points",

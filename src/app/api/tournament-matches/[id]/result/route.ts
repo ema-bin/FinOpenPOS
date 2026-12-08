@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { validateMatchSets, validateSuperTiebreak } from "@/lib/match-validation";
 import { buildMastersStandingsInsertRows } from "@/lib/masters-tournament";
-import { isMastersFormat, readTournamentFormat } from "@/lib/tournament-format";
+import { isAmericanoFormat, isMastersFormat, readTournamentFormat } from "@/lib/tournament-format";
 import {
   buildStandingsInsertRows,
   type StandingsMatchInput,
@@ -89,6 +89,10 @@ export async function POST(req: Request, { params }: RouteParams) {
 
   if (matchError || !match) {
     return NextResponse.json({ error: "Match not found" }, { status: 404 });
+  }
+
+  if (isAmericanoFormat(await readTournamentFormat(supabase, match.tournament_id))) {
+    return NextResponse.json({ error: "Este partido se carga por puntos, no por sets." }, { status: 400 });
   }
 
   const isModification = match && (
@@ -642,6 +646,10 @@ export async function DELETE(req: Request, { params }: RouteParams) {
 
   if (matchError || !match) {
     return NextResponse.json({ error: "Match not found" }, { status: 404 });
+  }
+
+  if (isAmericanoFormat(await readTournamentFormat(supabase, match.tournament_id))) {
+    return NextResponse.json({ error: "Este partido se carga por puntos, no por sets." }, { status: 400 });
   }
 
   // Preparar consultas en paralelo según el tipo de match

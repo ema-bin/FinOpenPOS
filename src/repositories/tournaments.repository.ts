@@ -100,9 +100,27 @@ export class TournamentsRepository extends BaseRepository {
         is_category_specific: input.is_category_specific ?? false,
         is_suma_13_damas: input.is_suma_13_damas ?? false,
         ...(input.format === "master" ? { format: "master" as const } : {}),
+        ...(input.format === "americano_individual" || input.format === "americano_pairs" || input.format === "americano_mixed"
+          ? {
+              format: input.format,
+              is_puntuable: false,
+              is_grand_prix: false,
+              has_super_tiebreak: false,
+              points_target: input.points_target ?? 15,
+              americano_rounds: input.americano_rounds ?? null,
+              transition_minutes: input.transition_minutes ?? 3,
+              start_time: input.start_time ?? null,
+              max_entries: input.max_entries ?? null,
+              americano_duration_custom: input.americano_duration_custom ?? false,
+              group_schedule_court_ids: input.group_schedule_court_ids ?? [],
+            }
+          : {}),
         start_date: input.start_date ?? null,
         end_date: input.end_date ?? null,
-        has_super_tiebreak: input.has_super_tiebreak ?? false,
+        has_super_tiebreak:
+          input.format === "americano_individual" || input.format === "americano_pairs" || input.format === "americano_mixed"
+            ? false
+            : (input.has_super_tiebreak ?? false),
         match_duration: input.match_duration ?? 60,
         match_duration_quarters_onwards:
           input.match_duration_quarters_onwards ?? input.match_duration ?? 60,
@@ -1065,6 +1083,7 @@ export class TournamentMatchesRepository extends BaseRepository {
       .select(
         `
         court_id, start_time, end_time, status,
+        notes,
         tournament:tournament_id (name),
         team1:team1_id (
           display_name,
@@ -1096,7 +1115,8 @@ export class TournamentMatchesRepository extends BaseRepository {
       const tournament = firstOf(row.tournament as { name: string | null } | { name: string | null }[] | null);
       const pair = (team: unknown) => teamLabel(team);
       const teams = [pair(row.team1), pair(row.team2)].filter(Boolean).join(" vs ");
-      const label = [tournament?.name?.trim(), teams].filter(Boolean).join(" · ") || "Partido";
+      const rotating = teams ? "" : String((row as { notes?: string | null }).notes ?? "").trim();
+      const label = [tournament?.name?.trim(), teams || rotating].filter(Boolean).join(" · ") || "Partido";
       return [
         {
           courtId,
