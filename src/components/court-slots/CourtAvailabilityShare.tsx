@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CopyIcon, ImageIcon, Loader2Icon } from "lucide-react";
+import { CopyIcon, ImageIcon, Instagram, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -361,6 +361,8 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(initialDate);
   const [copying, setCopying] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const busy = copying || sharing;
 
   const club = useQuery({
     queryKey: ["club-settings"],
@@ -411,33 +413,66 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
   const colors = paletteOf(club.data);
   const waiting = day.isLoading || courts.isLoading || club.isLoading || background.isLoading;
 
+  async function flyerBlob(node: HTMLElement): Promise<Blob> {
+    const dataUrl = await captureShareElementToPng(node, {
+      backgroundColor: colors.ink,
+      captureWidth: FLYER_WIDTH,
+      captureHeight: FLYER_HEIGHT,
+    });
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const next = new Image();
+      next.onload = () => resolve(next);
+      next.onerror = () => reject(new Error("No se pudo armar la imagen"));
+      next.src = dataUrl;
+    });
+    const raw = document.createElement("canvas");
+    raw.width = image.width;
+    raw.height = image.height;
+    raw.getContext("2d")?.drawImage(image, 0, 0);
+    const canvas = scaleCanvasToInstagramStory(raw, colors.ink, 0);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((value) => resolve(value), "image/png", 1));
+    if (!blob) throw new Error("No se pudo armar la imagen");
+    return blob;
+  }
+
+  function flyerNode(target: HTMLElement): HTMLElement | null {
+    const node = target.closest("[data-flyer-actions]")?.parentElement?.querySelector("article");
+    return node instanceof HTMLElement ? node : null;
+  }
+
   async function copyFlyer(node: HTMLElement) {
     setCopying(true);
     try {
-      const dataUrl = await captureShareElementToPng(node, {
-        backgroundColor: colors.ink,
-        captureWidth: FLYER_WIDTH,
-        captureHeight: FLYER_HEIGHT,
-      });
-      const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const next = new Image();
-        next.onload = () => resolve(next);
-        next.onerror = () => reject(new Error("No se pudo armar la imagen"));
-        next.src = dataUrl;
-      });
-      const raw = document.createElement("canvas");
-      raw.width = image.width;
-      raw.height = image.height;
-      raw.getContext("2d")?.drawImage(image, 0, 0);
-      const canvas = scaleCanvasToInstagramStory(raw, colors.ink, 0);
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((value) => resolve(value), "image/png", 1));
-      if (!blob) throw new Error("No se pudo armar la imagen");
-      await copyPngBlobToClipboard(blob);
+      await copyPngBlobToClipboard(await flyerBlob(node));
       toast.success("Imagen copiada");
     } catch (error) {
       toast.error(error instanceof CopyImageError ? error.message : "No se pudo copiar la imagen");
     } finally {
       setCopying(false);
+    }
+  }
+
+  async function shareOnInstagram(node: HTMLElement) {
+    setSharing(true);
+    try {
+      const blob = await flyerBlob(node);
+      const file = new File([blob], "turnos-disponibles.png", { type: "image/png" });
+      if (typeof navigator.share === "function" && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: "Turnos disponibles" });
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "turnos-disponibles.png";
+      link.click();
+      URL.revokeObjectURL(url);
+      toast.success("Se descargó la imagen. Subila a Instagram desde el teléfono o la compu.");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      toast.error(error instanceof Error ? error.message : "No se pudo compartir la imagen");
+    } finally {
+      setSharing(false);
     }
   }
 
@@ -482,17 +517,31 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
                 background={background.data ?? null}
                 contact={club.data?.reservation_contact ?? null}
               />
-              <Button
-                type="button"
-                disabled={copying}
-                onClick={(event) => {
-                  const node = event.currentTarget.parentElement?.querySelector("article");
-                  if (node instanceof HTMLElement) void copyFlyer(node);
-                }}
-              >
-                {copying ? <Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> : <CopyIcon className="mr-2 h-4 w-4" />}
-                Copiar imagen
-              </Button>
+              <div data-flyer-actions="" className="flex flex-wrap justify-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={(event) => {
+                    const node = flyerNode(event.currentTarget);
+                    if (node) void copyFlyer(node);
+                  }}
+                >
+                  {copying ? <Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> : <CopyIcon className="mr-2 h-4 w-4" />}
+                  Copiar imagen
+                </Button>
+                <Button
+                  type="button"
+                  disabled={busy}
+                  onClick={(event) => {
+                    const node = flyerNode(event.currentTarget);
+                    if (node) void shareOnInstagram(node);
+                  }}
+                >
+                  {sharing ? <Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> : <Instagram className="mr-2 h-4 w-4" />}
+                  Compartir en Instagram
+                </Button>
+              </div>
             </div>
           )}
         </DialogContent>

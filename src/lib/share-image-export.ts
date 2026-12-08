@@ -91,11 +91,10 @@ export async function captureShareElementToPng(
   const { toPng } = await import("html-to-image");
   const excludeAttr = options.excludeAttribute ?? "data-share-capture-exclude";
 
-  const width = Math.max(
-    options.captureWidth ?? 0,
-    element.scrollWidth,
-    element.offsetWidth,
-  );
+  const lockSize = options.captureWidth != null && options.captureHeight != null;
+  const width = lockSize
+    ? options.captureWidth!
+    : Math.max(options.captureWidth ?? 0, element.scrollWidth, element.offsetWidth);
   const height = options.captureHeight ?? element.scrollHeight;
 
   return toPng(element, {
