@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { suggestedMatchMinutes } from "@/lib/americano/estimate";
+import { americanoFinishError } from "@/lib/americano/standings";
 import type { AmericanoBoard, AmericanoView } from "@/lib/americano/types";
 import { AmericanoBoardView } from "@/components/americano/board";
 import { CastScreenButton } from "@/components/cast-screen";
@@ -93,6 +94,8 @@ export default function AmericanoPanel({ tournamentId, name, canWrite }: { tourn
       }
       toast.success(ok);
       refresh();
+    }).catch((error) => {
+      toast.error(error instanceof Error ? error.message : "No se pudo completar.");
     });
 
   if (view.isLoading) return <p className="text-sm text-muted-foreground">Cargando americano…</p>;
@@ -102,6 +105,16 @@ export default function AmericanoPanel({ tournamentId, name, canWrite }: { tourn
   const data = view.data;
   const draft = data.status === "draft";
   const playing = data.status === "in_progress";
+  const finishError = playing
+    ? americanoFinishError(data.pointsTarget, data.matches.map((match) => ({
+      courtName: match.courtName,
+      start: match.start,
+      side1: match.side1.names.join(" / "),
+      side2: match.side2.names.join(" / "),
+      points1: match.points1,
+      points2: match.points2,
+    })))
+    : null;
 
   return (
     <div className={screen ? "fixed inset-0 z-50 overflow-hidden" : "grid gap-4"}>
@@ -123,9 +136,10 @@ export default function AmericanoPanel({ tournamentId, name, canWrite }: { tourn
               <Button type="button" variant="secondary" onClick={() => void mutateView(`/api/tournaments/${tournamentId}/americano/start`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }, "Torneo iniciado.")}>Iniciar torneo</Button>
             ) : null}
             {canWrite && playing ? (
-              <Button type="button" variant="secondary" onClick={() => void mutateView(`/api/tournaments/${tournamentId}/americano/finish`, { method: "POST" }, "Torneo finalizado.")}>Finalizar torneo</Button>
+              <Button type="button" variant="secondary" disabled={finishError != null} onClick={() => void mutateView(`/api/tournaments/${tournamentId}/americano/finish`, { method: "POST" }, "Torneo finalizado.")}>Finalizar torneo</Button>
             ) : null}
           </div>
+          {finishError ? <p className="text-sm text-amber-700">{finishError}</p> : null}
           {data.stale ? <p className="text-sm text-amber-700">La inscripción cambió después del fixture. Hay que generarlo de nuevo antes de iniciar.</p> : null}
           {data.warnings.map((warning) => <p key={warning} className="text-sm text-amber-700">{warning}</p>)}
           {canWrite && draft ? (

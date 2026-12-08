@@ -5,6 +5,38 @@ export function validatePointsTarget(value: number): string | null {
   return null;
 }
 
+export type FinishCheckMatch = {
+  courtName: string | null;
+  start: string | null;
+  side1: string;
+  side2: string;
+  points1: number | null;
+  points2: number | null;
+};
+
+function finishMatchLabel(match: FinishCheckMatch): string {
+  const when = [match.courtName, match.start].filter((part) => part).join(" ");
+  const sides = `${match.side1} vs ${match.side2}`;
+  return when ? `${when}, ${sides}` : sides;
+}
+
+/** null si se puede cerrar. Si no, el motivo: partidos sin resultado o resultados que no llegan a la meta. */
+export function americanoFinishError(pointsTarget: number, matches: FinishCheckMatch[]): string | null {
+  if (matches.length === 0) return "No hay partidos cargados. Generá el fixture antes de finalizar.";
+  const pending = matches.filter((match) => match.points1 == null || match.points2 == null);
+  if (pending.length > 0) {
+    const listed = pending.slice(0, 3).map(finishMatchLabel).join("; ");
+    const rest = pending.length > 3 ? ` y ${pending.length - 3} más` : "";
+    const noun = pending.length === 1 ? "partido" : "partidos";
+    return `Faltan resultados en ${pending.length} ${noun}: ${listed}${rest}.`;
+  }
+  for (const match of matches) {
+    const scoreError = validateAmericanoScore(pointsTarget, match.points1 ?? -1, match.points2 ?? -1);
+    if (scoreError) return `${finishMatchLabel(match)}: ${scoreError}`;
+  }
+  return null;
+}
+
 /** El partido termina cuando una pareja llega a la meta y la otra queda por debajo. Sin empates ni diferencia mínima. */
 export function validateAmericanoScore(target: number, home: number, away: number): string | null {
   const targetError = validatePointsTarget(target);

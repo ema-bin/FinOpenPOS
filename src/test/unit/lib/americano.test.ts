@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { durationMinutes, formatDuration, suggestedMatchMinutes } from "@/lib/americano/estimate";
 import { analyzeFixture, findCourtConflicts, generateFixture, scheduleMatches } from "@/lib/americano/fixture";
-import { standingsFromScores, validateAmericanoScore } from "@/lib/americano/standings";
+import { americanoFinishError, standingsFromScores, validateAmericanoScore } from "@/lib/americano/standings";
 import type { FixedPair } from "@/lib/americano/types";
 
 const players = (count: number) => Array.from({ length: count }, (_, index) => index + 1);
@@ -201,6 +201,16 @@ describe("puntuación y duración", () => {
     expect(validateAmericanoScore(15, 12, 10)).toMatch(/llegar/);
     expect(validateAmericanoScore(15, 16, 12)).toMatch(/superar/);
     expect(validateAmericanoScore(18, 18, 7)).toBeNull();
+  });
+
+  it("no deja finalizar si falta un resultado o no llega a la meta", () => {
+    const played = { courtName: "C1", start: "19:52", side1: "Ana / Bea", side2: "Caro / Dani", points1: 11, points2: 7 };
+    const pending = { ...played, start: "20:05", points1: null, points2: null };
+    expect(americanoFinishError(11, [])).toMatch(/fixture/i);
+    expect(americanoFinishError(11, [played])).toBeNull();
+    expect(americanoFinishError(11, [played, pending])).toMatch(/Faltan resultados en 1 partido/);
+    expect(americanoFinishError(11, [played, pending])).toMatch(/C1 20:05/);
+    expect(americanoFinishError(11, [{ ...played, points1: 9, points2: 8 }])).toMatch(/llegar/);
   });
 
   it("suma los puntos a cada jugador y no duplica al recalcular", () => {

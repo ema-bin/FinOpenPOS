@@ -8,7 +8,7 @@ import {
   scheduleMatches,
   validateManualMatch,
 } from "@/lib/americano/fixture";
-import { standingsFromScores, validateAmericanoScore, validatePointsTarget } from "@/lib/americano/standings";
+import { americanoFinishError, standingsFromScores, validateAmericanoScore, validatePointsTarget } from "@/lib/americano/standings";
 import type {
   AmericanoBoard,
   AmericanoEntrant,
@@ -377,9 +377,18 @@ export async function startAmericano(supabase: SupabaseClient, tournamentId: num
 export async function finishAmericano(supabase: SupabaseClient, tournamentId: number): Promise<void> {
   const view = await loadAmericanoView(supabase, tournamentId);
   if (view.status !== "in_progress") throw new Error("El torneo no está en juego.");
-  if (view.matches.some((match) => match.points1 == null || match.points2 == null)) {
-    throw new Error("Todavía hay partidos sin resultado.");
-  }
+  const blocked = americanoFinishError(
+    view.pointsTarget,
+    view.matches.map((match) => ({
+      courtName: match.courtName,
+      start: match.start,
+      side1: match.side1.names.join(" / "),
+      side2: match.side2.names.join(" / "),
+      points1: match.points1,
+      points2: match.points2,
+    })),
+  );
+  if (blocked) throw new Error(blocked);
   const { error } = await supabase.from("tournaments").update({ status: "finished" }).eq("id", tournamentId);
   if (error) throw new Error(error.message);
 }
