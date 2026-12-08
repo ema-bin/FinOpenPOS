@@ -1,4 +1,3 @@
-import { SupabaseClient } from "@supabase/supabase-js";
 import { BaseRepository } from "./base-repository";
 import type {
   Tournament,
@@ -159,6 +158,18 @@ export class TournamentsRepository extends BaseRepository {
     }
 
     return data as Tournament;
+  }
+
+  /** Deja el torneo en cancelado. No borra inscripciones, partidos ni resultados. */
+  async cancel(tournamentId: number): Promise<void> {
+    const existing = await this.findById(tournamentId);
+    if (!existing) throw new Error("Not found");
+    if (existing.status === "cancelled") throw new Error("El torneo ya está cancelado.");
+    const { error } = await this.supabase
+      .from("tournaments")
+      .update({ status: "cancelled" })
+      .eq("id", tournamentId);
+    if (error) throw new Error(`No se pudo cancelar el torneo: ${error.message}`);
   }
 }
 

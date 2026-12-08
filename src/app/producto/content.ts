@@ -258,9 +258,9 @@ export const MODULES: ProductModule[] = [
     name: "Roles y permisos",
     icon: ShieldCheckIcon,
     benefit: "Cada persona de tu equipo ve y hace solo lo que le corresponde.",
-    summary: "Roles a medida con 22 permisos de lectura o escritura.",
+    summary: "Roles a medida con 24 permisos de lectura o escritura.",
     features: [
-      "22 permisos con nivel de lectura o escritura",
+      "24 permisos con nivel de lectura o escritura",
       "Roles a medida: encargado, cajero, profesor o los que necesites",
       "Descuentos y anulaciones con un permiso aparte",
       "Cada usuario entra directo a su sección",

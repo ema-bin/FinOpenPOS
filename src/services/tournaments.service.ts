@@ -80,6 +80,17 @@ class TournamentsService {
     }
   }
 
+  async cancel(id: number): Promise<void> {
+    const response = await fetch(`${this.baseUrl}/${id}`, { method: "DELETE" });
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        throw new Error("No tenés permiso para esto.");
+      }
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.error || "No se pudo cancelar el torneo.");
+    }
+  }
+
   async getById(id: number): Promise<TournamentDTO> {
     const response = await fetch(`${this.baseUrl}/${id}`);
     if (!response.ok) {

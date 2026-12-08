@@ -25,6 +25,7 @@ export const PERMISSIONS = {
   "packs.credits": { label: "Ver créditos", group: "Packs", mode: "both" },
   "classes.manage": { label: "Clases", group: "Clases", mode: "both" },
   "tournaments.manage": { label: "Torneos", group: "Torneos", mode: "both" },
+  "tournaments.delete": { label: "Cancelar torneos", group: "Torneos", mode: "write" },
   "players.manage": { label: "Pantalla de clientes (editar y borrar)", group: "Clientes", mode: "both" },
   "advertisements.manage": { label: "Publicidades", group: "Publicidades", mode: "both" },
   "signage.manage": { label: "Cartelería", group: "Cartelería", mode: "both" },

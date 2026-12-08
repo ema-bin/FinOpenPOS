@@ -18,10 +18,11 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Loader2Icon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { BanIcon, Loader2Icon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -52,6 +53,9 @@ function asFormat(value: string): FormatChoice {
 export default function TournamentsPage() {
   const { can, loading: permsLoading } = usePermissions();
   const canWrite = !permsLoading && can("tournaments.manage");
+  const canDelete = !permsLoading && can("tournaments.delete");
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [tournamentToCancel, setTournamentToCancel] = useState<TournamentListItem | null>(null);
   const [tournaments, setTournaments] = useState<TournamentListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -353,21 +357,39 @@ export default function TournamentsPage() {
                     {isAmericanoFormat(t.format) ? " • Americano" : ""}
                   </div>
                 </button>
-                {canWrite && t.status === "draft" && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="shrink-0 h-8 w-8 opacity-70 hover:opacity-100"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openEditDialog(t);
-                    }}
-                    aria-label="Editar torneo"
-                  >
-                    <PencilIcon className="h-4 w-4" />
-                  </Button>
-                )}
+                <div className="flex shrink-0 items-center">
+                  {canWrite && t.status === "draft" && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 opacity-70 hover:opacity-100"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEditDialog(t);
+                      }}
+                      aria-label="Editar torneo"
+                    >
+                      <PencilIcon className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {canDelete && t.status !== "cancelled" ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-destructive opacity-70 hover:text-destructive hover:opacity-100"
+                      disabled={deletingId === t.id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setTournamentToCancel(t);
+                      }}
+                      aria-label="Cancelar torneo"
+                    >
+                      <BanIcon className="h-4 w-4" />
+                    </Button>
+                  ) : null}
+                </div>
               </div>
             ))}
           </div>
@@ -874,6 +896,60 @@ export default function TournamentsPage() {
                 <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
               )}
               Guardar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={tournamentToCancel != null}
+        onOpenChange={(open) => {
+          if (!open && deletingId == null) setTournamentToCancel(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirmar cancelación</DialogTitle>
+            <DialogDescription>
+              El torneo {tournamentToCancel?.name} pasa a cancelado. Se conservan las inscripciones, los partidos y los resultados.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setTournamentToCancel(null)}
+              disabled={deletingId != null}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deletingId != null}
+              onClick={() => {
+                if (!tournamentToCancel) return;
+                const target = tournamentToCancel;
+                setDeletingId(target.id);
+                void tournamentsService.cancel(target.id).then(() => {
+                  setTournaments((current) =>
+                    statusFilter === "all" || statusFilter === "cancelled"
+                      ? current.map((item) => item.id === target.id ? { ...item, status: "cancelled" } : item)
+                      : current.filter((item) => item.id !== target.id)
+                  );
+                  setTournamentToCancel(null);
+                  toast.success("Torneo cancelado.");
+                }).catch((error) => {
+                  toast.error(error instanceof Error ? error.message : "No se pudo cancelar el torneo.");
+                }).finally(() => setDeletingId(null));
+              }}
+            >
+              {deletingId != null ? (
+                <>
+                  <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
+                  Cancelando...
+                </>
+              ) : (
+                "Confirmar"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
