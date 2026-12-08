@@ -201,6 +201,15 @@ describe("páginas por rol", () => {
     expect(canApi(soloLectura, "/api/orders/1", "PATCH")).toBe(false);
   });
 
+  it("eliminar un torneo pide el permiso de eliminación", () => {
+    const manage = grants(["tournaments.manage"]);
+    const erase = grants(["tournaments.delete"]);
+    expect(canApi(manage, "/api/tournaments/1", "DELETE")).toBe(false);
+    expect(canApi(manage, "/api/tournaments/1", "PATCH")).toBe(true);
+    expect(canApi(erase, "/api/tournaments/1", "DELETE")).toBe(true);
+    expect(canApi(erase, "/api/tournaments/1", "GET")).toBe(false);
+  });
+
   it("firstAllowedPage elige la primera sección permitida", () => {
     expect(firstAllowedPage(CAJERO)).toBe("/admin");
     expect(firstAllowedPage(["tournaments.manage"])).toBe("/admin/tournaments");

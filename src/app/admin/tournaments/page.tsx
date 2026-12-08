@@ -52,6 +52,8 @@ function asFormat(value: string): FormatChoice {
 export default function TournamentsPage() {
   const { can, loading: permsLoading } = usePermissions();
   const canWrite = !permsLoading && can("tournaments.manage");
+  const canDelete = !permsLoading && can("tournaments.delete");
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [tournaments, setTournaments] = useState<TournamentListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -353,21 +355,46 @@ export default function TournamentsPage() {
                     {isAmericanoFormat(t.format) ? " • Americano" : ""}
                   </div>
                 </button>
-                {canWrite && t.status === "draft" && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="shrink-0 h-8 w-8 opacity-70 hover:opacity-100"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openEditDialog(t);
-                    }}
-                    aria-label="Editar torneo"
-                  >
-                    <PencilIcon className="h-4 w-4" />
-                  </Button>
-                )}
+                <div className="flex shrink-0 items-center">
+                  {canWrite && t.status === "draft" && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 opacity-70 hover:opacity-100"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEditDialog(t);
+                      }}
+                      aria-label="Editar torneo"
+                    >
+                      <PencilIcon className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {canDelete ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-destructive opacity-70 hover:text-destructive hover:opacity-100"
+                      disabled={deletingId === t.id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!window.confirm(`¿Eliminar el torneo "${t.name}"? No se puede deshacer.`)) return;
+                        setDeletingId(t.id);
+                        void tournamentsService.delete(t.id).then(() => {
+                          setTournaments((current) => current.filter((item) => item.id !== t.id));
+                          toast.success("Torneo eliminado.");
+                        }).catch((error) => {
+                          toast.error(error instanceof Error ? error.message : "No se pudo eliminar el torneo.");
+                        }).finally(() => setDeletingId(null));
+                      }}
+                      aria-label="Eliminar torneo"
+                    >
+                      <Trash2Icon className="h-4 w-4" />
+                    </Button>
+                  ) : null}
+                </div>
               </div>
             ))}
           </div>

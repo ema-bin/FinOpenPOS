@@ -160,6 +160,78 @@ export class TournamentsRepository extends BaseRepository {
 
     return data as Tournament;
   }
+
+  /**
+   * Borra el torneo y lo que cuelga de él. Los partidos referencian parejas
+   * sin ON DELETE CASCADE, así que se borran antes que las parejas.
+   */
+  async remove(tournamentId: number): Promise<void> {
+    const { data: matches, error: matchesError } = await this.supabase
+      .from("tournament_matches")
+      .select("id")
+      .eq("tournament_id", tournamentId);
+    if (matchesError) throw new Error(`No se pudo eliminar el torneo: ${matchesError.message}`);
+    const matchIds = (matches ?? []).map((match) => Number(match.id)).filter((id) => Number.isInteger(id));
+
+    const { data: groups, error: groupsError } = await this.supabase
+      .from("tournament_groups")
+      .select("id")
+      .eq("tournament_id", tournamentId);
+    if (groupsError) throw new Error(`No se pudo eliminar el torneo: ${groupsError.message}`);
+    const groupIds = (groups ?? []).map((group) => Number(group.id)).filter((id) => Number.isInteger(id));
+
+    const { data: teams, error: teamsError } = await this.supabase
+      .from("tournament_teams")
+      .select("id")
+      .eq("tournament_id", tournamentId);
+    if (teamsError) throw new Error(`No se pudo eliminar el torneo: ${teamsError.message}`);
+    const teamIds = (teams ?? []).map((team) => Number(team.id)).filter((id) => Number.isInteger(id));
+
+    if (matchIds.length > 0) await deleteWhereIn(this.supabase, "tournament_match_players", "match_id", matchIds);
+    await deleteWhereEq(this.supabase, "tournament_playoffs", "tournament_id", tournamentId);
+    await deleteWhereEq(this.supabase, "tournament_matches", "tournament_id", tournamentId);
+    if (groupIds.length > 0) {
+      await deleteWhereIn(this.supabase, "tournament_group_standings", "tournament_group_id", groupIds);
+      await deleteWhereIn(this.supabase, "tournament_group_teams", "tournament_group_id", groupIds);
+    }
+    await deleteWhereEq(this.supabase, "tournament_groups", "tournament_id", tournamentId);
+    if (teamIds.length > 0) {
+      await deleteWhereIn(this.supabase, "tournament_team_schedule_restrictions", "tournament_team_id", teamIds);
+    }
+    await deleteWhereEq(this.supabase, "tournament_registration_payments", "tournament_id", tournamentId);
+    await deleteWhereEq(this.supabase, "tournament_teams", "tournament_id", tournamentId);
+    await deleteWhereEq(this.supabase, "tournament_entries", "tournament_id", tournamentId);
+    await deleteWhereEq(this.supabase, "tournament_group_slots", "tournament_id", tournamentId);
+    await deleteWhereEq(this.supabase, "player_tournament_points", "tournament_id", tournamentId);
+    await deleteWhereEq(this.supabase, "tournament_registration_notified", "tournament_id", tournamentId);
+
+    const { error } = await this.supabase.from("tournaments").delete().eq("id", tournamentId);
+    if (error) throw new Error(`No se pudo eliminar el torneo: ${error.message}`);
+  }
+}
+
+function isMissingRelation(error: { code?: string; message?: string }): boolean {
+  return error.code === "42P01" || error.code === "PGRST205";
+}
+
+async function deleteWhereEq(
+  supabase: SupabaseClient,
+  table: string,
+  column: string,
+  value: number
+): Promise<void> {
+  const { error } = await supabase.from(table).delete().eq(column, value);
+  if (error && !isMissingRelation(error)) throw new Error(`No se pudo eliminar el torneo: ${error.message}`);
+}
+
+async function deleteWhereIn(
+  supabase: SupabaseClient,
+  table: string,
+  column: string,
+  values: number[]
+): Promise<void> {
+  const { error } = await supabase.from(table).delete().in(column, values);
+  if (error && !isMissingRelation(error)) throw new Error(`No se pudo eliminar el torneo: ${error.message}`);
 }
 
 export class TournamentGroupSlotsRepository extends BaseRepository {

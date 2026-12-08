@@ -231,8 +231,10 @@ export default function RolesPage() {
                               onChange={(e) => setChoice(permission, e.target.value as GrantChoice)}
                             >
                               <option value="none">Sin acceso</option>
-                              <option value="read">Lectura</option>
-                              <option value="write">Escritura</option>
+                              {meta.mode !== "write" ? <option value="read">Lectura</option> : null}
+                              {meta.mode !== "read" ? (
+                                <option value="write">{meta.mode === "write" ? "Permitido" : "Escritura"}</option>
+                              ) : null}
                             </select>
                           </div>
                         );

@@ -318,7 +318,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   },
   "/api/registration-pricing-settings": crud("tournaments.manage"),
   "/api/tournaments": crud("tournaments.manage"),
-  "/api/tournaments/[id]": crud("tournaments.manage"),
+  "/api/tournaments/[id]": { ...crud("tournaments.manage"), DELETE: write("tournaments.delete") },
   "/api/tournaments/[id]/americano": crud("tournaments.manage"),
   "/api/tournaments/[id]/americano/entries": crud("tournaments.manage"),
   "/api/tournaments/[id]/americano/fixture": crud("tournaments.manage"),

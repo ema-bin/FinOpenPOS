@@ -111,3 +111,29 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     );
   }
 }
+
+export async function DELETE(_req: Request, { params }: RouteParams) {
+  await assertRequestModule();
+  try {
+    const repos = await createRepositories();
+    const id = Number(params.id);
+    if (Number.isNaN(id)) {
+      return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+    }
+    const existing = await repos.tournaments.findById(id);
+    if (!existing) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    await repos.tournaments.remove(id);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    if (error instanceof Error && error.message === "Unauthorized") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    console.error("DELETE /tournaments/:id error:", error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "No se pudo eliminar el torneo." },
+      { status: 500 }
+    );
+  }
+}

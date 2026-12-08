@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { usePermissions } from "@/components/permissions-provider";
@@ -48,8 +48,11 @@ async function fetchTournament(id: number): Promise<TournamentDTO> {
 
 export default function TournamentDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const { can, loading: permsLoading } = usePermissions();
   const canWrite = !permsLoading && can("tournaments.manage");
+  const canDelete = !permsLoading && can("tournaments.delete");
+  const [deleting, setDeleting] = useState(false);
   const id = Number(params?.id);
   const [activeTab, setActiveTab] = useState<string>("teams");
   const [durationDialogOpen, setDurationDialogOpen] = useState(false);
@@ -138,6 +141,29 @@ export default function TournamentDetailPage() {
               {tournamentStatusLabel(tournament.status)}
             </span>
           </CardTitle>
+          <div className="flex flex-wrap gap-2">
+          {canDelete ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="text-destructive hover:text-destructive"
+              disabled={deleting}
+              onClick={() => {
+                if (!window.confirm(`¿Eliminar el torneo "${tournament.name}"? No se puede deshacer.`)) return;
+                setDeleting(true);
+                void tournamentsService.delete(tournament.id).then(() => {
+                  toast.success("Torneo eliminado.");
+                  router.push("/admin/tournaments");
+                }).catch((error) => {
+                  setDeleting(false);
+                  toast.error(error instanceof Error ? error.message : "No se pudo eliminar el torneo.");
+                });
+              }}
+            >
+              Eliminar torneo
+            </Button>
+          ) : null}
           {canWrite && !isAmericanoFormat(tournament.format) ? <Button
             type="button"
             variant="outline"
@@ -154,6 +180,7 @@ export default function TournamentDetailPage() {
             Duración: {tournament.match_duration ?? 60} /{" "}
             {tournament.match_duration_quarters_onwards ?? tournament.match_duration ?? 60} min
           </Button> : null}
+          </div>
         </div>
       </CardHeader>
       <CardContent className="p-0 pt-2">
