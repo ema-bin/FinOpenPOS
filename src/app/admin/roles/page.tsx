@@ -232,9 +232,7 @@ export default function RolesPage() {
                             >
                               <option value="none">Sin acceso</option>
                               {meta.mode !== "write" ? <option value="read">Lectura</option> : null}
-                              {meta.mode !== "read" ? (
-                                <option value="write">{meta.mode === "write" ? "Permitido" : "Escritura"}</option>
-                              ) : null}
+                              <option value="write">{meta.mode === "write" ? "Permitido" : "Escritura"}</option>
                             </select>
                           </div>
                         );
