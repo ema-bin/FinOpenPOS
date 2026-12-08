@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { suggestedMatchMinutes } from "@/lib/americano/estimate";
-import type { AmericanoView } from "@/lib/americano/types";
+import type { AmericanoBoard, AmericanoView } from "@/lib/americano/types";
+import { AmericanoBoardView } from "@/components/americano/board";
+import { CastScreenButton } from "@/components/cast-screen";
 import { playersService } from "@/services";
 import type { PlayerDTO } from "@/models/dto/player";
 import { toast } from "sonner";
@@ -18,7 +20,29 @@ async function loadView(id: number): Promise<AmericanoView> {
   return body;
 }
 
-export default function AmericanoPanel({ tournamentId, canWrite }: { tournamentId: number; canWrite: boolean }) {
+function toBoard(data: AmericanoView, name: string): AmericanoBoard {
+  return {
+    name,
+    formatLabel: data.formatLabel,
+    pointsTarget: data.pointsTarget,
+    upcoming: data.matches
+      .filter((match) => match.points1 == null)
+      .slice(0, 4)
+      .map((match) => ({
+        courtName: match.courtName ?? "Cancha",
+        start: match.start ?? "",
+        side1: match.side1.names.join(" / "),
+        side2: match.side2.names.join(" / "),
+      })),
+    standings: data.standings.slice(0, 8).map((row) => ({
+      position: row.position,
+      name: row.name,
+      pointsFor: row.pointsFor,
+    })),
+  };
+}
+
+export default function AmericanoPanel({ tournamentId, name, canWrite }: { tournamentId: number; name: string; canWrite: boolean }) {
   const queryClient = useQueryClient();
   const view = useQuery({ queryKey: ["americano", tournamentId], queryFn: () => loadView(tournamentId) });
   const players = useQuery({ queryKey: ["players"], queryFn: () => playersService.getAll() as Promise<PlayerDTO[]> });
@@ -80,14 +104,18 @@ export default function AmericanoPanel({ tournamentId, canWrite }: { tournamentI
   const playing = data.status === "in_progress";
 
   return (
-    <div className={screen ? "fixed inset-0 z-50 overflow-auto bg-[#101010] p-8 text-white" : "grid gap-4"}>
+    <div className={screen ? "fixed inset-0 z-50 overflow-hidden" : "grid gap-4"}>
       {screen ? (
-        <ScreenBoard data={data} onClose={() => setScreen(false)} />
+        <AmericanoBoardView
+          board={toBoard(data, name)}
+          corner={<Button type="button" variant="outline" onClick={() => setScreen(false)}>Cerrar</Button>}
+        />
       ) : (
         <>
           <Summary data={data} />
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={() => setScreen(true)}>Vista para pantalla</Button>
+            <CastScreenButton storageKey={`americano-cast:${tournamentId}`} path={`/tv/americano/${tournamentId}`} />
             {canWrite && draft ? (
               <Button type="button" onClick={() => void mutateView(`/api/tournaments/${tournamentId}/americano/fixture`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }, "Fixture generado.")}>Generar fixture</Button>
             ) : null}
@@ -467,33 +495,3 @@ function Standings({ data }: { data: AmericanoView }) {
   );
 }
 
-function ScreenBoard({ data, onClose }: { data: AmericanoView; onClose: () => void }) {
-  const live = data.matches.filter((match) => match.points1 == null).slice(0, 4);
-  return (
-    <div className="grid gap-8">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-2xl text-orange-500">{data.formatLabel}</p>
-          <h2 className="text-5xl font-black uppercase">A {data.pointsTarget}</h2>
-        </div>
-        <Button type="button" variant="outline" onClick={onClose}>Cerrar</Button>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div>
-          <h3 className="mb-3 text-3xl font-bold">Próximos</h3>
-          {live.map((match, index) => (
-            <p key={`${match.round}-${index}`} className="mb-3 text-3xl leading-tight">
-              {match.courtName ?? "Cancha"} · {match.start} · {match.side1.names.join(" / ")} vs {match.side2.names.join(" / ")}
-            </p>
-          ))}
-        </div>
-        <div>
-          <h3 className="mb-3 text-3xl font-bold">Clasificación</h3>
-          {data.standings.slice(0, 8).map((row) => (
-            <p key={row.id} className="text-3xl">{row.position}. {row.name} · {row.pointsFor}</p>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}

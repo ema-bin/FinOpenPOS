@@ -130,6 +130,14 @@ export type AmericanoView = {
   availabilityNote: string;
 };
 
+export type AmericanoBoard = {
+  name: string;
+  formatLabel: string;
+  pointsTarget: number;
+  upcoming: Array<{ courtName: string; start: string; side1: string; side2: string }>;
+  standings: Array<{ position: number; name: string; pointsFor: number }>;
+};
+
 export type QualityReport = {
   matchesPerParticipant: Record<number, number>;
   byesPerParticipant: Record<number, number>;

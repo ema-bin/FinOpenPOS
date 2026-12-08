@@ -10,6 +10,7 @@ import {
 } from "@/lib/americano/fixture";
 import { standingsFromScores, validateAmericanoScore, validatePointsTarget } from "@/lib/americano/standings";
 import type {
+  AmericanoBoard,
   AmericanoEntrant,
   AmericanoFormat,
   AmericanoMatchView,
@@ -149,6 +150,29 @@ export async function loadAmericanoView(supabase: SupabaseClient, tournamentId: 
     standingsWomen: format === "americano_mixed" ? named(standingsFromScores(women.map((entrant) => entrant.id), scores)) : [],
     quality,
     availabilityNote: "Todos los participantes deberán estar disponibles durante la totalidad del torneo.",
+  };
+}
+
+export async function loadAmericanoBoard(supabase: SupabaseClient, tournamentId: number, name: string): Promise<AmericanoBoard> {
+  const view = await loadAmericanoView(supabase, tournamentId);
+  return {
+    name,
+    formatLabel: view.formatLabel,
+    pointsTarget: view.pointsTarget,
+    upcoming: view.matches
+      .filter((match) => match.points1 == null)
+      .slice(0, 4)
+      .map((match) => ({
+        courtName: match.courtName ?? "Cancha",
+        start: match.start ?? "",
+        side1: match.side1.names.join(" / "),
+        side2: match.side2.names.join(" / "),
+      })),
+    standings: view.standings.slice(0, 8).map((row) => ({
+      position: row.position,
+      name: row.name,
+      pointsFor: row.pointsFor,
+    })),
   };
 }
 

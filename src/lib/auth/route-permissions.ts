@@ -303,6 +303,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/signage/schedules": { GET: read("signage.manage"), POST: write("signage.manage") },
   "/api/signage/schedules/[id]": { PATCH: write("signage.manage"), DELETE: write("signage.manage") },
   "/api/signage/play/[token]": { GET: PUBLIC },
+  "/api/tv/americano/[id]": { GET: PUBLIC },
 
   // Mensajes de WhatsApp (invitaciones de torneo; recordatorios de deuda a futuro)
   "/api/whatsapp-message-templates": crud("tournaments.manage", "sales.operate"),

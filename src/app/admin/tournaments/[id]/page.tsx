@@ -158,7 +158,7 @@ export default function TournamentDetailPage() {
       </CardHeader>
       <CardContent className="p-0 pt-2">
         {isAmericanoFormat(tournament.format) ? (
-          <AmericanoPanel tournamentId={tournament.id} canWrite={canWrite} />
+          <AmericanoPanel tournamentId={tournament.id} name={tournament.name} canWrite={canWrite} />
         ) : (
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <div className="space-y-3">
