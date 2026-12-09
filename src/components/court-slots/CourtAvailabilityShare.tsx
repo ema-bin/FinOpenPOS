@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { CopyIcon, Instagram, Loader2Icon } from "lucide-react";
@@ -190,12 +190,54 @@ const DEFAULT_COURT_PHOTO = "/PCP-cartel-frente.jpeg";
 function densityFor(count: number, longest: number) {
   const lines = Math.max(1, Math.ceil(longest / 4));
   const crowded = count >= 6 || (count >= 4 && lines >= 2);
+  const packed = count >= 5;
   return {
-    title: crowded ? 36 : 42,
-    time: crowded ? 16 : lines >= 3 ? 18 : lines >= 2 ? 22 : 30,
-    name: crowded ? 15 : 18,
-    cta: crowded ? 18 : 22,
+    title: crowded ? 32 : 42,
+    time: crowded ? 15 : lines >= 3 ? 18 : lines >= 2 ? 22 : 30,
+    name: crowded ? 13 : 18,
+    cta: crowded ? 16 : 22,
+    padX: packed ? 14 : 22,
+    padTop: packed ? 12 : 16,
+    padBottom: packed ? 10 : 14,
+    cardGap: packed ? 10 : 16,
+    cardPadY: packed ? 14 : 18,
+    cardPadX: packed ? 10 : 14,
   };
+}
+
+/** Escala el flyer 405×720 al ancho del diálogo (celulares angostos). La captura sigue en tamaño real. */
+function FlyerPreviewShell({ children }: { children: ReactNode }) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const update = () => {
+      const width = frame.clientWidth;
+      if (width <= 0) return;
+      setScale(Math.min(1, width / FLYER_WIDTH));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={frameRef} className="w-full max-w-[405px]" style={{ height: FLYER_HEIGHT * scale }}>
+      <div
+        style={{
+          width: FLYER_WIDTH,
+          height: FLYER_HEIGHT,
+          transform: scale < 1 ? `scale(${scale})` : undefined,
+          transformOrigin: "top left",
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
 }
 
 function TimeLines({ times, fontSize, separator }: { times: string[]; fontSize: number; separator: string }) {
@@ -280,8 +322,20 @@ function AvailabilityFlyer({
         <rect x="52" y="106" width="16" height="52" rx="8" fill={colors.accent} />
       </svg>
 
-      <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", padding: "16px 22px 14px" }}>
-        <header>
+      <div
+        style={{
+          position: "relative",
+          zIndex: 1,
+          display: "flex",
+          flex: 1,
+          minHeight: 0,
+          flexDirection: "column",
+          padding: `${density.padTop}px ${density.padX}px ${density.padBottom}px`,
+          boxSizing: "border-box",
+          height: "100%",
+        }}
+      >
+        <header style={{ flexShrink: 0 }}>
           <h2 style={{ margin: 0, fontSize: density.title, fontWeight: 900, fontStyle: "italic", lineHeight: 0.88, letterSpacing: "-0.04em", textTransform: "uppercase" }}>
             <span style={{ display: "block", whiteSpace: "nowrap" }}>Turnos</span>
             <span style={{ display: "block", whiteSpace: "nowrap", color: colors.accent }}>disponibles</span>
@@ -305,16 +359,27 @@ function AvailabilityFlyer({
           </p>
         </header>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 18 }}>
+        <div
+          style={{
+            display: "flex",
+            flex: 1,
+            minHeight: 0,
+            flexDirection: "column",
+            justifyContent: cards.length <= 3 ? "center" : "flex-start",
+            gap: density.cardGap,
+            marginTop: density.cardGap,
+          }}
+        >
           {cards.map((card) => (
             <section
               key={card.courtId}
               style={{
                 position: "relative",
+                flexShrink: 1,
                 borderRadius: 14,
                 border: `2px solid ${colors.accent}`,
                 background: "rgba(0,0,0,0.62)",
-                padding: "18px 14px 12px",
+                padding: `${density.cardPadY}px ${density.cardPadX}px 12px`,
               }}
             >
               <p
@@ -330,7 +395,7 @@ function AvailabilityFlyer({
                   borderRadius: 999,
                   background: colors.accent,
                   color: colors.onAccent,
-                  padding: "6px 22px",
+                  padding: "6px 18px",
                   fontSize: density.name,
                   fontWeight: 900,
                   fontStyle: "italic",
@@ -352,9 +417,10 @@ function AvailabilityFlyer({
         <footer
           style={{
             display: "flex",
+            flexShrink: 0,
             alignItems: "center",
             gap: 12,
-            marginTop: 10,
+            marginTop: "auto",
             borderRadius: 14,
             border: "1px solid rgba(255,255,255,0.22)",
             borderLeft: `4px solid ${colors.accent}`,
@@ -533,7 +599,7 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
         <span className="font-normal opacity-90">imagen</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+        <DialogContent className="max-h-[92vh] w-[calc(100vw-1.25rem)] max-w-lg gap-3 overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>Turnos para compartir</DialogTitle>
             <DialogDescription>
@@ -563,18 +629,21 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
           ) : cards.length === 0 ? (
             <p className="text-sm text-muted-foreground">No quedan turnos libres ese día.</p>
           ) : (
-            <div className="flex flex-col items-center gap-3">
-              <AvailabilityFlyer
-                cards={cards}
-                date={date}
-                colors={colors}
-                background={background.data ?? null}
-                contact={club.data?.reservation_contact ?? null}
-              />
-              <div data-flyer-actions="" className="flex flex-wrap justify-center gap-2">
+            <div className="flex w-full min-w-0 flex-col items-center gap-3">
+              <FlyerPreviewShell>
+                <AvailabilityFlyer
+                  cards={cards}
+                  date={date}
+                  colors={colors}
+                  background={background.data ?? null}
+                  contact={club.data?.reservation_contact ?? null}
+                />
+              </FlyerPreviewShell>
+              <div data-flyer-actions="" className="flex w-full flex-wrap justify-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
+                  className="min-h-10 flex-1 sm:flex-none"
                   disabled={busy}
                   onClick={(event) => {
                     refreshClock(true);
@@ -587,6 +656,7 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
                 </Button>
                 <Button
                   type="button"
+                  className="min-h-10 flex-1 sm:flex-none"
                   disabled={busy}
                   onClick={(event) => {
                     refreshClock(true);

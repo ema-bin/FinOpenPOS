@@ -436,7 +436,7 @@ export function ReservationsCalendar({
               </button>
             ))}
             {mode === "calendar" ? (
-              <div className="ml-auto flex flex-wrap items-center gap-2">
+              <div className="ml-auto flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
                 <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Compartir</span>
                 <FreeSlotsMessage />
                 <CourtAvailabilityShare initialDate={today} />
