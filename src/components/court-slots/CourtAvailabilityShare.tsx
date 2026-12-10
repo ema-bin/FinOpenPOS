@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { CopyIcon, Instagram, Loader2Icon } from "lucide-react";
@@ -283,6 +283,7 @@ function AvailabilityFlyer({
   const density = densityFor(cards.length, longest);
   return (
     <article
+      data-availability-flyer=""
       style={{
         position: "relative",
         display: "flex",
@@ -443,12 +444,18 @@ function AvailabilityFlyer({
   );
 }
 
+type FlyerMime = "image/png" | "image/jpeg";
+
 export function CourtAvailabilityShare({ initialDate }: { initialDate: string }) {
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(initialDate);
   const [now, setNow] = useState(() => new Date());
   const [copying, setCopying] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [shareReady, setShareReady] = useState(false);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const shareJpegRef = useRef<Blob | null>(null);
+  const prefetchKeyRef = useRef("");
   const busy = copying || sharing;
 
   const club = useQuery({
@@ -508,13 +515,22 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
   });
   const colors = paletteOf(club.data);
   const waiting = day.isLoading || courts.isLoading || club.isLoading || background.isLoading;
+  const cardsKey = cards.map((card) => `${card.courtId}:${card.times.join(",")}`).join("|");
+  const prefetchKey = `${date}|${cardsKey}|${background.data ? "bg" : "nobg"}|${colors.ink}`;
 
   function refreshClock(sync = false) {
     if (sync) flushSync(() => setNow(new Date()));
     else setNow(new Date());
   }
 
-  async function flyerBlob(node: HTMLElement): Promise<Blob> {
+  function flyerNode(from?: HTMLElement | null): HTMLElement | null {
+    const scoped = from?.closest("[data-flyer-actions]")?.parentElement?.querySelector("[data-availability-flyer]");
+    if (scoped instanceof HTMLElement) return scoped;
+    const preview = previewRef.current?.querySelector("[data-availability-flyer]");
+    return preview instanceof HTMLElement ? preview : null;
+  }
+
+  async function flyerBlob(node: HTMLElement, mime: FlyerMime): Promise<Blob> {
     const dataUrl = await captureShareElementToPng(node, {
       backgroundColor: colors.ink,
       captureWidth: FLYER_WIDTH,
@@ -529,22 +545,63 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
     const raw = document.createElement("canvas");
     raw.width = image.width;
     raw.height = image.height;
-    raw.getContext("2d")?.drawImage(image, 0, 0);
+    const rawCtx = raw.getContext("2d");
+    if (!rawCtx) throw new Error("No se pudo armar la imagen");
+    rawCtx.fillStyle = colors.ink;
+    rawCtx.fillRect(0, 0, raw.width, raw.height);
+    rawCtx.drawImage(image, 0, 0);
     const canvas = scaleCanvasToInstagramStory(raw, colors.ink, 0);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((value) => resolve(value), "image/png", 1));
+    // Instagram Stories suele abrir vacío con PNG grandes; JPEG opaco funciona mejor.
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((value) => resolve(value), mime, mime === "image/jpeg" ? 0.92 : undefined)
+    );
     if (!blob) throw new Error("No se pudo armar la imagen");
     return blob;
   }
 
-  function flyerNode(target: HTMLElement): HTMLElement | null {
-    const node = target.closest("[data-flyer-actions]")?.parentElement?.querySelector("article");
-    return node instanceof HTMLElement ? node : null;
-  }
+  useEffect(() => {
+    if (!open || waiting || cards.length === 0) {
+      shareJpegRef.current = null;
+      prefetchKeyRef.current = "";
+      setShareReady(false);
+      return;
+    }
+    if (prefetchKeyRef.current === prefetchKey && shareJpegRef.current) {
+      setShareReady(true);
+      return;
+    }
+
+    let cancelled = false;
+    shareJpegRef.current = null;
+    setShareReady(false);
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const node = flyerNode();
+        if (!node || cancelled) return;
+        try {
+          const blob = await flyerBlob(node, "image/jpeg");
+          if (cancelled) return;
+          shareJpegRef.current = blob;
+          prefetchKeyRef.current = prefetchKey;
+          setShareReady(true);
+        } catch {
+          if (!cancelled) setShareReady(false);
+        }
+      })();
+    }, 120);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+    // flyerBlob cierra sobre colors/background actuales; la clave cubre esos cambios.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, waiting, cards.length, prefetchKey]);
 
   async function copyFlyer(node: HTMLElement) {
     setCopying(true);
     try {
-      await copyPngBlobToClipboard(await flyerBlob(node));
+      await copyPngBlobToClipboard(await flyerBlob(node, "image/png"));
       toast.success("Imagen copiada");
     } catch (error) {
       toast.error(error instanceof CopyImageError ? error.message : "No se pudo copiar la imagen");
@@ -556,8 +613,18 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
   async function shareOnInstagram(node: HTMLElement) {
     setSharing(true);
     try {
-      const blob = await flyerBlob(node);
-      const file = new File([blob], "turnos-disponibles.png", { type: "image/png" });
+      // Preferir JPEG precargado: el share sheet de IG en el cel pierde PNGs / archivos armados tarde.
+      let blob =
+        shareJpegRef.current && prefetchKeyRef.current === prefetchKey
+          ? shareJpegRef.current
+          : null;
+      if (!blob) {
+        blob = await flyerBlob(node, "image/jpeg");
+        shareJpegRef.current = blob;
+        prefetchKeyRef.current = prefetchKey;
+        setShareReady(true);
+      }
+      const file = new File([blob], "turnos-disponibles.jpg", { type: "image/jpeg" });
       if (typeof navigator.share === "function" && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: "Turnos disponibles" });
         return;
@@ -565,7 +632,7 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "turnos-disponibles.png";
+      link.download = "turnos-disponibles.jpg";
       link.click();
       URL.revokeObjectURL(url);
       toast.success("Se descargó la imagen. Subila a Instagram desde el teléfono o la compu.");
@@ -629,7 +696,7 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
           ) : cards.length === 0 ? (
             <p className="text-sm text-muted-foreground">No quedan turnos libres ese día.</p>
           ) : (
-            <div className="flex w-full min-w-0 flex-col items-center gap-3">
+            <div ref={previewRef} className="flex w-full min-w-0 flex-col items-center gap-3">
               <FlyerPreviewShell>
                 <AvailabilityFlyer
                   cards={cards}
@@ -646,7 +713,6 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
                   className="min-h-10 flex-1 sm:flex-none"
                   disabled={busy}
                   onClick={(event) => {
-                    refreshClock(true);
                     const node = flyerNode(event.currentTarget);
                     if (node) void copyFlyer(node);
                   }}
@@ -657,15 +723,18 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
                 <Button
                   type="button"
                   className="min-h-10 flex-1 sm:flex-none"
-                  disabled={busy}
+                  disabled={busy || !shareReady}
                   onClick={(event) => {
-                    refreshClock(true);
                     const node = flyerNode(event.currentTarget);
                     if (node) void shareOnInstagram(node);
                   }}
                 >
-                  {sharing ? <Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> : <Instagram className="mr-2 h-4 w-4" />}
-                  Compartir story
+                  {sharing || !shareReady ? (
+                    <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Instagram className="mr-2 h-4 w-4" />
+                  )}
+                  {shareReady ? "Compartir story" : "Preparando…"}
                 </Button>
               </div>
             </div>
