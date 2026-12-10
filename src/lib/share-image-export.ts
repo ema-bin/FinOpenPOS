@@ -81,7 +81,36 @@ export type CaptureShareElementOptions = {
   captureWidth?: number;
   /** Fuerza alto de captura. Sirve cuando el lienzo es fijo y el contenido no debe agrandar la historia. */
   captureHeight?: number;
+  /** pixelRatio de html-to-image. Default 2. */
+  pixelRatio?: number;
 };
+
+/** Carga una imagen (data URL o same-origin) para pintar en canvas. */
+export function loadHtmlImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("No se pudo cargar la imagen"));
+    image.src = src;
+  });
+}
+
+/** object-fit: cover sobre un rectángulo del canvas. */
+export function drawImageCover(
+  ctx: CanvasRenderingContext2D,
+  image: CanvasImageSource,
+  width: number,
+  height: number,
+  sourceWidth: number,
+  sourceHeight: number,
+): void {
+  const scale = Math.max(width / sourceWidth, height / sourceHeight);
+  const drawW = sourceWidth * scale;
+  const drawH = sourceHeight * scale;
+  const x = (width - drawW) / 2;
+  const y = (height - drawH) / 2;
+  ctx.drawImage(image, x, y, drawW, drawH);
+}
 
 /** Captura el nodo completo (scrollHeight) para no cortar sponsors ni pie. */
 export async function captureShareElementToPng(
@@ -98,7 +127,7 @@ export async function captureShareElementToPng(
   const height = options.captureHeight ?? element.scrollHeight;
 
   return toPng(element, {
-    pixelRatio: 2,
+    pixelRatio: options.pixelRatio ?? 2,
     backgroundColor: options.backgroundColor,
     cacheBust: true,
     width,
