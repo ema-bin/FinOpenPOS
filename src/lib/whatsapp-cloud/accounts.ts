@@ -50,6 +50,6 @@ export function resolveAccessToken(account: ClubWhatsAppAccount): string {
   throw new Error("Referencia de credenciales no soportada en esta etapa");
 }
 
-export function isAccountReadyForInbound(account: ClubWhatsAppAccount | null): account is ClubWhatsAppAccount {
+export function isAccountReadyForInbound(account: ClubWhatsAppAccount | null): boolean {
   return Boolean(account && account.status === "enabled");
 }
