@@ -34,8 +34,10 @@ function localClock(now: Date, timeZone: string) {
   };
 }
 import {
+  SHARE_EXPORT_PORTRAIT,
   captureShareElementToPng,
-  scaleCanvasToInstagramStory,
+  drawImageCover,
+  loadHtmlImage,
 } from "@/lib/share-image-export";
 import "@/components/share-portrait-capture.css";
 
@@ -205,7 +207,7 @@ function densityFor(count: number, longest: number) {
   };
 }
 
-/** Escala el flyer 405×720 al ancho del diálogo (celulares angostos). La captura sigue en tamaño real. */
+/** Escala el flyer al ancho y alto disponibles del popup. La captura sigue en tamaño real. */
 function FlyerPreviewShell({ children }: { children: ReactNode }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -215,8 +217,9 @@ function FlyerPreviewShell({ children }: { children: ReactNode }) {
     if (!frame) return;
     const update = () => {
       const width = frame.clientWidth;
-      if (width <= 0) return;
-      setScale(Math.min(1, width / FLYER_WIDTH));
+      const height = frame.clientHeight;
+      if (width <= 0 || height <= 0) return;
+      setScale(Math.min(1, width / FLYER_WIDTH, height / FLYER_HEIGHT));
     };
     update();
     const observer = new ResizeObserver(update);
@@ -225,16 +228,18 @@ function FlyerPreviewShell({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div ref={frameRef} className="w-full max-w-[405px]" style={{ height: FLYER_HEIGHT * scale }}>
-      <div
-        style={{
-          width: FLYER_WIDTH,
-          height: FLYER_HEIGHT,
-          transform: scale < 1 ? `scale(${scale})` : undefined,
-          transformOrigin: "top left",
-        }}
-      >
-        {children}
+    <div ref={frameRef} className="flex h-full min-h-0 w-full items-center justify-center overflow-hidden">
+      <div style={{ width: FLYER_WIDTH * scale, height: FLYER_HEIGHT * scale, position: "relative" }}>
+        <div
+          style={{
+            width: FLYER_WIDTH,
+            height: FLYER_HEIGHT,
+            transform: `scale(${scale})`,
+            transformOrigin: "top left",
+          }}
+        >
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -296,7 +301,12 @@ function AvailabilityFlyer({
       }}
     >
       {background ? (
-        <img src={background} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+        <img
+          data-flyer-photo=""
+          src={background}
+          alt=""
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+        />
       ) : null}
       <div
         style={{
@@ -531,26 +541,48 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
   }
 
   async function flyerBlob(node: HTMLElement, mime: FlyerMime): Promise<Blob> {
-    const dataUrl = await captureShareElementToPng(node, {
-      backgroundColor: colors.ink,
-      captureWidth: FLYER_WIDTH,
-      captureHeight: FLYER_HEIGHT,
-    });
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const next = new Image();
-      next.onload = () => resolve(next);
-      next.onerror = () => reject(new Error("No se pudo armar la imagen"));
-      next.src = dataUrl;
-    });
-    const raw = document.createElement("canvas");
-    raw.width = image.width;
-    raw.height = image.height;
-    const rawCtx = raw.getContext("2d");
-    if (!rawCtx) throw new Error("No se pudo armar la imagen");
-    rawCtx.fillStyle = colors.ink;
-    rawCtx.fillRect(0, 0, raw.width, raw.height);
-    rawCtx.drawImage(image, 0, 0);
-    const canvas = scaleCanvasToInstagramStory(raw, colors.ink, 0);
+    // html-to-image en el cel suele omitir la foto de fondo; la pintamos nosotros en el canvas.
+    const previousBackground = node.style.background;
+    node.style.background = "transparent";
+    let overlayUrl: string;
+    try {
+      overlayUrl = await captureShareElementToPng(node, {
+        backgroundColor: "rgba(0,0,0,0)",
+        captureWidth: FLYER_WIDTH,
+        captureHeight: FLYER_HEIGHT,
+        excludeAttribute: "data-flyer-photo",
+        pixelRatio: 2,
+      });
+    } finally {
+      node.style.background = previousBackground;
+    }
+
+    const overlay = await loadHtmlImage(overlayUrl);
+    const outW = SHARE_EXPORT_PORTRAIT.width;
+    const outH = SHARE_EXPORT_PORTRAIT.height;
+    const canvas = document.createElement("canvas");
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("No se pudo armar la imagen");
+    ctx.fillStyle = colors.ink;
+    ctx.fillRect(0, 0, outW, outH);
+
+    const photoSrc = background.data;
+    if (photoSrc) {
+      try {
+        const photo = await loadHtmlImage(photoSrc);
+        drawImageCover(ctx, photo, outW, outH, photo.naturalWidth, photo.naturalHeight);
+      } catch {
+        // Sin foto: queda el color del complejo.
+      }
+    }
+
+    const scale = Math.min(outW / overlay.naturalWidth, outH / overlay.naturalHeight);
+    const drawW = overlay.naturalWidth * scale;
+    const drawH = overlay.naturalHeight * scale;
+    ctx.drawImage(overlay, (outW - drawW) / 2, (outH - drawH) / 2, drawW, drawH);
+
     // Instagram Stories suele abrir vacío con PNG grandes; JPEG opaco funciona mejor.
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob((value) => resolve(value), mime, mime === "image/jpeg" ? 0.92 : undefined)
@@ -666,37 +698,43 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
         <span className="font-normal opacity-90">imagen</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[92vh] w-[calc(100vw-1.25rem)] max-w-lg gap-3 overflow-y-auto p-4 sm:p-6">
-          <DialogHeader>
-            <DialogTitle>Turnos para compartir</DialogTitle>
-            <DialogDescription>
-              Mismos libres que el WhatsApp: el día en curso, desde la hora actual. Usa los colores del complejo y la foto de fondo de Configuración.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-wrap items-end gap-2">
-            <Label htmlFor="availability-date" className="text-sm font-normal">Fecha</Label>
-            <Input
-              id="availability-date"
-              type="date"
-              value={date}
-              onChange={(event) => {
-                refreshClock();
-                setDate(event.target.value);
-              }}
-              className="w-40"
-            />
-            <Button type="button" variant="outline" size="sm" onClick={() => { refreshClock(); void day.refetch(); }}>
-              Actualizar
-            </Button>
+        <DialogContent
+          className="flex h-[min(92dvh,40rem)] max-h-[92dvh] w-[calc(100vw-1.25rem)] max-w-lg flex-col gap-0 overflow-hidden p-0"
+          onOpenAutoFocus={(event) => event.preventDefault()}
+        >
+          <div className="shrink-0 space-y-2 border-b px-4 pb-3 pt-4 pr-12">
+            <DialogHeader className="space-y-1 text-left">
+              <DialogTitle>Turnos para compartir</DialogTitle>
+              <DialogDescription className="text-xs sm:text-sm">
+                Hoy ya viene cargado. Misma disponibilidad que WhatsApp.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-wrap items-end gap-2">
+              <Label htmlFor="availability-date" className="text-sm font-normal">Fecha</Label>
+              <Input
+                id="availability-date"
+                type="date"
+                value={date}
+                onChange={(event) => {
+                  refreshClock();
+                  setDate(event.target.value);
+                }}
+                className="w-40"
+              />
+              <Button type="button" variant="outline" size="sm" onClick={() => { refreshClock(); void day.refetch(); }}>
+                Actualizar
+              </Button>
+            </div>
           </div>
-          {waiting ? (
-            <div className="flex justify-center py-8"><Loader2Icon className="h-5 w-5 animate-spin" /></div>
-          ) : day.isError ? (
-            <p className="text-sm text-destructive">{day.error instanceof Error ? day.error.message : "No se pudieron cargar los turnos"}</p>
-          ) : cards.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No quedan turnos libres ese día.</p>
-          ) : (
-            <div ref={previewRef} className="flex w-full min-w-0 flex-col items-center gap-3">
+
+          <div ref={previewRef} className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-2">
+            {waiting ? (
+              <div className="flex flex-1 items-center justify-center py-8"><Loader2Icon className="h-5 w-5 animate-spin" /></div>
+            ) : day.isError ? (
+              <p className="self-center text-sm text-destructive">{day.error instanceof Error ? day.error.message : "No se pudieron cargar los turnos"}</p>
+            ) : cards.length === 0 ? (
+              <p className="self-center text-sm text-muted-foreground">No quedan turnos libres ese día.</p>
+            ) : (
               <FlyerPreviewShell>
                 <AvailabilityFlyer
                   cards={cards}
@@ -706,39 +744,42 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
                   contact={club.data?.reservation_contact ?? null}
                 />
               </FlyerPreviewShell>
-              <div data-flyer-actions="" className="flex w-full flex-wrap justify-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-10 flex-1 sm:flex-none"
-                  disabled={busy}
-                  onClick={(event) => {
-                    const node = flyerNode(event.currentTarget);
-                    if (node) void copyFlyer(node);
-                  }}
-                >
-                  {copying ? <Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> : <CopyIcon className="mr-2 h-4 w-4" />}
-                  Copiar imagen
-                </Button>
-                <Button
-                  type="button"
-                  className="min-h-10 flex-1 sm:flex-none"
-                  disabled={busy || !shareReady}
-                  onClick={(event) => {
-                    const node = flyerNode(event.currentTarget);
-                    if (node) void shareOnInstagram(node);
-                  }}
-                >
-                  {sharing || !shareReady ? (
-                    <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Instagram className="mr-2 h-4 w-4" />
-                  )}
-                  {shareReady ? "Compartir story" : "Preparando…"}
-                </Button>
-              </div>
+            )}
+          </div>
+
+          {cards.length > 0 && !waiting && !day.isError ? (
+            <div data-flyer-actions="" className="flex shrink-0 flex-wrap justify-center gap-2 border-t bg-background px-4 py-3">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-10 flex-1 sm:flex-none"
+                disabled={busy}
+                onClick={(event) => {
+                  const node = flyerNode(event.currentTarget);
+                  if (node) void copyFlyer(node);
+                }}
+              >
+                {copying ? <Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> : <CopyIcon className="mr-2 h-4 w-4" />}
+                Copiar imagen
+              </Button>
+              <Button
+                type="button"
+                className="min-h-10 flex-1 sm:flex-none"
+                disabled={busy || !shareReady}
+                onClick={(event) => {
+                  const node = flyerNode(event.currentTarget);
+                  if (node) void shareOnInstagram(node);
+                }}
+              >
+                {sharing || !shareReady ? (
+                  <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Instagram className="mr-2 h-4 w-4" />
+                )}
+                {shareReady ? "Compartir story" : "Preparando…"}
+              </Button>
             </div>
-          )}
+          ) : null}
         </DialogContent>
       </Dialog>
     </>
