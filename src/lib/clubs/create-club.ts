@@ -108,6 +108,8 @@ async function discardClub(service: SupabaseClient, clubId: number) {
   }
   await service.from("roles").delete().eq("club_id", clubId);
   await service.from("whatsapp_message_templates").delete().eq("club_id", clubId);
+  await service.from("whatsapp_cloud_events").delete().eq("club_id", clubId);
+  await service.from("club_whatsapp_accounts").delete().eq("club_id", clubId);
   await service.from("tournament_ranking_point_rules").delete().eq("club_id", clubId);
   await service.from("club_capability_overrides").delete().eq("club_id", clubId);
   await service.from("club_plan_assignments").delete().eq("club_id", clubId);
