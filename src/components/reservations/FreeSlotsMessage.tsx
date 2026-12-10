@@ -154,7 +154,7 @@ export function FreeSlotsMessage() {
         <span className="font-normal opacity-90">texto</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent onOpenAutoFocus={(event) => event.preventDefault()}>
           <DialogHeader>
             <DialogTitle>Mensaje de turnos libres</DialogTitle>
             <DialogDescription>
