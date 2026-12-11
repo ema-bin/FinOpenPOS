@@ -1976,6 +1976,8 @@ CREATE OR REPLACE FUNCTION court_slot_is_blocked(
 LANGUAGE sql
 STABLE
 AS $$
+  -- Misma regla que la UI (listTournamentOccupancy): un torneo cancelado
+  -- conserva partidos, pero ya no ocupa cancha.
   SELECT EXISTS (
     SELECT 1 FROM class_sessions cs
     WHERE cs.court_id = p_court_id
@@ -1984,9 +1986,11 @@ AS $$
       AND reservation_ranges_overlap(p_start, p_end, cs.start_time, cs.end_time)
   ) OR EXISTS (
     SELECT 1 FROM tournament_matches tm
+    JOIN tournaments t ON t.id = tm.tournament_id
     WHERE tm.court_id = p_court_id
       AND tm.match_date = p_date
       AND tm.status IS DISTINCT FROM 'cancelled'
+      AND t.status IS DISTINCT FROM 'cancelled'
       AND tm.start_time IS NOT NULL
       AND tm.end_time IS NOT NULL
       AND reservation_ranges_overlap(p_start, p_end, tm.start_time, tm.end_time)
