@@ -429,6 +429,9 @@ function SiteFooter() {
               {link.label}
             </a>
           ))}
+          <Link href="/privacidad" className="text-cc-muted transition hover:text-cc-text">
+            Privacidad
+          </Link>
           <Link href={LOGIN_HREF} className="text-cc-muted transition hover:text-cc-text">
             Ingresar
           </Link>

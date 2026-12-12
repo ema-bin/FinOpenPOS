@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { ClubPaymentLists } from "@/components/club/ClubPaymentLists";
 import { MercadoPagoCredentials } from "@/components/club/MercadoPagoCredentials";
 import { TimezoneSelect } from "@/components/club/TimezoneSelect";
+import { WhatsAppIntegration } from "@/components/club/WhatsAppIntegration";
 
 const ROUND_LABELS: Record<string, string> = {
   champion: "Campeón",
@@ -41,6 +42,7 @@ const TABS = [
   { id: "torneos", label: "Torneos" },
   { id: "ventas", label: "Ventas" },
   { id: "pagos", label: "Medios de pago" },
+  { id: "integraciones", label: "Integraciones" },
 ] as const;
 
 async function fetchClub(): Promise<ClubSettings> {
@@ -238,7 +240,7 @@ export default function ClubSettingsPage() {
       <div>
         <h1 className="text-2xl font-semibold">Configuración</h1>
         <p className="text-sm text-muted-foreground">
-          Al guardar se aplican el logo, los colores, el horario, los turnos fijos, las clases, los torneos y las ventas. Los medios de pago se guardan en su pestaña.
+          Al guardar se aplican el logo, los colores, el horario, los turnos fijos, las clases, los torneos y las ventas. Los medios de pago y WhatsApp se gestionan en sus pestañas.
         </p>
       </div>
 
@@ -636,7 +638,9 @@ export default function ClubSettingsPage() {
       </>
       ) : null}
 
-      {canWrite ? (
+      {tab === "integraciones" ? <WhatsAppIntegration /> : null}
+
+      {canWrite && tab !== "integraciones" ? (
         <Button
           type="button"
           onClick={() => save.mutate({ settings: draft, points: pointDraft, rules: pointRules ?? null })}
