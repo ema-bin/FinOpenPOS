@@ -5,15 +5,16 @@ import {
 } from "@/lib/whatsapp-cloud/config";
 import type { ClubWhatsAppAccount } from "@/lib/whatsapp-cloud/types";
 
+const ACCOUNT_SELECT =
+  "id, club_id, phone_number_id, waba_id, display_phone_number, access_token_ref, status, is_test_mode";
+
 export async function findWhatsAppAccountByPhoneNumberId(
   supabase: SupabaseClient,
   phoneNumberId: string
 ): Promise<ClubWhatsAppAccount | null> {
   const { data, error } = await supabase
     .from("club_whatsapp_accounts")
-    .select(
-      "id, club_id, phone_number_id, waba_id, display_phone_number, access_token_ref, status, is_test_mode"
-    )
+    .select(ACCOUNT_SELECT)
     .eq("phone_number_id", phoneNumberId)
     .maybeSingle();
 
@@ -26,6 +27,44 @@ export async function findWhatsAppAccountByPhoneNumberId(
     throw new Error("No se pudo resolver la cuenta de WhatsApp");
   }
   return (data as ClubWhatsAppAccount | null) ?? null;
+}
+
+/** Cuenta WhatsApp del complejo (una por club en esta etapa). */
+export async function findWhatsAppAccountForClub(
+  supabase: SupabaseClient,
+  clubId: number
+): Promise<ClubWhatsAppAccount | null> {
+  const { data, error } = await supabase
+    .from("club_whatsapp_accounts")
+    .select(ACCOUNT_SELECT)
+    .eq("club_id", clubId)
+    .order("id", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    console.error("[whatsapp-cloud] no se pudo leer la cuenta del club", {
+      clubId,
+      code: error.code,
+      message: error.message,
+    });
+    throw new Error("No se pudo resolver la cuenta de WhatsApp del complejo");
+  }
+  return (data as ClubWhatsAppAccount | null) ?? null;
+}
+
+/** Vista segura para el frontend (sin access_token_ref). */
+export function toPublicWhatsAppAccount(account: ClubWhatsAppAccount) {
+  return {
+    id: account.id,
+    clubId: account.club_id,
+    phoneNumberId: account.phone_number_id,
+    wabaId: account.waba_id,
+    displayPhoneNumber: account.display_phone_number,
+    status: account.status,
+    isTestMode: account.is_test_mode,
+    hasCredentials: Boolean(account.access_token_ref?.trim()),
+  };
 }
 
 /**
