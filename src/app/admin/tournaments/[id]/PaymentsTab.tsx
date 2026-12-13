@@ -52,6 +52,7 @@ export default function PaymentsTab({
   type LocalPaymentRow = {
     has_paid: boolean;
     is_registration_free: boolean;
+    apply_registration_discount: boolean;
     payment_method_id: number | null;
     notes: string | null;
   };
@@ -76,6 +77,7 @@ export default function PaymentsTab({
 
   const payments = paymentsData?.payments || [];
   const registrationFee = paymentsData?.registration_fee ?? tournament.registration_fee ?? 0;
+  const discountPercent = paymentsData?.pricing_settings?.puntuable_lower_category_discount_percent ?? 20;
   const paymentMethodsList = paymentMethods || [];
 
   const getAmountDue = (p: TournamentRegistrationPaymentDTO) =>
@@ -90,21 +92,30 @@ export default function PaymentsTab({
     return {
       has_paid: p.has_paid,
       is_registration_free: p.is_registration_free ?? false,
+      apply_registration_discount: p.apply_registration_discount ?? false,
       payment_method_id: p.payment_method_id,
       notes: p.notes,
     };
   };
 
+  const manualDiscountAmount = () => {
+    const pct = Math.min(100, Math.max(0, discountPercent));
+    return Math.round(Math.max(0, registrationFee) * (1 - pct / 100) * 100) / 100;
+  };
+
   const getDisplayAmountDue = (p: TournamentRegistrationPaymentDTO, key: string) => {
     const row = getEffectiveRow(p, key);
     if (row.is_registration_free) return 0;
+    if (row.apply_registration_discount) return manualDiscountAmount();
+    if (typeof p.rules_amount_due === "number") return p.rules_amount_due;
     return getAmountDue(p);
   };
 
   const getDisplayPricingReason = (p: TournamentRegistrationPaymentDTO, key: string) => {
     const row = getEffectiveRow(p, key);
     if (row.is_registration_free) return "Inscripción gratis (manual)";
-    return p.pricing_reason ?? "—";
+    if (row.apply_registration_discount) return `Descuento ${discountPercent}% (manual)`;
+    return p.rules_pricing_reason ?? p.pricing_reason ?? "—";
   };
 
   // Agrupar pagos por equipo
@@ -146,6 +157,20 @@ export default function PaymentsTab({
     setLocalPayments(new Map(localPayments.set(key, {
       ...current,
       is_registration_free: isFree,
+      apply_registration_discount: isFree ? false : current.apply_registration_discount,
+    })));
+  };
+
+  const handleRegistrationDiscountChange = (
+    p: TournamentRegistrationPaymentDTO,
+    key: string,
+    applyDiscount: boolean
+  ) => {
+    const current = getEffectiveRow(p, key);
+    setLocalPayments(new Map(localPayments.set(key, {
+      ...current,
+      apply_registration_discount: applyDiscount,
+      is_registration_free: applyDiscount ? false : current.is_registration_free,
     })));
   };
 
@@ -238,7 +263,7 @@ export default function PaymentsTab({
     });
 
     return Array.from(revenueMap.values()).sort((a, b) => b.amount - a.amount);
-  }, [payments, localPayments, paymentMethodsList, registrationFee]);
+  }, [payments, localPayments, paymentMethodsList, registrationFee, discountPercent]);
 
   if (isLoading) {
     return (
@@ -276,8 +301,8 @@ export default function PaymentsTab({
         <CardTitle>Pagos de Inscripción</CardTitle>
         <CardDescription>
           Registrar pagos por jugador. Los descuentos por categoría en puntuables vienen de la
-          configuración global en la lista de torneos. Podés marcar una inscripción como gratis con
-          la columna <strong>Gratis</strong> (si la tabla es ancha, desplazate horizontalmente).
+          configuración global ({discountPercent}%). Con <strong>Descuento</strong> se aplica ese
+          mismo porcentaje a mano. Con <strong>Gratis</strong> la inscripción queda en $0.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -386,6 +411,16 @@ export default function PaymentsTab({
                           </label>
                           <label className="flex items-center gap-2 text-sm">
                             <Checkbox
+                              checked={row.apply_registration_discount}
+                              onCheckedChange={(checked) =>
+                                handleRegistrationDiscountChange(payment, key, checked as boolean)
+                              }
+                              aria-label="Aplicar descuento del torneo"
+                            />
+                            Descuento {discountPercent}%
+                          </label>
+                          <label className="flex items-center gap-2 text-sm">
+                            <Checkbox
                               checked={row.has_paid}
                               onCheckedChange={(checked) =>
                                 handlePaymentChange(payment, key, checked as boolean)
@@ -429,6 +464,7 @@ export default function PaymentsTab({
                   <TableHead>Pareja</TableHead>
                   <TableHead>Jugador</TableHead>
                   <TableHead className="text-center w-[72px]">Gratis</TableHead>
+                  <TableHead className="text-center w-[88px]">Descuento</TableHead>
                   <TableHead className="text-center w-[72px]">Pagó</TableHead>
                   <TableHead className="min-w-[140px]">Medio de pago</TableHead>
                   <TableHead className="text-right">Cuota</TableHead>
@@ -438,7 +474,7 @@ export default function PaymentsTab({
               <TableBody>
                 {payments.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center text-muted-foreground">
                       No hay equipos registrados todavía
                     </TableCell>
                   </TableRow>
@@ -457,6 +493,7 @@ export default function PaymentsTab({
                           const row = getEffectiveRow(player1Payment, key);
                           const hasPaid = row.has_paid;
                           const isFree = row.is_registration_free;
+                          const hasDiscount = row.apply_registration_discount;
                           const methodId = row.payment_method_id;
                           const playerName = player1Payment.player 
                             ? `${player1Payment.player.first_name} ${player1Payment.player.last_name}`
@@ -481,6 +518,19 @@ export default function PaymentsTab({
                                     )
                                   }
                                   aria-label="Inscripción gratis"
+                                />
+                              </TableCell>
+                              <TableCell className="text-center">
+                                <Checkbox
+                                  checked={hasDiscount}
+                                  onCheckedChange={(checked) =>
+                                    handleRegistrationDiscountChange(
+                                      player1Payment,
+                                      key,
+                                      checked as boolean
+                                    )
+                                  }
+                                  aria-label="Aplicar descuento del torneo"
                                 />
                               </TableCell>
                               <TableCell className="text-center">
@@ -531,6 +581,7 @@ export default function PaymentsTab({
                           const row = getEffectiveRow(player2Payment, key);
                           const hasPaid = row.has_paid;
                           const isFree = row.is_registration_free;
+                          const hasDiscount = row.apply_registration_discount;
                           const methodId = row.payment_method_id;
                           const playerName = player2Payment.player 
                             ? `${player2Payment.player.first_name} ${player2Payment.player.last_name}`
@@ -553,6 +604,19 @@ export default function PaymentsTab({
                                     )
                                   }
                                   aria-label="Inscripción gratis"
+                                />
+                              </TableCell>
+                              <TableCell className="text-center">
+                                <Checkbox
+                                  checked={hasDiscount}
+                                  onCheckedChange={(checked) =>
+                                    handleRegistrationDiscountChange(
+                                      player2Payment,
+                                      key,
+                                      checked as boolean
+                                    )
+                                  }
+                                  aria-label="Aplicar descuento del torneo"
                                 />
                               </TableCell>
                               <TableCell className="text-center">

@@ -272,8 +272,13 @@ export interface TournamentRegistrationPaymentDTO {
   /** Monto a cobrar según reglas (descuentos / gratis manual). */
   amount_due?: number;
   pricing_reason?: string | null;
+  /** Monto de la regla automática, sin gratis ni descuento manual. */
+  rules_amount_due?: number;
+  rules_pricing_reason?: string | null;
   /** Marcado manual: inscripción sin costo */
   is_registration_free?: boolean;
+  /** Marcado manual: aplica el porcentaje de categoría inferior. */
+  apply_registration_discount?: boolean;
   player?: {
     id: number;
     first_name: string;

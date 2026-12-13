@@ -68,6 +68,8 @@ export type PlayerPricingInput = {
   settings: RegistrationPricingSettings;
   /** Marcado manual en pagos del torneo */
   isRegistrationFree: boolean;
+  /** Aplica a mano el porcentaje de categoría inferior, aunque el jugador no califique. */
+  applyRegistrationDiscount: boolean;
   categoryOrders: Map<number, number>;
   tournamentCategoryType: "libre" | "damas" | null;
 };
@@ -75,48 +77,98 @@ export type PlayerPricingInput = {
 export type PlayerPricingResult = {
   amount_due: number;
   pricing_reason: string | null;
+  /** Sin gratis ni descuento manual: solo la regla automática de categoría. */
+  rules_amount_due: number;
+  rules_pricing_reason: string | null;
 };
+
+export const REGISTRATION_DISCOUNT_SQL =
+  "Falta aplicar scripts/patch-registration-manual-discount.sql en la base.";
+
+export function isMissingRegistrationDiscountColumn(
+  error: { message?: string; code?: string } | null | undefined
+): boolean {
+  if (!error) return false;
+  const message = error.message ?? "";
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    /apply_registration_discount/i.test(message)
+  );
+}
 
 /**
  * Mayor display_order = mejor categoría (3ra > 7ma).
  * Descuento: jugador con categoría peor (menor display_order) que el torneo en puntuables.
  */
+function registrationDiscountPercent(settings: RegistrationPricingSettings): number {
+  return Math.min(100, Math.max(0, settings.puntuable_lower_category_discount_percent));
+}
+
+function discountedRegistrationFee(fee: number, percent: number): number {
+  return Math.round(fee * (1 - percent / 100) * 100) / 100;
+}
+
+function qualifiesForLowerCategoryDiscount(input: PlayerPricingInput): boolean {
+  const { tournament, player, categoryOrders } = input;
+  if (
+    !tournament.is_puntuable ||
+    !tournament.is_category_specific ||
+    tournament.is_suma_13_damas ||
+    tournament.category_id == null
+  ) {
+    return false;
+  }
+  const tOrder = categoryOrders.get(tournament.category_id);
+  const playerCatId =
+    input.tournamentCategoryType === "damas" ? player.female_category_id : player.category_id;
+  if (tOrder === undefined || playerCatId == null) return false;
+  const pOrder = categoryOrders.get(playerCatId);
+  return pOrder !== undefined && pOrder < tOrder;
+}
+
 export function computePlayerRegistrationAmount(input: PlayerPricingInput): PlayerPricingResult {
   const fee = Math.max(0, Number(input.registrationFee) || 0);
-  const { tournament, player, settings, categoryOrders } = input;
+  const pct = registrationDiscountPercent(input.settings);
+  const discounted = discountedRegistrationFee(fee, pct);
+  const automatic = fee > 0 && qualifiesForLowerCategoryDiscount(input);
+  const automaticReason = `Descuento ${pct}% (categoría inferior al torneo)`;
+  const rulesAmount = automatic ? discounted : fee;
+  const rulesReason = automatic ? automaticReason : null;
 
   if (input.isRegistrationFree) {
-    return { amount_due: 0, pricing_reason: "Inscripción gratis (manual)" };
+    return {
+      amount_due: 0,
+      pricing_reason: "Inscripción gratis (manual)",
+      rules_amount_due: rulesAmount,
+      rules_pricing_reason: rulesReason,
+    };
   }
 
   if (fee === 0) {
-    return { amount_due: 0, pricing_reason: null };
+    return {
+      amount_due: 0,
+      pricing_reason: null,
+      rules_amount_due: 0,
+      rules_pricing_reason: null,
+    };
   }
 
-  if (
-    tournament.is_puntuable &&
-    tournament.is_category_specific &&
-    !tournament.is_suma_13_damas &&
-    tournament.category_id != null
-  ) {
-    const tOrder = categoryOrders.get(tournament.category_id);
-    const playerCatId =
-      input.tournamentCategoryType === "damas" ? player.female_category_id : player.category_id;
-    if (tOrder !== undefined && playerCatId != null) {
-      const pOrder = categoryOrders.get(playerCatId);
-      if (pOrder !== undefined && pOrder < tOrder) {
-        const pct = Math.min(100, Math.max(0, settings.puntuable_lower_category_discount_percent));
-        const discounted = fee * (1 - pct / 100);
-        const rounded = Math.round(discounted * 100) / 100;
-        return {
-          amount_due: rounded,
-          pricing_reason: `Descuento ${pct}% (categoría inferior al torneo)`,
-        };
-      }
-    }
+  if (input.applyRegistrationDiscount) {
+    return {
+      amount_due: discounted,
+      pricing_reason: `Descuento ${pct}% (manual)`,
+      rules_amount_due: rulesAmount,
+      rules_pricing_reason: rulesReason,
+    };
   }
 
-  return { amount_due: fee, pricing_reason: null };
+  return {
+    amount_due: rulesAmount,
+    pricing_reason: rulesReason,
+    rules_amount_due: rulesAmount,
+    rules_pricing_reason: rulesReason,
+  };
 }
 
 export async function batchComputePlayerRegistrationPricing(
@@ -184,17 +236,7 @@ export async function batchComputePlayerRegistrationPricing(
     });
   }
 
-  const { data: freeRows } = await supabase
-    .from("tournament_registration_payments")
-    .select("player_id, is_registration_free")
-    .eq("tournament_id", tournamentId)
-    .in("player_id", playerIds);
-
-  const freeByPlayer = new Map<number, boolean>();
-  for (const row of freeRows ?? []) {
-    const r = row as { player_id: number; is_registration_free: boolean | null };
-    freeByPlayer.set(r.player_id, Boolean(r.is_registration_free));
-  }
+  const flags = await loadRegistrationPaymentFlags(supabase, tournamentId, playerIds);
 
   const catIdSet = new Set<number>();
   if (t.category_id != null) catIdSet.add(t.category_id);
@@ -232,7 +274,8 @@ export async function batchComputePlayerRegistrationPricing(
         female_category_id: pl.female_category_id,
       },
       settings,
-      isRegistrationFree: freeByPlayer.get(pid) ?? false,
+      isRegistrationFree: flags.freeByPlayer.get(pid) ?? false,
+      applyRegistrationDiscount: flags.discountByPlayer.get(pid) ?? false,
       categoryOrders,
       tournamentCategoryType,
     });
@@ -252,6 +295,43 @@ export async function computePlayerRegistrationPricing(
     map.get(playerId) ?? {
       amount_due: 0,
       pricing_reason: null,
+      rules_amount_due: 0,
+      rules_pricing_reason: null,
     }
   );
+}
+
+async function loadRegistrationPaymentFlags(
+  supabase: SupabaseClient,
+  tournamentId: number,
+  playerIds: number[]
+): Promise<{ freeByPlayer: Map<number, boolean>; discountByPlayer: Map<number, boolean> }> {
+  const freeByPlayer = new Map<number, boolean>();
+  const discountByPlayer = new Map<number, boolean>();
+  const full = await supabase
+    .from("tournament_registration_payments")
+    .select("player_id, is_registration_free, apply_registration_discount")
+    .eq("tournament_id", tournamentId)
+    .in("player_id", playerIds);
+
+  const rows = isMissingRegistrationDiscountColumn(full.error)
+    ? (
+        await supabase
+          .from("tournament_registration_payments")
+          .select("player_id, is_registration_free")
+          .eq("tournament_id", tournamentId)
+          .in("player_id", playerIds)
+      ).data
+    : full.data;
+
+  for (const row of rows ?? []) {
+    const record = row as {
+      player_id: number;
+      is_registration_free: boolean | null;
+      apply_registration_discount?: boolean | null;
+    };
+    freeByPlayer.set(record.player_id, Boolean(record.is_registration_free));
+    discountByPlayer.set(record.player_id, Boolean(record.apply_registration_discount));
+  }
+  return { freeByPlayer, discountByPlayer };
 }

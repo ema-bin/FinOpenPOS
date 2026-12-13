@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import {
   batchComputePlayerRegistrationPricing,
   fetchRegistrationPricingSettings,
+  isMissingRegistrationDiscountColumn,
+  REGISTRATION_DISCOUNT_SQL,
 } from "@/lib/registration-pricing";
 import { assertRequestModule } from "@/lib/clubs/modules";
 
@@ -125,6 +127,7 @@ export async function GET(_req: Request, { params }: RouteParams) {
           player_id: playerId,
           has_paid: payment?.has_paid || false,
           is_registration_free: Boolean(payment?.is_registration_free),
+          apply_registration_discount: Boolean(payment?.apply_registration_discount),
           payment_method_id: payment?.payment_method_id || null,
           payment_method: Array.isArray(payment?.payment_method)
             ? (payment.payment_method[0] || null)
@@ -141,6 +144,12 @@ export async function GET(_req: Request, { params }: RouteParams) {
           amount_due:
             pricing?.amount_due ?? (Number(tournament?.registration_fee) || 0),
           pricing_reason: pricing?.pricing_reason ?? null,
+          rules_amount_due:
+            pricing?.rules_amount_due ??
+            pricing?.amount_due ??
+            (Number(tournament?.registration_fee) || 0),
+          rules_pricing_reason:
+            pricing?.rules_pricing_reason ?? pricing?.pricing_reason ?? null,
         });
       };
 
@@ -190,6 +199,7 @@ export async function POST(req: Request, { params }: RouteParams) {
       player_id,
       has_paid,
       is_registration_free,
+      apply_registration_discount,
       payment_method_id,
       notes,
     } = body;
@@ -223,25 +233,38 @@ export async function POST(req: Request, { params }: RouteParams) {
       return NextResponse.json({ error: "Player does not belong to this team" }, { status: 400 });
     }
 
-    const { data: payment, error: paymentError } = await supabase
+    const row = {
+      tournament_id: tournamentId,
+      tournament_team_id,
+      player_id,
+      user_uid: user.id,
+      has_paid: has_paid ?? false,
+      is_registration_free: Boolean(is_registration_free),
+      payment_method_id: payment_method_id || null,
+      notes: notes || null,
+    };
+    const wantsDiscount = Boolean(apply_registration_discount);
+    let { data: payment, error: paymentError } = await supabase
       .from("tournament_registration_payments")
       .upsert(
-        {
-          tournament_id: tournamentId,
-          tournament_team_id,
-          player_id,
-          user_uid: user.id,
-          has_paid: has_paid ?? false,
-          is_registration_free: Boolean(is_registration_free),
-          payment_method_id: payment_method_id || null,
-          notes: notes || null,
-        },
-        {
-          onConflict: "tournament_team_id,player_id",
-        }
+        { ...row, apply_registration_discount: wantsDiscount },
+        { onConflict: "tournament_team_id,player_id" }
       )
       .select()
       .single();
+
+    if (paymentError && isMissingRegistrationDiscountColumn(paymentError)) {
+      if (wantsDiscount) {
+        return NextResponse.json({ error: REGISTRATION_DISCOUNT_SQL }, { status: 503 });
+      }
+      const retry = await supabase
+        .from("tournament_registration_payments")
+        .upsert(row, { onConflict: "tournament_team_id,player_id" })
+        .select()
+        .single();
+      payment = retry.data;
+      paymentError = retry.error;
+    }
 
     if (paymentError) {
       console.error("Error creating/updating payment:", paymentError);
@@ -278,7 +301,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     }
 
     const body = await req.json();
-    const { payment_id, has_paid, is_registration_free, payment_method_id, notes } = body;
+    const { payment_id, has_paid, is_registration_free, apply_registration_discount, payment_method_id, notes } = body;
 
     if (!payment_id) {
       return NextResponse.json({ error: "payment_id is required" }, { status: 400 });
@@ -287,16 +310,35 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     const updates: Record<string, unknown> = {};
     if (has_paid !== undefined) updates.has_paid = has_paid;
     if (is_registration_free !== undefined) updates.is_registration_free = Boolean(is_registration_free);
+    if (apply_registration_discount !== undefined) {
+      updates.apply_registration_discount = Boolean(apply_registration_discount);
+    }
     if (payment_method_id !== undefined) updates.payment_method_id = payment_method_id;
     if (notes !== undefined) updates.notes = notes;
 
-    const { data: payment, error: paymentError } = await supabase
+    let { data: payment, error: paymentError } = await supabase
       .from("tournament_registration_payments")
       .update(updates)
       .eq("id", payment_id)
       .eq("tournament_id", tournamentId)
       .select()
       .single();
+
+    if (paymentError && isMissingRegistrationDiscountColumn(paymentError)) {
+      if (updates.apply_registration_discount) {
+        return NextResponse.json({ error: REGISTRATION_DISCOUNT_SQL }, { status: 503 });
+      }
+      delete updates.apply_registration_discount;
+      const retry = await supabase
+        .from("tournament_registration_payments")
+        .update(updates)
+        .eq("id", payment_id)
+        .eq("tournament_id", tournamentId)
+        .select()
+        .single();
+      payment = retry.data;
+      paymentError = retry.error;
+    }
 
     if (paymentError) {
       console.error("Error updating payment:", paymentError);
