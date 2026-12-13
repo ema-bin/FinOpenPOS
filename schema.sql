@@ -1491,6 +1491,7 @@ CREATE TABLE tournament_registration_payments (
     
     has_paid                BOOLEAN NOT NULL DEFAULT FALSE,
     is_registration_free  BOOLEAN NOT NULL DEFAULT FALSE,
+    apply_registration_discount BOOLEAN NOT NULL DEFAULT FALSE,
     payment_method_id       BIGINT REFERENCES payment_methods(id),
     
     notes                   TEXT,

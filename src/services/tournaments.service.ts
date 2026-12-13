@@ -559,6 +559,7 @@ class TournamentsService {
     payment: {
       has_paid?: boolean;
       is_registration_free?: boolean;
+      apply_registration_discount?: boolean;
       payment_method_id?: number | null;
       notes?: string | null;
     }
@@ -572,7 +573,8 @@ class TournamentsService {
       if (response.status === 401 || response.status === 403) {
         throw new Error("No tenés permiso para esto.");
       }
-      throw new Error("Failed to create registration payment");
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || "Failed to create registration payment");
     }
     return response.json();
   }
@@ -583,6 +585,7 @@ class TournamentsService {
     updates: {
       has_paid?: boolean;
       is_registration_free?: boolean;
+      apply_registration_discount?: boolean;
       payment_method_id?: number | null;
       notes?: string | null;
     }
@@ -596,7 +599,8 @@ class TournamentsService {
       if (response.status === 401 || response.status === 403) {
         throw new Error("No tenés permiso para esto.");
       }
-      throw new Error("Failed to update registration payment");
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || "Failed to update registration payment");
     }
     return response.json();
   }

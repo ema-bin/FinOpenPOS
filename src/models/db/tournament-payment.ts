@@ -6,6 +6,7 @@ export interface TournamentRegistrationPayment {
   user_uid: string;
   has_paid: boolean;
   is_registration_free: boolean;
+  apply_registration_discount: boolean;
   payment_method_id: number | null;
   notes: string | null;
   created_at: string;
@@ -18,6 +19,7 @@ export interface CreateTournamentPaymentInput {
   player_id: number;
   has_paid?: boolean;
   is_registration_free?: boolean;
+  apply_registration_discount?: boolean;
   payment_method_id?: number | null;
   notes?: string | null;
 }
@@ -25,6 +27,7 @@ export interface CreateTournamentPaymentInput {
 export interface UpdateTournamentPaymentInput {
   has_paid?: boolean;
   is_registration_free?: boolean;
+  apply_registration_discount?: boolean;
   payment_method_id?: number | null;
   notes?: string | null;
 }
