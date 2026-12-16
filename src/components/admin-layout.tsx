@@ -63,6 +63,7 @@ const pageNames: { [key: string]: string } = {
   "/admin/users": "Usuarios",
   "/admin/roles": "Roles",
   "/admin/club": "Configuración",
+  "/admin/whatsapp": "WhatsApp",
   "/admin/plan": "Mi plan",
 };
 

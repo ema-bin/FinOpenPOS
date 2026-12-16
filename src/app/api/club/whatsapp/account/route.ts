@@ -12,7 +12,7 @@ import {
 
 /** GET: estado de la integración WhatsApp del complejo (sin secretos). */
 export async function GET() {
-  const auth = await requirePermission("users.manage", "read");
+  const auth = await requirePermission("whatsapp.manage", "read");
   if (!auth.ok) return auth.response;
 
   const supabase = createServiceClient();

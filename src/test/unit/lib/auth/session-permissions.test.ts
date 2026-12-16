@@ -92,6 +92,14 @@ describe("redirectForPermissions", () => {
     expect(redirectForPermissions("/admin/court-slots", [])).toBe(NO_ACCESS_PATH);
   });
 
+  it("con solo WhatsApp entra a su página y no a la configuración del club", () => {
+    const access = { read: [], write: ["whatsapp.manage" as const] };
+    expect(redirectForPermissions("/admin", access)).toBe("/admin/whatsapp");
+    expect(redirectForPermissions("/admin/whatsapp", access)).toBeNull();
+    expect(redirectForPermissions("/admin/club", access)).toBe("/admin/whatsapp");
+    expect(redirectForPermissions("/admin/users", access)).toBe("/admin/whatsapp");
+  });
+
   it("fuera de /admin no redirige", () => {
     expect(redirectForPermissions("/login", [])).toBeNull();
   });

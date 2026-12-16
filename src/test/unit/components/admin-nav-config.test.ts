@@ -27,10 +27,16 @@ describe("menú agrupado", () => {
       "Usuarios",
       "Roles",
       "Configuración",
+      "WhatsApp",
       "Publicidades",
     ]);
     const platform = visibleNav(NAV_GROUPS, context({ isPlatform: true, canRead: () => false }));
     expect(labels(platform)).toEqual(["Administración: Complejos"]);
+  });
+
+  it("un rol con solo WhatsApp ve únicamente esa opción", () => {
+    const groups = visibleNav(NAV_GROUPS, context({ canRead: (permission) => permission === "whatsapp.manage" }));
+    expect(labels(groups)).toEqual(["Administración: WhatsApp"]);
   });
 
   it("marca la opción más específica de la página abierta", () => {
