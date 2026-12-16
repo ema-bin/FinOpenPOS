@@ -48,7 +48,7 @@ async function readJson(response: Response, fallback: string) {
 export function WhatsAppIntegration() {
   const queryClient = useQueryClient();
   const { can, loading } = usePermissions();
-  const canWrite = !loading && can("users.manage");
+  const canWrite = !loading && can("whatsapp.manage");
 
   const [to, setTo] = useState("");
   const [mode, setMode] = useState<"text" | "template">("text");
@@ -63,7 +63,7 @@ export function WhatsAppIntegration() {
   const [newCategory, setNewCategory] = useState<"UTILITY" | "MARKETING" | "AUTHENTICATION">(
     "UTILITY"
   );
-  const [newBody, setNewBody] = useState("Hola {{1}}, tu turno en el club es el {{2}}.");
+  const [newBody, setNewBody] = useState("Hola {{1}}, tu turno en el club es el {{2}}. ¡Te esperamos!");
   const [newExamples, setNewExamples] = useState("Juan, sábado 10:00");
   const [lastTemplateAction, setLastTemplateAction] = useState<unknown>(null);
 

@@ -123,8 +123,9 @@ function ColorField({
 
 export default function ClubSettingsPage() {
   const queryClient = useQueryClient();
-  const { can, loading: permsLoading } = usePermissions();
+  const { can, canRead, loading: permsLoading } = usePermissions();
   const canWrite = !permsLoading && can("users.manage");
+  const canSeeWhatsApp = !permsLoading && canRead("whatsapp.manage");
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["club-settings"],
     queryFn: fetchClub,
@@ -638,7 +639,15 @@ export default function ClubSettingsPage() {
       </>
       ) : null}
 
-      {tab === "integraciones" ? <WhatsAppIntegration /> : null}
+      {tab === "integraciones" ? (
+        canSeeWhatsApp ? (
+          <WhatsAppIntegration />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Tu rol no tiene el permiso de WhatsApp. Pedile a un administrador que lo agregue en Roles.
+          </p>
+        )
+      ) : null}
 
       {canWrite && tab !== "integraciones" ? (
         <Button

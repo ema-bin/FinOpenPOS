@@ -59,6 +59,7 @@ export const PAGE_RULES: ReadonlyArray<{ prefix: string; requirement: RouteRequi
   { prefix: "/admin/users", requirement: read("users.manage") },
   { prefix: "/admin/roles", requirement: read("users.manage") },
   { prefix: "/admin/club", requirement: read("users.manage") },
+  { prefix: "/admin/whatsapp", requirement: read("whatsapp.manage") },
   { prefix: "/admin/plan", requirement: { kind: "authenticated" } },
   { prefix: "/admin/platform", requirement: { kind: "authenticated" } },
 ];
@@ -84,6 +85,7 @@ export const LANDING_PAGES: ReadonlyArray<{ path: string; permission: Permission
   { path: "/admin/advertisements", permission: "advertisements.manage" },
   { path: "/admin/signage", permission: "signage.manage" },
   { path: "/admin/users", permission: "users.manage" },
+  { path: "/admin/whatsapp", permission: "whatsapp.manage" },
 ];
 
 function matchesPrefix(pathname: string, prefix: string): boolean {
@@ -386,9 +388,9 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/club/share-background-image": { GET: { kind: "authenticated" } },
   "/api/club/payment-methods": { GET: read("users.manage"), POST: write("users.manage") },
   "/api/club/payment-methods/[id]": { PATCH: write("users.manage") },
-  "/api/club/whatsapp/account": { GET: read("users.manage") },
-  "/api/club/whatsapp/send": { POST: write("users.manage") },
-  "/api/club/whatsapp/templates": { GET: read("users.manage"), POST: write("users.manage") },
+  "/api/club/whatsapp/account": { GET: read("whatsapp.manage") },
+  "/api/club/whatsapp/send": { POST: write("whatsapp.manage") },
+  "/api/club/whatsapp/templates": { GET: read("whatsapp.manage"), POST: write("whatsapp.manage") },
   "/api/meta/data-deletion": { POST: PUBLIC },
   "/api/platform/clubs": { GET: { kind: "authenticated" }, POST: { kind: "authenticated" } },
   "/api/platform/clubs/[id]/plan": { POST: { kind: "authenticated" }, PATCH: { kind: "authenticated" } },

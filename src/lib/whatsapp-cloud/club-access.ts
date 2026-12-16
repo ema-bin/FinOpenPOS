@@ -19,11 +19,11 @@ export type ClubWhatsAppAccess =
   | { ok: false; response: NextResponse };
 
 /**
- * Autoriza users.manage, resuelve el club activo y la cuenta WhatsApp asociada.
+ * Autoriza whatsapp.manage, resuelve el club activo y la cuenta WhatsApp asociada.
  * Nunca expone el token al caller HTTP.
  */
 export async function requireClubWhatsAppAccess(): Promise<ClubWhatsAppAccess> {
-  const auth = await requirePermission("users.manage");
+  const auth = await requirePermission("whatsapp.manage");
   if (!auth.ok) return auth;
 
   const supabase = createServiceClient();
