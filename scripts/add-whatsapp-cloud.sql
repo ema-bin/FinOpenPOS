@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS club_whatsapp_accounts (
   phone_number_id TEXT NOT NULL,
   waba_id TEXT,
   display_phone_number TEXT,
-  -- Referencia segura a credenciales. Etapa 1: 'env:WHATSAPP_TEST_ACCESS_TOKEN' solo con is_test_mode.
+  -- Referencia segura a credenciales: 'env:WHATSAPP_TEST_ACCESS_TOKEN' solo con is_test_mode,
+  -- 'env:WHATSAPP_ACCESS_TOKEN' solo sin is_test_mode.
   access_token_ref TEXT,
   status TEXT NOT NULL DEFAULT 'disabled'
     CHECK (status IN ('disabled', 'enabled')),
