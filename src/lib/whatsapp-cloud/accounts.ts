@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   WHATSAPP_TEST_TOKEN_REF,
+  WHATSAPP_TOKEN_REF,
+  whatsappAccessToken,
   whatsappTestAccessToken,
 } from "@/lib/whatsapp-cloud/config";
 import type { ClubWhatsAppAccount } from "@/lib/whatsapp-cloud/types";
@@ -69,7 +71,8 @@ export function toPublicWhatsAppAccount(account: ClubWhatsAppAccount) {
 
 /**
  * Resuelve el access token de la cuenta.
- * Solo permite env:WHATSAPP_TEST_ACCESS_TOKEN cuando is_test_mode=true.
+ * env:WHATSAPP_TEST_ACCESS_TOKEN solo con is_test_mode=true;
+ * env:WHATSAPP_ACCESS_TOKEN (token permanente de producción) solo con is_test_mode=false.
  */
 export function resolveAccessToken(account: ClubWhatsAppAccount): string {
   const ref = (account.access_token_ref ?? "").trim();
@@ -83,6 +86,16 @@ export function resolveAccessToken(account: ClubWhatsAppAccount): string {
     const token = whatsappTestAccessToken();
     if (!token) {
       throw new Error("Falta WHATSAPP_TEST_ACCESS_TOKEN en el servidor");
+    }
+    return token;
+  }
+  if (ref === WHATSAPP_TOKEN_REF) {
+    if (account.is_test_mode) {
+      throw new Error("Las credenciales de producción no se usan en modo test");
+    }
+    const token = whatsappAccessToken();
+    if (!token) {
+      throw new Error("Falta WHATSAPP_ACCESS_TOKEN en el servidor");
     }
     return token;
   }
