@@ -30,9 +30,9 @@ describe("menú agrupado", () => {
       "Publicidades",
     ]);
     const platform = visibleNav(NAV_GROUPS, context({ platformScope: "full", canRead: () => false }));
-    expect(labels(platform)).toEqual(["Administración: Complejos"]);
+    expect(labels(platform)).toEqual(["PadelCentral: Complejos"]);
     const whatsapp = visibleNav(NAV_GROUPS, context({ platformScope: "whatsapp", canRead: () => true }));
-    expect(labels(whatsapp)).toEqual(["Administración: WhatsApp"]);
+    expect(labels(whatsapp)).toEqual(["PadelCentral: WhatsApp"]);
   });
 
   it("el permiso de WhatsApp del complejo no abre el número central", () => {
