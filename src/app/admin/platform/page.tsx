@@ -19,8 +19,10 @@ import type { TournamentRankingPointRule } from "@/models/db/tournament-ranking-
 import { TimezoneSelect } from "@/components/club/TimezoneSelect";
 import { PlatformInbox } from "@/components/club/PlatformInbox";
 import { PlatformWhatsAppConversations } from "@/components/club/PlatformWhatsAppConversations";
+import { WhatsAppIntegration } from "@/components/club/WhatsAppIntegration";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { usePermissions } from "@/components/permissions-provider";
 
 type ClubRow = { id: number; name: string; short_name: string; is_active: boolean };
 type PlanOption = { code: string; name: string; kind: string };
@@ -90,6 +92,7 @@ async function enterClub(clubId: number | null) {
 
 export default function PlatformPage() {
   const queryClient = useQueryClient();
+  const { platformScope, loading: scopeLoading } = usePermissions();
   const [wizard, setWizard] = useState(false);
   const [section, setSection] = useState<"clubs" | "requests" | "whatsapp">("clubs");
   const [step, setStep] = useState(0);
@@ -131,6 +134,7 @@ export default function PlatformPage() {
 
   const clubs = useQuery({
     queryKey: ["platform-clubs"],
+    enabled: !scopeLoading && platformScope !== "whatsapp",
     queryFn: async () => {
       const response = await fetch("/api/platform/clubs");
       const body = await response.json().catch(() => null);
@@ -180,10 +184,25 @@ export default function PlatformPage() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo cambiar de complejo"),
   });
 
-  if (clubs.isLoading) {
+  if (scopeLoading || (platformScope !== "whatsapp" && clubs.isLoading)) {
     return (
       <div className="flex justify-center py-16">
         <Loader2Icon className="h-5 w-5 animate-spin" />
+      </div>
+    );
+  }
+
+  if (platformScope === "whatsapp") {
+    return (
+      <div className="mx-auto max-w-3xl space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold">WhatsApp</h1>
+          <p className="text-sm text-muted-foreground">
+            Número central de PadelCentral. Este acceso no administra complejos.
+          </p>
+        </div>
+        <WhatsAppIntegration />
+        <PlatformWhatsAppConversations />
       </div>
     );
   }
@@ -224,7 +243,12 @@ export default function PlatformPage() {
       </div>
 
       {section === "requests" ? <PlatformInbox /> : null}
-      {section === "whatsapp" ? <PlatformWhatsAppConversations /> : null}
+      {section === "whatsapp" ? (
+        <div className="space-y-6">
+          <WhatsAppIntegration />
+          <PlatformWhatsAppConversations />
+        </div>
+      ) : null}
       {section === "clubs" ? <div className="space-y-4">
 
       {wizard ? (

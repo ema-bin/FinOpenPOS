@@ -408,13 +408,22 @@ function repeatPrompt(turn: Turn) {
   else turn.say(COPY.help(turn.context.activeClubId != null));
 }
 
-/** Botón o lista: solo vale si pertenece al menú vigente (mismo nonce y opción ofrecida). */
-async function handleReply(turn: Turn, id: string) {
+/**
+ * Botón o lista: solo vale si pertenece al menú vigente (mismo nonce y opción ofrecida).
+ * Si el botón ya venció pero su texto es un comando global ("Cambiar complejo"),
+ * se ejecuta el comando: el usuario tocó una acción que sigue teniendo sentido.
+ */
+async function handleReply(turn: Turn, id: string, title: string | null) {
   const separator = id.indexOf("|");
   const nonce = separator > 0 ? id.slice(0, separator) : "";
   const optionId = separator > 0 ? id.slice(separator + 1) : "";
   const option = turn.context.flow.options?.find((candidate) => candidate.id === optionId);
   if (!nonce || nonce !== turn.context.flow.nonce || !option) {
+    const command = detectGlobalCommand(title);
+    if (command) {
+      await handleCommand(turn, command);
+      return;
+    }
     turn.say(COPY.staleOption);
     repeatPrompt(turn);
     turn.outcome = "stale_reply";
@@ -637,7 +646,7 @@ export async function processConversationMessage(
     if (turn.context.state === "INITIAL") askLocation(turn, COPY.askLocation, "unsupported");
     else turn.outcome = "unsupported";
   } else if (message.replyId) {
-    await handleReply(turn, message.replyId);
+    await handleReply(turn, message.replyId, message.text);
   } else {
     const text = message.text ?? "";
     const command = detectGlobalCommand(text);

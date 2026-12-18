@@ -77,7 +77,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
 
   // Usar usePathname normalmente - Next.js debería manejarlo
   const currentPathname = usePathname();
-  const { canRead, isPlatform, loading: permsLoading } = usePermissions();
+  const { canRead, platformScope, loading: permsLoading } = usePermissions();
   const { data: clubBrand } = useClubBrand();
   const groups = visibleNav(NAV_GROUPS, {
     canRead: permsLoading ? null : canRead,
@@ -85,7 +85,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
       moduleOn(clubBrand, MODULE_FLAG[module]) &&
       (module !== "reservations" || isCourtReservationsEnabledClient()),
     signageOn: isDigitalSignageEnabledClient(),
-    isPlatform,
+    platformScope,
   });
   const active = mounted && pathname ? activeHref(groups, pathname) : null;
 

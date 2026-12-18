@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Permission } from "@/lib/auth/permissions";
+import type { PlatformScope } from "@/lib/clubs/session-club";
 
 export type NavModule = "reservations" | "classes" | "tournaments" | "packs" | "buffet";
 
@@ -35,8 +36,8 @@ export type NavItem = {
   module?: NavModule;
   /** Visible solo con la cartelería habilitada en el entorno. */
   signage?: boolean;
-  /** Visible solo para el administrador de la plataforma. */
-  platform?: boolean;
+  /** full: ve complejos. whatsapp: solo el número central. */
+  platform?: PlatformScope;
 };
 
 export type NavGroup = { id: string; label: string; icon: LucideIcon; items: NavItem[] };
@@ -99,10 +100,10 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { href: "/admin/users", label: "Usuarios", icon: ShieldIcon, permission: "users.manage" },
       { href: "/admin/roles", label: "Roles", icon: KeyRoundIcon, permission: "users.manage" },
       { href: "/admin/club", label: "Configuración", icon: SettingsIcon, permission: "users.manage" },
-      { href: "/admin/whatsapp", label: "WhatsApp", icon: MessageCircleIcon, permission: "whatsapp.manage" },
       { href: "/admin/signage", label: "Cartelería", icon: MonitorIcon, permission: "signage.manage", signage: true },
       { href: "/admin/advertisements", label: "Publicidades", icon: MegaphoneIcon, permission: "advertisements.manage" },
-      { href: "/admin/platform", label: "Complejos", icon: Building2Icon, permission: "dashboard.view", platform: true },
+      { href: "/admin/platform", label: "Complejos", icon: Building2Icon, permission: "dashboard.view", platform: "full" },
+      { href: "/admin/platform", label: "WhatsApp", icon: MessageCircleIcon, permission: "dashboard.view", platform: "whatsapp" },
     ],
   },
 ];
@@ -112,11 +113,12 @@ export type NavContext = {
   canRead: ((permission: Permission) => boolean) | null;
   moduleOn: (module: NavModule) => boolean;
   signageOn: boolean;
-  isPlatform: boolean;
+  platformScope: PlatformScope | null;
 };
 
 function allowed(item: NavItem, context: NavContext): boolean {
-  if (item.platform && !context.isPlatform) return false;
+  if (context.platformScope === "whatsapp" && item.platform !== "whatsapp") return false;
+  if (item.platform && item.platform !== context.platformScope) return false;
   if (item.signage && !context.signageOn) return false;
   if (item.module && !context.moduleOn(item.module)) return false;
   if (item.platform || !context.canRead) return true;

@@ -4,7 +4,8 @@ import type { CookieOptions } from "@supabase/ssr";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { FULL_ACCESS, type EffectiveAccess } from "@/lib/auth/permissions";
 import { loadRolePermissions } from "@/lib/auth/load-role-permissions";
-import { decideApiAccess } from "@/lib/auth/route-permissions";
+import { decideApiAccess, restrictWhatsAppPlatform } from "@/lib/auth/route-permissions";
+import { platformScopeFromClaims } from "@/lib/clubs/session-club";
 import { PERMISSION_DENIED_MESSAGE } from "@/lib/api-error";
 import {
   decodeJwtPayload,
@@ -90,6 +91,11 @@ export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   if (pathname.startsWith("/api")) {
+    const scope = user && session ? platformScopeFromClaims(decodeJwtPayload(session.access_token)) : null
+    const whatsappOnly = restrictWhatsAppPlatform(pathname, request.method, scope)
+    if (whatsappOnly === "forbidden") {
+      return withSessionCookies(NextResponse.json({ error: "No disponible" }, { status: 404 }), supabaseResponse)
+    }
     const permissions = user && session ? await permissionsForSession(supabase, session) : { read: [], write: [] }
     const decision = decideApiAccess(pathname, request.method, Boolean(user), permissions)
     if (decision === "allow") return supabaseResponse
@@ -113,8 +119,10 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (user && session) {
+    const scope = platformScopeFromClaims(decodeJwtPayload(session.access_token))
+    const whatsappOnly = restrictWhatsAppPlatform(pathname, request.method, scope)
     const permissions = await permissionsForSession(supabase, session)
-    const dest = redirectForPermissions(pathname, permissions)
+    const dest = whatsappOnly === "platform" ? "/admin/platform" : redirectForPermissions(pathname, permissions)
     if (dest) {
       const url = request.nextUrl.clone()
       url.pathname = dest

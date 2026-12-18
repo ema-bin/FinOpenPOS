@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessTokenFromAuthCookies, clubIdFromClaims, isPlatformClaim } from "@/lib/clubs/session-club";
+import { accessTokenFromAuthCookies, clubIdFromClaims, isPlatformClaim, platformScopeFromClaims } from "@/lib/clubs/session-club";
 
 function token(claims: Record<string, unknown>): string {
   const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
@@ -12,6 +12,9 @@ describe("club de la sesión", () => {
     expect(clubIdFromClaims({ app_club_id: null })).toBeNull();
     expect(isPlatformClaim({ app_is_platform: true })).toBe(true);
     expect(isPlatformClaim({ app_is_platform: false })).toBe(false);
+    expect(platformScopeFromClaims({ app_is_platform: true })).toBe("full");
+    expect(platformScopeFromClaims({ app_is_platform: true, app_platform_scope: "whatsapp" })).toBe("whatsapp");
+    expect(platformScopeFromClaims({ app_is_platform: false, app_platform_scope: "whatsapp" })).toBeNull();
   });
 
   it("saca el token de la cookie de Supabase", () => {

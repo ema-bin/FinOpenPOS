@@ -47,8 +47,8 @@ async function readJson(response: Response, fallback: string) {
 
 export function WhatsAppIntegration() {
   const queryClient = useQueryClient();
-  const { can, loading } = usePermissions();
-  const canWrite = !loading && can("whatsapp.manage");
+  const { isPlatform, loading } = usePermissions();
+  const canWrite = !loading && isPlatform;
 
   const [to, setTo] = useState("");
   const [mode, setMode] = useState<"text" | "template">("text");
@@ -70,7 +70,7 @@ export function WhatsAppIntegration() {
   const accountQuery = useQuery({
     queryKey: ["club-whatsapp-account"],
     queryFn: async () => {
-      const response = await fetch("/api/club/whatsapp/account", { cache: "no-store" });
+      const response = await fetch("/api/platform/whatsapp/account", { cache: "no-store" });
       return readJson(response, "No se pudo cargar WhatsApp") as Promise<{ account: PublicAccount | null }>;
     },
   });
@@ -79,7 +79,7 @@ export function WhatsAppIntegration() {
     queryKey: ["club-whatsapp-templates"],
     enabled: Boolean(accountQuery.data?.account),
     queryFn: async () => {
-      const response = await fetch("/api/club/whatsapp/templates", { cache: "no-store" });
+      const response = await fetch("/api/platform/whatsapp/templates", { cache: "no-store" });
       return readJson(response, "No se pudieron listar plantillas") as Promise<{
         templates: TemplateRow[];
       }>;
@@ -88,7 +88,7 @@ export function WhatsAppIntegration() {
 
   const send = useMutation({
     mutationFn: async () => {
-      const response = await fetch("/api/club/whatsapp/send", {
+      const response = await fetch("/api/platform/whatsapp/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -122,7 +122,7 @@ export function WhatsAppIntegration() {
 
   const createTemplate = useMutation({
     mutationFn: async () => {
-      const response = await fetch("/api/club/whatsapp/templates", {
+      const response = await fetch("/api/platform/whatsapp/templates", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -183,10 +183,9 @@ export function WhatsAppIntegration() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>WhatsApp Cloud</CardTitle>
+          <CardTitle>Número central</CardTitle>
           <CardDescription>
-            Este complejo todavía no tiene un Phone Number ID asociado. Pedile a soporte que ejecute
-            la asociación en <code>club_whatsapp_accounts</code>.
+            Todavía no está asociado el número central de PadelCentral.
           </CardDescription>
         </CardHeader>
       </Card>
@@ -197,9 +196,9 @@ export function WhatsAppIntegration() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>WhatsApp Cloud</CardTitle>
+          <CardTitle>Número conectado</CardTitle>
           <CardDescription>
-            Integración mínima para Meta App Review. Los tokens nunca se exponen al navegador.
+            Datos del número usado para enviar. Los tokens nunca se exponen al navegador.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-2 text-sm sm:grid-cols-2">

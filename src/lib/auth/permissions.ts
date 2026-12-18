@@ -30,7 +30,7 @@ export const PERMISSIONS = {
   "advertisements.manage": { label: "Publicidades", group: "Publicidades", mode: "both" },
   "signage.manage": { label: "Cartelería", group: "Cartelería", mode: "both" },
   "users.manage": { label: "Usuarios y roles", group: "Administración", mode: "both" },
-  "whatsapp.manage": { label: "WhatsApp: envío de mensajes y plantillas", group: "Integraciones", mode: "both" },
+  "whatsapp.manage": { label: "WhatsApp (sin uso: el número central lo administra la plataforma)", group: "Integraciones", mode: "both" },
   "plan.request": { label: "Solicitar ampliación del plan", group: "Administración", mode: "both" },
 } as const satisfies Record<string, { label: string; group: string; mode: "read" | "write" | "both" }>;
 

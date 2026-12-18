@@ -12,7 +12,7 @@ import {
 } from "@/lib/auth/permissions";
 import { loadRolePermissions } from "@/lib/auth/load-role-permissions";
 import { decodeJwtPayload, permissionsFromClaims } from "@/lib/auth/session-permissions";
-import { isPlatformClaim } from "@/lib/clubs/session-club";
+import { platformScopeFromClaims, type PlatformScope } from "@/lib/clubs/session-club";
 
 type PermissionsValue = {
   /** Todavía no se leyó la sesión: la UI muestra todo y el middleware ya bloquea la navegación. */
@@ -21,8 +21,9 @@ type PermissionsValue = {
   can: (permission: Permission) => boolean;
   /** Lectura. La escritura también cuenta. */
   canRead: (permission: Permission) => boolean;
-  /** Administra todos los complejos. No es un permiso del club. */
+  /** full administra complejos. whatsapp solo ve el número central. */
   isPlatform: boolean;
+  platformScope: PlatformScope | null;
 };
 
 const PermissionsContext = createContext<PermissionsValue>({
@@ -30,11 +31,12 @@ const PermissionsContext = createContext<PermissionsValue>({
   can: () => false,
   canRead: () => false,
   isPlatform: false,
+  platformScope: null,
 });
 
 export function PermissionsProvider({ children }: { children: React.ReactNode }) {
   const [access, setAccess] = useState<EffectiveAccess>(EMPTY_ACCESS);
-  const [isPlatform, setIsPlatform] = useState(false);
+  const [platformScope, setPlatformScope] = useState<PlatformScope | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -50,7 +52,7 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
         if (next === null) next = FULL_ACCESS;
       }
       if (!active) return;
-      setIsPlatform(isPlatformClaim(claims));
+      setPlatformScope(platformScopeFromClaims(claims));
       setAccess(next ?? EMPTY_ACCESS);
       setLoading(false);
     };
@@ -72,9 +74,10 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
       loading,
       can: (permission) => allows(access, permission, "write"),
       canRead: (permission) => allows(access, permission, "read"),
-      isPlatform,
+      isPlatform: platformScope != null,
+      platformScope,
     }),
-    [access, isPlatform, loading]
+    [access, platformScope, loading]
   );
 
   return <PermissionsContext.Provider value={value}>{children}</PermissionsContext.Provider>;

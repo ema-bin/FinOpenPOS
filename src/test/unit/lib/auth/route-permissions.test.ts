@@ -10,6 +10,7 @@ import {
   matchApiPattern,
   resolveApiRequirement,
   resolvePageRequirement,
+  restrictWhatsAppPlatform,
 } from "@/lib/auth/route-permissions";
 
 const APP_DIR = path.resolve(__dirname, "../../../../app");
@@ -208,6 +209,16 @@ describe("páginas por rol", () => {
     expect(canApi(manage, "/api/tournaments/1", "PATCH")).toBe(true);
     expect(canApi(erase, "/api/tournaments/1", "DELETE")).toBe(true);
     expect(canApi(erase, "/api/tournaments/1", "GET")).toBe(false);
+  });
+
+  it("el alcance de WhatsApp no entra a complejos ni a sus APIs", () => {
+    expect(restrictWhatsAppPlatform("/admin/platform", "GET", "whatsapp")).toBe("allow");
+    expect(restrictWhatsAppPlatform("/admin/club", "GET", "whatsapp")).toBe("platform");
+    expect(restrictWhatsAppPlatform("/api/platform/whatsapp/send", "POST", "whatsapp")).toBe("allow");
+    expect(restrictWhatsAppPlatform("/api/platform/clubs", "GET", "whatsapp")).toBe("forbidden");
+    expect(restrictWhatsAppPlatform("/api/webhooks/whatsapp", "POST", "whatsapp")).toBe("allow");
+    expect(restrictWhatsAppPlatform("/admin/club", "GET", "full")).toBeNull();
+    expect(restrictWhatsAppPlatform("/admin/club", "GET", null)).toBeNull();
   });
 
   it("firstAllowedPage elige la primera sección permitida", () => {

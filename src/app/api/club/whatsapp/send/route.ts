@@ -3,7 +3,7 @@ export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { requireClubWhatsAppAccess } from "@/lib/whatsapp-cloud/club-access";
+import { requirePlatformWhatsAppAccess } from "@/lib/whatsapp-cloud/platform-access";
 import { insertWhatsAppEvent } from "@/lib/whatsapp-cloud/events";
 import { sendWhatsAppTemplateMessage } from "@/lib/whatsapp-cloud/send-template";
 import { sendWhatsAppTextMessage } from "@/lib/whatsapp-cloud/send-text";
@@ -22,7 +22,7 @@ type SendBody = {
  * Devuelve el resultado real de Meta (no simula éxitos).
  */
 export async function POST(request: Request) {
-  const access = await requireClubWhatsAppAccess();
+  const access = await requirePlatformWhatsAppAccess();
   if (!access.ok) return access.response;
 
   let body: SendBody;
