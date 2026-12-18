@@ -102,6 +102,13 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { href: "/admin/club", label: "Configuración", icon: SettingsIcon, permission: "users.manage" },
       { href: "/admin/signage", label: "Cartelería", icon: MonitorIcon, permission: "signage.manage", signage: true },
       { href: "/admin/advertisements", label: "Publicidades", icon: MegaphoneIcon, permission: "advertisements.manage" },
+    ],
+  },
+  {
+    id: "platform",
+    label: "PadelCentral",
+    icon: Building2Icon,
+    items: [
       { href: "/admin/platform", label: "Complejos", icon: Building2Icon, permission: "dashboard.view", platform: "full" },
       { href: "/admin/platform", label: "WhatsApp", icon: MessageCircleIcon, permission: "dashboard.view", platform: "whatsapp" },
     ],
