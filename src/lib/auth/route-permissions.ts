@@ -1,4 +1,5 @@
 import { allows, type AccessLevel, type EffectiveAccess, type Permission } from "./permissions";
+import type { PlatformScope } from "@/lib/clubs/session-club";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -59,7 +60,7 @@ export const PAGE_RULES: ReadonlyArray<{ prefix: string; requirement: RouteRequi
   { prefix: "/admin/users", requirement: read("users.manage") },
   { prefix: "/admin/roles", requirement: read("users.manage") },
   { prefix: "/admin/club", requirement: read("users.manage") },
-  { prefix: "/admin/whatsapp", requirement: read("whatsapp.manage") },
+  { prefix: "/admin/whatsapp", requirement: { kind: "authenticated" } },
   { prefix: "/admin/plan", requirement: { kind: "authenticated" } },
   { prefix: "/admin/platform", requirement: { kind: "authenticated" } },
 ];
@@ -85,7 +86,6 @@ export const LANDING_PAGES: ReadonlyArray<{ path: string; permission: Permission
   { path: "/admin/advertisements", permission: "advertisements.manage" },
   { path: "/admin/signage", permission: "signage.manage" },
   { path: "/admin/users", permission: "users.manage" },
-  { path: "/admin/whatsapp", permission: "whatsapp.manage" },
 ];
 
 function matchesPrefix(pathname: string, prefix: string): boolean {
@@ -388,9 +388,9 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/club/share-background-image": { GET: { kind: "authenticated" } },
   "/api/club/payment-methods": { GET: read("users.manage"), POST: write("users.manage") },
   "/api/club/payment-methods/[id]": { PATCH: write("users.manage") },
-  "/api/club/whatsapp/account": { GET: read("whatsapp.manage") },
-  "/api/club/whatsapp/send": { POST: write("whatsapp.manage") },
-  "/api/club/whatsapp/templates": { GET: read("whatsapp.manage"), POST: write("whatsapp.manage") },
+  "/api/club/whatsapp/account": { GET: { kind: "authenticated" } },
+  "/api/club/whatsapp/send": { POST: { kind: "authenticated" } },
+  "/api/club/whatsapp/templates": { GET: { kind: "authenticated" }, POST: { kind: "authenticated" } },
   "/api/club/whatsapp/settings": { GET: read("users.manage"), PUT: write("users.manage") },
   "/api/meta/data-deletion": { POST: PUBLIC },
   "/api/platform/clubs": { GET: { kind: "authenticated" }, POST: { kind: "authenticated" } },
@@ -400,6 +400,9 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/platform/access-requests/[id]": { GET: { kind: "authenticated" }, PATCH: { kind: "authenticated" } },
   "/api/platform/context": { POST: { kind: "authenticated" } },
   "/api/platform/plans": { GET: { kind: "authenticated" } },
+  "/api/platform/whatsapp/account": { GET: { kind: "authenticated" } },
+  "/api/platform/whatsapp/send": { POST: { kind: "authenticated" } },
+  "/api/platform/whatsapp/templates": { GET: { kind: "authenticated" }, POST: { kind: "authenticated" } },
   "/api/platform/whatsapp/conversations": { GET: { kind: "authenticated" } },
   "/api/platform/whatsapp/conversations/[contactId]": { GET: { kind: "authenticated" } },
   "/api/platform/whatsapp/conversations/[contactId]/reset": { POST: { kind: "authenticated" } },
@@ -445,6 +448,25 @@ export function resolveApiRequirement(pathname: string, method: string): RouteRe
 export type ApiAccess = "allow" | "unauthorized" | "forbidden";
 
 /** Decisión de acceso a una API. `public` pasa sin sesión; el resto exige sesión y el permiso del mapa. */
+/**
+ * El alcance "whatsapp" no entra a complejos ni a sus APIs.
+ * null = no aplica esta restricción.
+ */
+export function restrictWhatsAppPlatform(
+  pathname: string,
+  method: string,
+  scope: PlatformScope | null
+): "allow" | "platform" | "forbidden" | null {
+  if (scope !== "whatsapp") return null;
+  if (pathname === "/admin/platform" || pathname.startsWith("/admin/platform/")) return "allow";
+  if (pathname.startsWith("/admin") || pathname === "/sin-acceso") return "platform";
+  if (!pathname.startsWith("/api")) return null;
+  if (pathname === "/api/platform/whatsapp" || pathname.startsWith("/api/platform/whatsapp/")) {
+    return "allow";
+  }
+  return resolveApiRequirement(pathname, method)?.kind === "public" ? "allow" : "forbidden";
+}
+
 export function decideApiAccess(
   pathname: string,
   method: string,

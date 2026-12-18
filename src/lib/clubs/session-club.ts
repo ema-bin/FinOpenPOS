@@ -5,8 +5,22 @@ export function clubIdFromClaims(claims: Record<string, unknown> | null | undefi
   return Number.isInteger(value) && value > 0 ? value : null;
 }
 
+export type PlatformScope = "full" | "whatsapp";
+
 export function isPlatformClaim(claims: Record<string, unknown> | null | undefined): boolean {
   return claims?.app_is_platform === true;
+}
+
+/**
+ * full administra complejos y WhatsApp.
+ * whatsapp solo ve el número central.
+ * Un token anterior a la columna scope sigue siendo full.
+ */
+export function platformScopeFromClaims(
+  claims: Record<string, unknown> | null | undefined
+): PlatformScope | null {
+  if (!isPlatformClaim(claims)) return null;
+  return claims?.app_platform_scope === "whatsapp" ? "whatsapp" : "full";
 }
 
 function decodeBase64Url(value: string): string {

@@ -2,35 +2,20 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth/require-permission";
-import { ClubContextError, clubIdForUser } from "@/lib/clubs/actor-club";
-import { createServiceClient } from "@/lib/supabase/service";
+import { toPublicWhatsAppAccount } from "@/lib/whatsapp-cloud/accounts";
 import {
-  findWhatsAppAccountForClub,
-  toPublicWhatsAppAccount,
-} from "@/lib/whatsapp-cloud/accounts";
+  findCentralWhatsAppAccount,
+  requirePlatformWhatsAppAdmin,
+} from "@/lib/whatsapp-cloud/platform-access";
 
-/** GET: estado de la integración WhatsApp del complejo (sin secretos). */
+/** GET: estado del número central. Solo plataforma; los complejos no ven estos datos. */
 export async function GET() {
-  const auth = await requirePermission("whatsapp.manage", "read");
+  const auth = await requirePlatformWhatsAppAdmin();
   if (!auth.ok) return auth.response;
 
-  const supabase = createServiceClient();
-  let clubId: number;
   try {
-    clubId = await clubIdForUser(supabase, auth.userId);
-  } catch (error) {
-    if (error instanceof ClubContextError) {
-      return NextResponse.json({ error: error.message }, { status: error.status });
-    }
-    throw error;
-  }
-
-  try {
-    const account = await findWhatsAppAccountForClub(supabase, clubId);
-    if (!account) {
-      return NextResponse.json({ account: null });
-    }
+    const account = await findCentralWhatsAppAccount();
+    if (!account) return NextResponse.json({ account: null });
     return NextResponse.json({ account: toPublicWhatsAppAccount(account) });
   } catch (error) {
     return NextResponse.json(

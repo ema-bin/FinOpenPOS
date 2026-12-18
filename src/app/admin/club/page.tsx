@@ -21,7 +21,6 @@ import { cn } from "@/lib/utils";
 import { ClubPaymentLists } from "@/components/club/ClubPaymentLists";
 import { MercadoPagoCredentials } from "@/components/club/MercadoPagoCredentials";
 import { TimezoneSelect } from "@/components/club/TimezoneSelect";
-import { WhatsAppIntegration } from "@/components/club/WhatsAppIntegration";
 import { ClubWhatsAppSettings } from "@/components/club/ClubWhatsAppSettings";
 
 const ROUND_LABELS: Record<string, string> = {
@@ -44,10 +43,9 @@ const TABS = [
   { id: "ventas", label: "Ventas" },
   { id: "pagos", label: "Medios de pago" },
   { id: "whatsapp", label: "WhatsApp" },
-  { id: "integraciones", label: "Integraciones" },
 ] as const;
 
-const TABS_WITH_OWN_SAVE = new Set<string>(["whatsapp", "integraciones"]);
+const TABS_WITH_OWN_SAVE = new Set<string>(["whatsapp"]);
 
 async function fetchClub(): Promise<ClubSettings> {
   const response = await fetch("/api/club");
@@ -127,9 +125,8 @@ function ColorField({
 
 export default function ClubSettingsPage() {
   const queryClient = useQueryClient();
-  const { can, canRead, loading: permsLoading } = usePermissions();
+  const { can, loading: permsLoading } = usePermissions();
   const canWrite = !permsLoading && can("users.manage");
-  const canSeeWhatsApp = !permsLoading && canRead("whatsapp.manage");
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["club-settings"],
     queryFn: fetchClub,
@@ -150,6 +147,13 @@ export default function ClubSettingsPage() {
   useEffect(() => {
     if (data) setDraft(data);
   }, [data]);
+
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    if (TABS.some((item) => item.id === requested)) {
+      setTab(requested as (typeof TABS)[number]["id"]);
+    }
+  }, []);
 
   useEffect(() => {
     if (!pointRules) return;
@@ -245,7 +249,7 @@ export default function ClubSettingsPage() {
       <div>
         <h1 className="text-2xl font-semibold">Configuración</h1>
         <p className="text-sm text-muted-foreground">
-          Al guardar se aplican el logo, los colores, el horario, los turnos fijos, las clases, los torneos y las ventas. Los medios de pago y WhatsApp se gestionan en sus pestañas.
+          Al guardar se aplican el logo, los colores, el horario, los turnos fijos, las clases, los torneos y las ventas. Los medios de pago y la atención por WhatsApp se gestionan en sus pestañas.
         </p>
       </div>
 
@@ -644,16 +648,6 @@ export default function ClubSettingsPage() {
       ) : null}
 
       {tab === "whatsapp" ? <ClubWhatsAppSettings canWrite={canWrite} /> : null}
-
-      {tab === "integraciones" ? (
-        canSeeWhatsApp ? (
-          <WhatsAppIntegration />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Tu rol no tiene el permiso de WhatsApp. Pedile a un administrador que lo agregue en Roles.
-          </p>
-        )
-      ) : null}
 
       {canWrite && !TABS_WITH_OWN_SAVE.has(tab) ? (
         <Button

@@ -3,7 +3,7 @@ import { activeHref, NAV_GROUPS, visibleNav, type NavContext } from "@/component
 import type { Permission } from "@/lib/auth/permissions";
 
 function context(patch: Partial<NavContext> = {}): NavContext {
-  return { canRead: () => true, moduleOn: () => true, signageOn: true, isPlatform: false, ...patch };
+  return { canRead: () => true, moduleOn: () => true, signageOn: true, platformScope: null, ...patch };
 }
 
 function labels(groups: ReturnType<typeof visibleNav>) {
@@ -27,16 +27,17 @@ describe("menú agrupado", () => {
       "Usuarios",
       "Roles",
       "Configuración",
-      "WhatsApp",
       "Publicidades",
     ]);
-    const platform = visibleNav(NAV_GROUPS, context({ isPlatform: true, canRead: () => false }));
+    const platform = visibleNav(NAV_GROUPS, context({ platformScope: "full", canRead: () => false }));
     expect(labels(platform)).toEqual(["Administración: Complejos"]);
+    const whatsapp = visibleNav(NAV_GROUPS, context({ platformScope: "whatsapp", canRead: () => true }));
+    expect(labels(whatsapp)).toEqual(["Administración: WhatsApp"]);
   });
 
-  it("un rol con solo WhatsApp ve únicamente esa opción", () => {
+  it("el permiso de WhatsApp del complejo no abre el número central", () => {
     const groups = visibleNav(NAV_GROUPS, context({ canRead: (permission) => permission === "whatsapp.manage" }));
-    expect(labels(groups)).toEqual(["Administración: WhatsApp"]);
+    expect(labels(groups)).toEqual([]);
   });
 
   it("marca la opción más específica de la página abierta", () => {

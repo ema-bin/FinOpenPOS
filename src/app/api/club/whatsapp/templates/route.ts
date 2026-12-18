@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
-import { requireClubWhatsAppAccess } from "@/lib/whatsapp-cloud/club-access";
+import { requirePlatformWhatsAppAccess } from "@/lib/whatsapp-cloud/platform-access";
 import {
   createWhatsAppTextTemplate,
   listWhatsAppMessageTemplates,
@@ -10,7 +10,7 @@ import {
 
 /** GET: lista plantillas de la WABA del complejo. */
 export async function GET() {
-  const access = await requireClubWhatsAppAccess();
+  const access = await requirePlatformWhatsAppAccess();
   if (!access.ok) return access.response;
 
   if (!access.account.waba_id) {
@@ -55,7 +55,7 @@ type CreateBody = {
 
 /** POST: solicita creación de plantilla de texto en Meta. */
 export async function POST(request: Request) {
-  const access = await requireClubWhatsAppAccess();
+  const access = await requirePlatformWhatsAppAccess();
   if (!access.ok) return access.response;
 
   if (!access.account.waba_id) {

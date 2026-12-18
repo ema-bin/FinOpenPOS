@@ -1,17 +1,22 @@
 "use client";
 
-import { WhatsAppIntegration } from "@/components/club/WhatsAppIntegration";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { usePermissions } from "@/components/permissions-provider";
 
+/** Las herramientas del número central viven en la plataforma. Los complejos configuran su atención en Configuración. */
 export default function WhatsAppPage() {
-  return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">WhatsApp</h1>
-        <p className="text-sm text-muted-foreground">
-          Envío de mensajes y administración de plantillas del número de WhatsApp del complejo.
-        </p>
-      </div>
-      <WhatsAppIntegration />
-    </div>
-  );
+  const router = useRouter();
+  const { isPlatform, canRead, loading } = usePermissions();
+
+  useEffect(() => {
+    if (loading) return;
+    if (isPlatform) {
+      router.replace("/admin/platform");
+      return;
+    }
+    router.replace(canRead("users.manage") ? "/admin/club?tab=whatsapp" : "/admin");
+  }, [loading, isPlatform, canRead, router]);
+
+  return null;
 }

@@ -452,6 +452,20 @@ describe("Etapa 2 · criterios de aceptación", () => {
     expect(brokenCode.context().activeClubId).toBe(1);
   });
 
+  it("botón viejo \"Cambiar complejo\": ejecuta el comando aunque el menú ya no esté vigente", async () => {
+    const t = setup({ players: [EMANUEL_IN_PUAN] });
+    const pending = await t.say("Hola");
+    const buttons = pending.replies[0];
+    if (buttons.kind !== "buttons") throw new Error("se esperaban botones");
+
+    await t.say({ replyId: buttons.buttons[0].id, title: "Continuar acá" });
+    expect(t.context().state).toBe("CLUB_SELECTED");
+
+    const staleChange = await t.say({ replyId: buttons.buttons[1].id, title: "Cambiar complejo" });
+    expect(staleChange.replies.map(bodyOf)).toEqual([COPY.changeClub]);
+    expect(t.context()).toMatchObject({ state: "AWAITING_LOCATION", activeClubId: null });
+  });
+
   it("26. cambio de complejo con una interacción pendiente: descarta el menú anterior", async () => {
     const t = setup({ players: [EMANUEL_IN_PUAN] });
     const pending = await t.say("Hola");
