@@ -51,6 +51,7 @@ export const CLUB_SCOPED_TABLES: ReadonlySet<string> = new Set([
   "tournament_ranking_point_rules",
   "whatsapp_message_templates",
   "club_whatsapp_accounts",
+  "club_whatsapp_settings",
   "whatsapp_cloud_events",
   "class_professors",
   "class_professor_rates",

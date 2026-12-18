@@ -16,6 +16,25 @@ function textOf(value: unknown): string | null {
   return trimmed || null;
 }
 
+/** Respuesta a botón o lista (interactive) o quick reply de plantilla (button). */
+function replyOf(
+  type: string,
+  messageObj: Record<string, unknown>
+): { id: string | null; title: string | null } | null {
+  if (type === "interactive") {
+    const interactive = asRecord(messageObj.interactive);
+    const chosen = asRecord(interactive?.button_reply) ?? asRecord(interactive?.list_reply);
+    if (!chosen) return null;
+    return { id: textOf(chosen.id), title: textOf(chosen.title) };
+  }
+  if (type === "button") {
+    const button = asRecord(messageObj.button);
+    if (!button) return null;
+    return { id: textOf(button.payload), title: textOf(button.text) };
+  }
+  return null;
+}
+
 /**
  * Extrae mensajes y statuses de un payload de WhatsApp Cloud API.
  * Tolera campos desconocidos y estructuras parciales.
@@ -59,15 +78,17 @@ export function parseWhatsAppWebhookPayload(payload: unknown): {
         if (!waMessageId || !fromWaId) continue;
         const type = textOf(messageObj.type) ?? "unknown";
         const text = asRecord(messageObj.text);
+        const reply = replyOf(type, messageObj);
         messages.push({
           phoneNumberId,
           displayPhoneNumber,
           waMessageId,
           fromWaId,
           type,
-          textBody: type === "text" ? textOf(text?.body) : null,
+          textBody: type === "text" ? textOf(text?.body) : reply?.title ?? null,
           timestamp: textOf(messageObj.timestamp),
           contactName: contactsByWaId.get(fromWaId) ?? null,
+          replyId: reply?.id ?? null,
         });
       }
 

@@ -66,6 +66,24 @@ describe("parseWhatsAppWebhookPayload", () => {
     expect(parsed.statuses[0].status).toBe("delivered");
   });
 
+  it("extrae el id de respuestas a botones, listas y quick replies", () => {
+    const payload = (messages: unknown[]) => ({
+      entry: [{ changes: [{ value: { metadata: { phone_number_id: "central" }, contacts: [], messages } }] }],
+    });
+    const parsed = parseWhatsAppWebhookPayload(
+      payload([
+        { from: "549111", id: "w1", type: "interactive", interactive: { type: "button_reply", button_reply: { id: "n1|continue", title: "Continuar acá" } } },
+        { from: "549111", id: "w2", type: "interactive", interactive: { type: "list_reply", list_reply: { id: "n2|club:5", title: "Cuyo Padel" } } },
+        { from: "549111", id: "w3", type: "button", button: { payload: "quick", text: "Sí" } },
+      ])
+    );
+    expect(parsed.messages.map((message) => [message.type, message.replyId, message.textBody])).toEqual([
+      ["interactive", "n1|continue", "Continuar acá"],
+      ["interactive", "n2|club:5", "Cuyo Padel"],
+      ["button", "quick", "Sí"],
+    ]);
+  });
+
   it("devuelve vacío ante payload inválido", () => {
     expect(parseWhatsAppWebhookPayload(null)).toEqual({ messages: [], statuses: [] });
     expect(parseWhatsAppWebhookPayload({})).toEqual({ messages: [], statuses: [] });

@@ -18,6 +18,7 @@ import type { ClubSettings } from "@/lib/clubs/settings";
 import type { TournamentRankingPointRule } from "@/models/db/tournament-ranking-point-rule";
 import { TimezoneSelect } from "@/components/club/TimezoneSelect";
 import { PlatformInbox } from "@/components/club/PlatformInbox";
+import { PlatformWhatsAppConversations } from "@/components/club/PlatformWhatsAppConversations";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -90,7 +91,7 @@ async function enterClub(clubId: number | null) {
 export default function PlatformPage() {
   const queryClient = useQueryClient();
   const [wizard, setWizard] = useState(false);
-  const [section, setSection] = useState<"clubs" | "requests">("clubs");
+  const [section, setSection] = useState<"clubs" | "requests" | "whatsapp">("clubs");
   const [step, setStep] = useState(0);
   const [settings, setSettings] = useState(EMPTY_SETTINGS);
   const [courts, setCourts] = useState("");
@@ -211,6 +212,9 @@ export default function PlatformPage() {
           <Button type="button" variant={section === "requests" ? "default" : "outline"} onClick={() => setSection("requests")}>
             Solicitudes
           </Button>
+          <Button type="button" variant={section === "whatsapp" ? "default" : "outline"} onClick={() => setSection("whatsapp")}>
+            WhatsApp
+          </Button>
           {section === "clubs" ? (
             <Button type="button" variant="outline" onClick={() => setWizard((open) => !open)}>
               {wizard ? "Cerrar" : "Nuevo complejo"}
@@ -220,6 +224,7 @@ export default function PlatformPage() {
       </div>
 
       {section === "requests" ? <PlatformInbox /> : null}
+      {section === "whatsapp" ? <PlatformWhatsAppConversations /> : null}
       {section === "clubs" ? <div className="space-y-4">
 
       {wizard ? (

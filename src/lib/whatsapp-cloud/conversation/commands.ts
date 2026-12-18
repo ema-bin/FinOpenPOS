@@ -1,0 +1,42 @@
+import { normalizeSearchText } from "@/lib/whatsapp-cloud/conversation/text";
+
+export type GlobalCommand = "change_club" | "restart" | "where" | "help";
+
+/** Frases de varias palabras: alcanza con que aparezcan en el mensaje. */
+const PHRASES: Record<GlobalCommand, string[]> = {
+  change_club: [
+    "cambiar complejo",
+    "cambiar de complejo",
+    "cambiar club",
+    "cambiar de club",
+    "otro complejo",
+    "otro club",
+    "otra cancha",
+    "cambiar cancha",
+    "cambiar de cancha",
+  ],
+  restart: ["volver al inicio", "empezar de nuevo", "empezar otra vez", "arrancar de nuevo"],
+  where: ["donde estoy", "que complejo", "mi complejo", "en que club", "mi club"],
+  help: [],
+};
+
+/** Palabras sueltas: solo si son el mensaje completo ("menú del buffet" no es ayuda). */
+const WORDS: Record<GlobalCommand, string[]> = {
+  change_club: [],
+  restart: ["reiniciar", "reinicio", "reset"],
+  where: [],
+  help: ["ayuda", "menu", "opciones", "help"],
+};
+
+const ORDER: GlobalCommand[] = ["change_club", "restart", "where", "help"];
+
+export function detectGlobalCommand(text: string | null | undefined): GlobalCommand | null {
+  const normalized = normalizeSearchText(text);
+  if (!normalized) return null;
+  const padded = ` ${normalized} `;
+  for (const command of ORDER) {
+    if (WORDS[command].includes(normalized)) return command;
+    if (PHRASES[command].some((phrase) => padded.includes(` ${phrase} `))) return command;
+  }
+  return null;
+}
