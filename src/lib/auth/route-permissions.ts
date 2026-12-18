@@ -391,6 +391,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/club/whatsapp/account": { GET: read("whatsapp.manage") },
   "/api/club/whatsapp/send": { POST: write("whatsapp.manage") },
   "/api/club/whatsapp/templates": { GET: read("whatsapp.manage"), POST: write("whatsapp.manage") },
+  "/api/club/whatsapp/settings": { GET: read("users.manage"), PUT: write("users.manage") },
   "/api/meta/data-deletion": { POST: PUBLIC },
   "/api/platform/clubs": { GET: { kind: "authenticated" }, POST: { kind: "authenticated" } },
   "/api/platform/clubs/[id]/plan": { POST: { kind: "authenticated" }, PATCH: { kind: "authenticated" } },
@@ -399,6 +400,9 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/platform/access-requests/[id]": { GET: { kind: "authenticated" }, PATCH: { kind: "authenticated" } },
   "/api/platform/context": { POST: { kind: "authenticated" } },
   "/api/platform/plans": { GET: { kind: "authenticated" } },
+  "/api/platform/whatsapp/conversations": { GET: { kind: "authenticated" } },
+  "/api/platform/whatsapp/conversations/[contactId]": { GET: { kind: "authenticated" } },
+  "/api/platform/whatsapp/conversations/[contactId]/reset": { POST: { kind: "authenticated" } },
 
   "/api/tournament-matches/[id]/photo/upload": crud("tournaments.manage"),
   "/api/tournament-matches/[id]/result": crud("tournaments.manage"),

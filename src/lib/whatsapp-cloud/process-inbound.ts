@@ -11,6 +11,52 @@ import {
 } from "@/lib/whatsapp-cloud/events";
 import type { ParsedInboundMessage, ParsedStatusUpdate } from "@/lib/whatsapp-cloud/types";
 import { TEST_AUTO_REPLY, sendWhatsAppTextMessage } from "@/lib/whatsapp-cloud/send-text";
+import {
+  whatsappAccessToken,
+  whatsappCentralPhoneNumberId,
+  whatsappContextTtlMinutes,
+  whatsappConversationsAllowlist,
+  whatsappConversationsMode,
+} from "@/lib/whatsapp-cloud/config";
+import {
+  handleConversationalMessage,
+  type ConversationalDeps,
+} from "@/lib/whatsapp-cloud/conversation/pipeline";
+import { createSupabaseDirectory } from "@/lib/whatsapp-cloud/conversation/supabase-directory";
+import { createSupabaseConversationStore } from "@/lib/whatsapp-cloud/conversation/supabase-store";
+import { phoneMatchKey } from "@/lib/whatsapp-cloud/phone";
+
+/**
+ * El bot conversacional atiende solo el número central y según
+ * WHATSAPP_CONVERSATIONS_MODE (off | allowlist | on).
+ */
+export function shouldUseConversations(message: ParsedInboundMessage): boolean {
+  const central = whatsappCentralPhoneNumberId();
+  if (!central || message.phoneNumberId !== central) return false;
+  const mode = whatsappConversationsMode();
+  if (mode === "on") return true;
+  if (mode !== "allowlist") return false;
+  const key = phoneMatchKey(message.fromWaId);
+  return whatsappConversationsAllowlist().some(
+    (entry) => entry === message.fromWaId || (key != null && phoneMatchKey(entry) === key)
+  );
+}
+
+function conversationalDeps(
+  supabase: SupabaseClient,
+  overrides: Partial<ConversationalDeps> | undefined,
+  fetchImpl: typeof fetch | undefined
+): ConversationalDeps {
+  return {
+    store: createSupabaseConversationStore(supabase),
+    directory: createSupabaseDirectory(supabase),
+    phoneNumberId: whatsappCentralPhoneNumberId(),
+    accessToken: whatsappAccessToken(),
+    contextTtlMinutes: whatsappContextTtlMinutes(),
+    fetchImpl,
+    ...overrides,
+  };
+}
 
 export type ProcessWebhookResult = {
   messagesHandled: number;
@@ -23,7 +69,8 @@ export type ProcessWebhookResult = {
 /**
  * Procesa mensajes y statuses ya parseados.
  * Idempotente por wa_message_id (inbound).
- * Respuesta automática solo si is_test_mode y mensaje de texto.
+ * Número central con el bot activo: conversación (selección de complejo).
+ * Resto: respuesta automática solo si is_test_mode y mensaje de texto.
  */
 export async function processWhatsAppWebhookPayload(
   supabase: SupabaseClient,
@@ -31,6 +78,7 @@ export async function processWhatsAppWebhookPayload(
     messages: ParsedInboundMessage[];
     statuses: ParsedStatusUpdate[];
     fetchImpl?: typeof fetch;
+    conversations?: Partial<ConversationalDeps>;
   }
 ): Promise<ProcessWebhookResult> {
   const result: ProcessWebhookResult = {
@@ -57,6 +105,18 @@ export async function processWhatsAppWebhookPayload(
 
   for (const message of input.messages) {
     result.messagesHandled += 1;
+
+    if (shouldUseConversations(message)) {
+      const outcome = await handleConversationalMessage(
+        message,
+        conversationalDeps(supabase, input.conversations, input.fetchImpl)
+      );
+      if (outcome.status === "duplicate") result.duplicates += 1;
+      if (outcome.status === "failed" && outcome.repliesSent === 0) result.skipped += 1;
+      result.repliesSent += outcome.repliesSent;
+      continue;
+    }
+
     let account;
     try {
       account = await findWhatsAppAccountByPhoneNumberId(supabase, message.phoneNumberId);

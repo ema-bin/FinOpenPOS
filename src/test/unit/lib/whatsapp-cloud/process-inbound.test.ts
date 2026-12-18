@@ -3,6 +3,7 @@ import { processWhatsAppWebhookPayload } from "@/lib/whatsapp-cloud/process-inbo
 import { WHATSAPP_TEST_TOKEN_REF } from "@/lib/whatsapp-cloud/config";
 import type { ClubWhatsAppAccount } from "@/lib/whatsapp-cloud/types";
 import type { ParsedInboundMessage } from "@/lib/whatsapp-cloud/types";
+import { FakeDirectory, FakeStore } from "./conversation/fakes";
 
 function message(patch: Partial<ParsedInboundMessage> = {}): ParsedInboundMessage {
   return {
@@ -227,6 +228,93 @@ describe("processWhatsAppWebhookPayload", () => {
     expect(result.messagesHandled).toBe(2);
     expect(result.repliesSent).toBe(2);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  describe("número central conversacional", () => {
+    const CENTRAL = "1482367998298940";
+
+    function conversations() {
+      const store = new FakeStore();
+      const sendReply = vi.fn(async () => ({ ok: true as const, waMessageId: "wamid.bot", httpStatus: 200 }));
+      return {
+        store,
+        sendReply,
+        overrides: {
+          store,
+          directory: new FakeDirectory([{ id: 1, name: "Padel Center Puan", city: "Puan", province: "Buenos Aires" }]),
+          sendReply,
+          accessToken: "token-de-prueba",
+        },
+      };
+    }
+
+    function centralMessage(patch: Partial<ParsedInboundMessage> = {}) {
+      return message({ phoneNumberId: CENTRAL, fromWaId: "5492914140370", ...patch });
+    }
+
+    beforeEach(() => {
+      vi.stubEnv("WHATSAPP_CENTRAL_PHONE_NUMBER_ID", CENTRAL);
+    });
+
+    it("modo off: sigue el comportamiento anterior", async () => {
+      vi.stubEnv("WHATSAPP_CONVERSATIONS_MODE", "off");
+      const { supabase } = createSupabaseMock({ account: null });
+      const bot = conversations();
+      const result = await processWhatsAppWebhookPayload(supabase as never, {
+        messages: [centralMessage()],
+        statuses: [],
+        conversations: bot.overrides,
+      });
+      expect(result.skipped).toBe(1);
+      expect(bot.sendReply).not.toHaveBeenCalled();
+      expect(bot.store.events).toHaveLength(0);
+    });
+
+    it("modo allowlist: solo responde a los números habilitados (en cualquier formato)", async () => {
+      vi.stubEnv("WHATSAPP_CONVERSATIONS_MODE", "allowlist");
+      vi.stubEnv("WHATSAPP_CONVERSATIONS_ALLOWLIST", "0291 15-414-0370");
+      const { supabase } = createSupabaseMock({ account: null });
+      const bot = conversations();
+      const result = await processWhatsAppWebhookPayload(supabase as never, {
+        messages: [centralMessage(), centralMessage({ waMessageId: "wamid.2", fromWaId: "5491122223333" })],
+        statuses: [],
+        conversations: bot.overrides,
+      });
+      expect(result.repliesSent).toBe(1);
+      expect(result.skipped).toBe(1);
+      expect(bot.sendReply).toHaveBeenCalledTimes(1);
+      expect(bot.store.contact("5492914140370")).not.toBeNull();
+      expect(bot.store.contact("5491122223333")).toBeNull();
+    });
+
+    it("modo on: otro phone_number_id no entra al bot", async () => {
+      vi.stubEnv("WHATSAPP_CONVERSATIONS_MODE", "on");
+      const { supabase } = createSupabaseMock({ account: null });
+      const bot = conversations();
+      await processWhatsAppWebhookPayload(supabase as never, {
+        messages: [centralMessage({ phoneNumberId: "otro" })],
+        statuses: [],
+        conversations: bot.overrides,
+      });
+      expect(bot.sendReply).not.toHaveBeenCalled();
+    });
+
+    it("modo on: los statuses nunca se procesan como mensajes", async () => {
+      vi.stubEnv("WHATSAPP_CONVERSATIONS_MODE", "on");
+      const { supabase, inserts } = createSupabaseMock({ account: null });
+      const bot = conversations();
+      const result = await processWhatsAppWebhookPayload(supabase as never, {
+        messages: [],
+        statuses: [
+          { phoneNumberId: CENTRAL, waMessageId: "wamid.bot", status: "delivered", recipientId: "5492914140370", timestamp: "1" },
+        ],
+        conversations: bot.overrides,
+      });
+      expect(result).toMatchObject({ statusesHandled: 1, messagesHandled: 0, repliesSent: 0 });
+      expect(bot.sendReply).not.toHaveBeenCalled();
+      expect(bot.store.contacts.size).toBe(0);
+      expect(inserts[0].direction).toBe("status");
+    });
   });
 
   it("no usa credenciales de prueba fuera de is_test_mode", async () => {

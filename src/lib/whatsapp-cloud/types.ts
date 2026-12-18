@@ -29,6 +29,8 @@ export type ParsedInboundMessage = {
   textBody: string | null;
   timestamp: string | null;
   contactName: string | null;
+  /** id de la opción elegida (botón, lista o quick reply de plantilla). */
+  replyId?: string | null;
 };
 
 export type ParsedStatusUpdate = {

@@ -9,7 +9,24 @@ export type ClaimInboundResult =
   | { kind: "duplicate" }
   | { kind: "error"; message: string };
 
-type InsertEventInput = {
+const MESSAGE_TEXT_MAX = 1000;
+
+/** Columnas de la etapa 2. Solo se mandan si vienen, para no romper bases sin la migración. */
+type ConversationColumns = {
+  contactId?: number | null;
+  messageText?: string | null;
+};
+
+function conversationColumns(input: ConversationColumns): Record<string, unknown> {
+  const row: Record<string, unknown> = {};
+  if (input.contactId !== undefined) row.contact_id = input.contactId;
+  if (input.messageText !== undefined) {
+    row.message_text = input.messageText == null ? null : input.messageText.slice(0, MESSAGE_TEXT_MAX);
+  }
+  return row;
+}
+
+type InsertEventInput = ConversationColumns & {
   clubId: number | null;
   phoneNumberId: string | null;
   waMessageId: string | null;
@@ -37,6 +54,7 @@ export async function insertWhatsAppEvent(
       processing_status: input.processingStatus,
       result_code: input.resultCode ?? null,
       error_message: input.errorMessage ?? null,
+      ...conversationColumns(input),
     })
     .select("id")
     .maybeSingle();
@@ -58,8 +76,8 @@ export async function insertWhatsAppEvent(
  */
 export async function claimInboundMessage(
   supabase: SupabaseClient,
-  input: {
-    clubId: number;
+  input: ConversationColumns & {
+    clubId: number | null;
     phoneNumberId: string;
     waMessageId: string;
     eventType: string;
@@ -76,6 +94,7 @@ export async function claimInboundMessage(
       event_type: input.eventType,
       peer_wa_id: input.peerWaId,
       processing_status: "accepted",
+      ...conversationColumns(input),
     })
     .select("id")
     .maybeSingle();
@@ -97,7 +116,7 @@ export async function claimInboundMessage(
 export async function updateWhatsAppEvent(
   supabase: SupabaseClient,
   eventId: number,
-  patch: {
+  patch: ConversationColumns & {
     processingStatus: WhatsAppProcessingStatus;
     resultCode?: string | null;
     errorMessage?: string | null;
@@ -109,6 +128,7 @@ export async function updateWhatsAppEvent(
       processing_status: patch.processingStatus,
       result_code: patch.resultCode ?? null,
       error_message: patch.errorMessage ?? null,
+      ...conversationColumns(patch),
     })
     .eq("id", eventId);
 
