@@ -22,6 +22,7 @@ export const COPY = {
   unsupportedMessage: "Por ahora solo puedo leer mensajes de texto 🙂",
   invalidOption: "No encontré esa opción. Elegí una de la lista o escribí el número.",
   pickHint: "Elegí uno de la lista o escribí el número.",
+  pickNumber: "Escribí el número.",
   listButton: "Ver opciones",
   moreOption: "Ver más",
   searchOtherOption: "Buscar otro complejo",
@@ -104,6 +105,9 @@ export const COPY = {
     return `🎾 ${clubName}\n📅 ${dateLabel}\n\nEstos son los turnos disponibles.`;
   },
   pickSlot: "Seleccioná un turno para continuar.",
+  pickCourt(startTime: string): string {
+    return `¿Qué cancha querés para las ${startTime}?`;
+  },
   slotTaken: "Ese turno acaba de ser reservado por otra persona.\n\nTe mostramos los horarios que siguen disponibles.",
   slotGone: "Ese horario ya no está disponible.",
   changedOffer: "Cambió el horario o el precio. Revisalo de nuevo antes de confirmar.",
@@ -150,7 +154,6 @@ export const COPY = {
   contactMissing: "Este complejo todavía no publicó un WhatsApp de administración.",
   flowAbandoned: "Listo, dejamos eso ahí.",
   expiredBooking: "Esa consulta venció. Pedime de nuevo la disponibilidad.",
-  moreSlots: "Ver más horarios",
   otherDay: "Otra fecha",
   today: "Hoy",
   tomorrow: "Mañana",
