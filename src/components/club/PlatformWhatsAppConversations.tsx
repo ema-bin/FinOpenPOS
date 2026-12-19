@@ -101,6 +101,17 @@ function Detail({ contactId, onClose }: { contactId: number; onClose: () => void
           <>
             <div className="grid gap-2 sm:grid-cols-2">
               <p><span className="text-muted-foreground">Estado: </span>{data.state}</p>
+              {data.flowData && typeof data.flowData === "object" ? (
+                <p>
+                  <span className="text-muted-foreground">Paso actual: </span>
+                  {[
+                    "date" in data.flowData && data.flowData.date ? `fecha ${String(data.flowData.date)}` : null,
+                    "slotId" in data.flowData && data.flowData.slotId ? `turno ${String(data.flowData.slotId)}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || "sin selección pendiente"}
+                </p>
+              ) : null}
               <p><span className="text-muted-foreground">Complejo activo: </span>{data.activeClub?.name ?? "—"}</p>
               <p><span className="text-muted-foreground">Jugador asociado: </span>{data.activePlayer?.name ?? "—"}</p>
               <p><span className="text-muted-foreground">Último complejo: </span>{data.lastClub?.name ?? "—"}</p>

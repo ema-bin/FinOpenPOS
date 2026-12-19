@@ -9,6 +9,7 @@ import type {
   OutboundReply,
   PlayerLink,
 } from "@/lib/whatsapp-cloud/conversation/types";
+import type { BookingDesk } from "@/lib/whatsapp-cloud/booking-desk";
 import type { ClaimInboundResult } from "@/lib/whatsapp-cloud/events";
 import { phoneMatchKey, waIdToE164 } from "@/lib/whatsapp-cloud/phone";
 import { sendWhatsAppReply } from "@/lib/whatsapp-cloud/send-reply";
@@ -66,6 +67,7 @@ export interface ConversationStore {
 export type ConversationalDeps = {
   store: ConversationStore;
   directory: ConversationDirectory;
+  booking?: BookingDesk;
   phoneNumberId: string;
   accessToken: string;
   contextTtlMinutes: number;
@@ -150,6 +152,7 @@ export async function handleConversationalMessage(
         { contact, context: stored.context, message: incoming, now: now() },
         {
           directory: deps.directory,
+          booking: deps.booking,
           newNonce: deps.newNonce ?? defaultNonce,
           contextTtlMinutes: deps.contextTtlMinutes,
         }

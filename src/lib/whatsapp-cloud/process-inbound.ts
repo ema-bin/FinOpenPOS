@@ -23,6 +23,7 @@ import {
   type ConversationalDeps,
 } from "@/lib/whatsapp-cloud/conversation/pipeline";
 import { createSupabaseDirectory } from "@/lib/whatsapp-cloud/conversation/supabase-directory";
+import { createSupabaseBookingDesk } from "@/lib/whatsapp-cloud/supabase-booking-desk";
 import { createSupabaseConversationStore } from "@/lib/whatsapp-cloud/conversation/supabase-store";
 import { phoneMatchKey } from "@/lib/whatsapp-cloud/phone";
 
@@ -50,6 +51,7 @@ function conversationalDeps(
   return {
     store: createSupabaseConversationStore(supabase),
     directory: createSupabaseDirectory(supabase),
+    booking: createSupabaseBookingDesk(supabase),
     phoneNumberId: whatsappCentralPhoneNumberId(),
     accessToken: whatsappAccessToken(),
     contextTtlMinutes: whatsappContextTtlMinutes(),

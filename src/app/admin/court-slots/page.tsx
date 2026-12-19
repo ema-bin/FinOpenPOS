@@ -232,7 +232,7 @@ export default function CourtSlotsPage() {
     const map = new Map<number, string>();
     for (const row of reservationRows) {
       if (row.reservation_status !== "reserved" || !row.reserved_player_name) continue;
-      const kind = row.reservation_source === "fixed" ? "Fijo" : "Reserva";
+      const kind = row.reservation_source === "fixed" ? "Fijo" : row.reservation_channel === "whatsapp" ? "WhatsApp" : "Reserva";
       map.set(row.id, `${kind} · ${row.reserved_player_name}`);
     }
     return map;

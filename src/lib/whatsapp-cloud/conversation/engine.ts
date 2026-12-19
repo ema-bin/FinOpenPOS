@@ -1,3 +1,11 @@
+import type { BookingDesk } from "@/lib/whatsapp-cloud/booking-desk";
+import {
+  handleBookingCommand,
+  handleBookingOption,
+  handleBookingText,
+  showMainMenu,
+  type BookingTurn,
+} from "@/lib/whatsapp-cloud/conversation/booking-flow";
 import { extractClubCode } from "@/lib/whatsapp-cloud/conversation/club-link";
 import { detectGlobalCommand, type GlobalCommand } from "@/lib/whatsapp-cloud/conversation/commands";
 import { COPY } from "@/lib/whatsapp-cloud/conversation/copy";
@@ -48,6 +56,8 @@ export type EngineDeps = {
   /** Identificador corto para el menú vigente. */
   newNonce: () => string;
   contextTtlMinutes: number;
+  /** Si falta, el bot queda en la etapa de elegir complejo. */
+  booking?: BookingDesk;
 };
 
 export type EngineInput = {
@@ -103,6 +113,14 @@ class Turn {
 
   get directory() {
     return this.deps.directory;
+  }
+
+  newNonce() {
+    return this.deps.newNonce();
+  }
+
+  asBooking(): BookingTurn {
+    return this;
   }
 
   say(body: string) {
@@ -245,7 +263,9 @@ async function selectClub(
 
 async function selectAndConfirm(turn: Turn, clubId: number, mode: SelectionMode) {
   const selected = await selectClub(turn, clubId, mode);
-  if (selected) turn.say(COPY.clubSelected(selected.club));
+  if (selected) {
+    await presentClub(turn, selected.club, selected.player.firstName, COPY.clubSelected(selected.club));
+  }
 }
 
 async function showClubsInLocality(turn: Turn, locality: FlowLocality, offset: number) {
@@ -261,7 +281,14 @@ async function showClubsInLocality(turn: Turn, locality: FlowLocality, offset: n
   }
   if (total === 1 && offset === 0) {
     const selected = await selectClub(turn, clubs[0].id, "only_in_locality");
-    if (selected) turn.say(COPY.onlyClubInLocality(selected.club));
+    if (selected) {
+      await presentClub(
+        turn,
+        selected.club,
+        selected.player.firstName,
+        COPY.onlyClubInLocality(selected.club)
+      );
+    }
     return;
   }
 
@@ -390,13 +417,17 @@ async function applyOption(turn: Turn, option: FlowOption) {
       return;
     }
     turn.setState("CLUB_SELECTED", { flow: {} });
-    turn.say(COPY.confirmedHere(club));
+    await presentClub(turn, club, await clubFirstName(turn, club.id), COPY.confirmedHere(club));
     turn.outcome = "club_confirmed";
     return;
   }
   if (option.id === "change") {
     await handleCommand(turn, "change_club");
     return;
+  }
+  if (turn.deps.booking && turn.context.activeClubId != null) {
+    const club = await turn.directory.getClub(turn.context.activeClubId);
+    if (club && (await handleBookingOption(turn.asBooking(), turn.deps.booking, option, club.name))) return;
   }
   turn.say(COPY.invalidOption);
   turn.outcome = "unknown_option";
@@ -472,6 +503,16 @@ async function handleTypedChoice(turn: Turn, text: string): Promise<boolean> {
 }
 
 async function handleCommand(turn: Turn, command: GlobalCommand) {
+  if (
+    turn.deps.booking &&
+    turn.context.activeClubId != null &&
+    command !== "change_club" &&
+    command !== "restart" &&
+    command !== "where"
+  ) {
+    const club = await turn.directory.getClub(turn.context.activeClubId);
+    if (club && (await handleBookingCommand(turn.asBooking(), turn.deps.booking, command, club.name))) return;
+  }
   if (command === "change_club") {
     askLocation(turn, COPY.changeClub, "command:change_club");
     return;
@@ -504,7 +545,9 @@ async function handleCode(turn: Turn, code: string) {
     return;
   }
   const selected = await selectClub(turn, club.id, "link");
-  if (selected) turn.say(COPY.enteredByLink(selected.club, selected.player.firstName));
+    if (selected) {
+      await presentClub(turn, selected.club, selected.player.firstName, COPY.enteredByLink(selected.club, selected.player.firstName));
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -529,7 +572,9 @@ async function handleInitial(turn: Turn, text: string) {
 
   if (resolution.kind === "preferred") {
     const selected = await selectClub(turn, resolution.club.id, "recurring");
-    if (selected) turn.say(COPY.recurring(selected.club, selected.player.firstName));
+    if (selected) {
+      await presentClub(turn, selected.club, selected.player.firstName, COPY.recurring(selected.club, selected.player.firstName));
+    }
     return;
   }
   if (resolution.kind === "single_association") {
@@ -587,6 +632,18 @@ async function handleAwaitingConfirmation(turn: Turn, text: string) {
   await handleClubSelected(turn, text);
 }
 
+async function clubFirstName(turn: Turn, clubId: number): Promise<string | null> {
+  return resolvePlayerInClub(await turn.players(), clubId).firstName;
+}
+
+async function presentClub(turn: Turn, club: ClubCard, firstName: string | null, fallback: string) {
+  if (turn.deps.booking) {
+    await showMainMenu(turn.asBooking(), turn.deps.booking, club.name, firstName);
+    return;
+  }
+  turn.say(fallback);
+}
+
 async function handleClubSelected(turn: Turn, text: string) {
   const clubId = turn.context.activeClubId;
   if (clubId == null) {
@@ -601,6 +658,13 @@ async function handleClubSelected(turn: Turn, text: string) {
   const normalized = normalizeSearchText(text);
   if (!isGreeting(normalized) && (await trySelectMentioned(turn, text, club.id))) return;
 
+  if (turn.deps.booking) {
+    if (await handleTypedChoice(turn, text)) return;
+    if (await handleBookingText(turn.asBooking(), turn.deps.booking, text, club.name)) return;
+    await showMainMenu(turn.asBooking(), turn.deps.booking, club.name, await clubFirstName(turn, club.id));
+    return;
+  }
+
   turn.setState("CLUB_SELECTED", { flow: {} });
   if (isGreeting(normalized)) {
     const player = resolvePlayerInClub(await turn.players(), club.id);
@@ -612,6 +676,19 @@ async function handleClubSelected(turn: Turn, text: string) {
   turn.outcome = "idle";
 }
 
+async function handleBookingState(turn: Turn, text: string) {
+  const clubId = turn.context.activeClubId;
+  const club = clubId != null ? await turn.directory.getClub(clubId) : null;
+  if (!club || !turn.deps.booking) {
+    await handleClubSelected(turn, text);
+    return;
+  }
+  if (await handleTypedChoice(turn, text)) return;
+  if (await handleBookingText(turn.asBooking(), turn.deps.booking, text, club.name)) return;
+  turn.say(COPY.invalidOption);
+  turn.outcome = "invalid_booking_input";
+}
+
 const STATE_HANDLERS: Record<ConversationState, StateHandler> = {
   INITIAL: handleInitial,
   AWAITING_LOCATION: handleAwaitingLocation,
@@ -619,6 +696,18 @@ const STATE_HANDLERS: Record<ConversationState, StateHandler> = {
   AWAITING_CLUB_SELECTION: handleAwaitingChoice,
   AWAITING_CLUB_CONFIRMATION: handleAwaitingConfirmation,
   CLUB_SELECTED: handleClubSelected,
+  MAIN_MENU: handleBookingState,
+  AWAITING_BOOKING_DATE: handleBookingState,
+  AWAITING_CUSTOM_DATE: handleBookingState,
+  AWAITING_DATE_CLARIFICATION: handleBookingState,
+  VIEWING_AVAILABILITY: handleBookingState,
+  AWAITING_TIME_SLOT: handleBookingState,
+  AWAITING_PLAYER_NAME: handleBookingState,
+  AWAITING_PLAYER_CONFIRMATION: handleBookingState,
+  AWAITING_BOOKING_CONFIRMATION: handleBookingState,
+  VIEWING_BOOKINGS: handleBookingState,
+  VIEWING_BOOKING_DETAIL: handleBookingState,
+  AWAITING_CANCELLATION_CONFIRMATION: handleBookingState,
 };
 
 /**
