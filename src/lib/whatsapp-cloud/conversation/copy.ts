@@ -75,6 +75,99 @@ export const COPY = {
       '• "Reiniciar" para empezar de nuevo',
     ];
     if (!hasClub) lines.push("", "O decime en qué localidad querés jugar.");
+    if (hasClub) {
+      lines.splice(1, 0, '• "Reservar" o "Disponibilidad"', '• "Mis reservas"', '• "Contactar al complejo"', '• "Menú"');
+    }
     return lines.join("\n");
   },
+
+  mainMenu(clubName: string, name: string | null): string {
+    const hi = name ? `¡Hola, ${name}! 👋` : "¡Hola! 👋";
+    return `${hi}\n\n🎾 ${clubName}\n\n¿Qué querés hacer?`;
+  },
+  askDay: "¿Para qué día querés jugar?",
+  askCustomDay: "Escribí la fecha. Por ejemplo: lunes, 21/12 o 21/12/2026.",
+  invalidDate: "No entendí esa fecha. Probá con hoy, mañana, un día de la semana o 21/12.",
+  pastDate: "Esa fecha ya pasó. ¿Para qué día querés jugar?",
+  ambiguousDate(options: string[]): string {
+    return `¿Cuál de estas fechas?\n\n${options.map((option, index) => `${index + 1}. ${option}`).join("\n")}`;
+  },
+  noSchedule(dateLabel: string): string {
+    return `📅 Todavía no tenemos habilitada la agenda para el ${dateLabel}.\n\nSi querés reservar con mayor anticipación, comunicate directamente con el complejo.`;
+  },
+  closedDay(dateLabel: string): string {
+    return `El complejo permanece cerrado el ${dateLabel}.`;
+  },
+  fullyBooked: "Por el momento no tenemos turnos disponibles para ese día.",
+  noEligible: "No quedan horarios disponibles para reservar por WhatsApp en esa fecha.",
+  availabilityIntro(clubName: string, dateLabel: string): string {
+    return `🎾 ${clubName}\n📅 ${dateLabel}\n\nEstos son los turnos disponibles.`;
+  },
+  pickSlot: "Seleccioná un turno para continuar.",
+  slotTaken: "Ese turno acaba de ser reservado por otra persona.\n\nTe mostramos los horarios que siguen disponibles.",
+  slotGone: "Ese horario ya no está disponible.",
+  changedOffer: "Cambió el horario o el precio. Revisalo de nuevo antes de confirmar.",
+  askPlayerName: "Para completar tu primera reserva necesitamos algunos datos.\n\n¿Cuál es tu nombre y apellido?",
+  needFullName: "Necesito nombre y apellido, por ejemplo: Juan Pérez.",
+  confirmPlayer(name: string, phone: string): string {
+    return `¿Son correctos estos datos?\n\nNombre: ${name}\nTeléfono: ${phone}`;
+  },
+  newPlayersOff: "Este complejo no toma reservas de jugadores nuevos por WhatsApp. Comunicate con la administración.",
+  ambiguousPlayer: "No pude identificarte con seguridad. Comunicate con el complejo para reservar.",
+  playerBlocked: "No puedo completar la reserva con este registro. Comunicate con el complejo.",
+  bookingLimit(max: number): string {
+    return `Ya tenés ${max} reservas futuras en este complejo. Cancelá alguna o comunicate con la administración.`;
+  },
+  bookingsOff: "Este complejo todavía no toma reservas por WhatsApp. Podés consultar disponibilidad o contactar a la administración.",
+  confirmBooking(lines: string[], cancelNote: string): string {
+    return `🎾 Confirmá tu reserva\n\n${lines.join("\n")}\n\n${cancelNote}`;
+  },
+  cancelPolicy(hoursLabel: string): string {
+    return `Podés cancelar por WhatsApp hasta ${hoursLabel} antes del turno.`;
+  },
+  cancelAtClub: "Las cancelaciones se gestionan directamente con el complejo.",
+  cancelWarning(hoursLabel: string): string {
+    return `⚠️ Como falta menos de ${hoursLabel} para el turno, esta reserva no podrá cancelarse automáticamente por WhatsApp.\n\nUna vez confirmada, deberás comunicarte directamente con el complejo para solicitar una cancelación.`;
+  },
+  booked(lines: string[]): string {
+    return `✅ ¡Reserva confirmada!\n\n${lines.join("\n")}\n\n¡Nos vemos en la cancha! 🎾`;
+  },
+  noBookings(clubName: string): string {
+    return `Por el momento no tenés reservas pendientes en ${clubName}.`;
+  },
+  bookingsIntro(clubName: string): string {
+    return `📋 Tus próximas reservas\n\n🎾 ${clubName}`;
+  },
+  pickBooking: "Seleccioná una reserva para ver el detalle.",
+  askCancel: "¿Seguro que querés cancelar esta reserva?",
+  cancelled: "✅ Tu reserva fue cancelada correctamente.",
+  cancelLate(hoursLabel: string): string {
+    return `No es posible cancelar esta reserva por WhatsApp porque faltan menos de ${hoursLabel} para el turno.\n\nPor favor, comunicate directamente con el complejo.`;
+  },
+  cancelAtDesk: "Esta reserva se cancela con la administración del complejo.",
+  cancellationsOff: "Las cancelaciones por WhatsApp no están habilitadas. Comunicate directamente con el complejo.",
+  contactIntro: "Podés escribirle a la administración del complejo:",
+  contactMissing: "Este complejo todavía no publicó un WhatsApp de administración.",
+  flowAbandoned: "Listo, dejamos eso ahí.",
+  expiredBooking: "Esa consulta venció. Pedime de nuevo la disponibilidad.",
+  moreSlots: "Ver más horarios",
+  otherDay: "Otra fecha",
+  today: "Hoy",
+  tomorrow: "Mañana",
+  bookAction: "Reservar turno",
+  seeAvailability: "Ver disponibilidad",
+  myBookings: "Mis reservas",
+  moreOptions: "Más opciones",
+  contactClub: "Contactar",
+  backMenu: "Volver al menú",
+  confirmBookingBtn: "Confirmar reserva",
+  otherSlot: "Elegir otro turno",
+  cancelFlow: "Cancelar",
+  confirmYes: "Confirmar",
+  correctData: "Corregir",
+  cancelYes: "Sí, cancelar",
+  keepBooking: "Mantener reserva",
+  bookAnother: "Reservar otro turno",
+  searchOtherDay: "Buscar otro día",
+  chooseOtherDate: "Elegir otra fecha",
 } as const;

@@ -14,6 +14,8 @@ export type CourtReservationSlot = {
   fixed_booking_id: number | null;
   reserved_player_id: number | null;
   reserved_player_name: string | null;
+  reservation_channel: "admin" | "whatsapp" | null;
+  reserved_at: string | null;
 };
 
 export type CourtFixedBooking = {
@@ -67,6 +69,49 @@ export class CourtReservationsRepository extends BaseRepository {
         `
         id, court_id, slot_date, start_time, end_time, was_played,
         reservation_status, reservation_source, fixed_booking_id, reserved_player_id,
+        reservation_channel, reserved_at,
+        court:court_id ( id, name ),
+        reserved_player:reserved_player_id ( first_name, last_name )
+      `
+      )
+      .eq("slot_date", date)
+      .order("start_time", { ascending: true })
+      .order("court_id", { ascending: true });
+    if (error && /reservation_channel|reserved_at/.test(error.message)) return this.listDayLegacy(date);
+    throwReservationRpcError(error);
+    return (data ?? []).map((row) => {
+      const court = one(row.court as { id: number; name: string } | { id: number; name: string }[] | null);
+      const player = one(
+        row.reserved_player as { first_name: string; last_name: string } | { first_name: string; last_name: string }[] | null
+      );
+      return {
+        id: Number(row.id),
+        court_id: Number(row.court_id),
+        court_name: court?.name ?? "Cancha",
+        slot_date: day(row.slot_date),
+        start_time: clock(row.start_time),
+        end_time: clock(row.end_time),
+        was_played: Boolean(row.was_played),
+        reservation_status: row.reservation_status === "reserved" ? "reserved" : "free",
+        reservation_source: row.reservation_source === "manual" || row.reservation_source === "fixed"
+          ? row.reservation_source
+          : null,
+        fixed_booking_id: row.fixed_booking_id == null ? null : Number(row.fixed_booking_id),
+        reserved_player_id: row.reserved_player_id == null ? null : Number(row.reserved_player_id),
+        reserved_player_name: player ? `${player.first_name} ${player.last_name}`.trim() : null,
+        reservation_channel: row.reservation_channel === "whatsapp" || row.reservation_channel === "admin" ? row.reservation_channel : null,
+        reserved_at: row.reserved_at == null ? null : String(row.reserved_at),
+      };
+    });
+  }
+
+  private async listDayLegacy(date: string): Promise<CourtReservationSlot[]> {
+    const { data, error } = await this.supabase
+      .from("court_slots")
+      .select(
+        `
+        id, court_id, slot_date, start_time, end_time, was_played,
+        reservation_status, reservation_source, fixed_booking_id, reserved_player_id,
         court:court_id ( id, name ),
         reserved_player:reserved_player_id ( first_name, last_name )
       `
@@ -89,12 +134,12 @@ export class CourtReservationsRepository extends BaseRepository {
         end_time: clock(row.end_time),
         was_played: Boolean(row.was_played),
         reservation_status: row.reservation_status === "reserved" ? "reserved" : "free",
-        reservation_source: row.reservation_source === "manual" || row.reservation_source === "fixed"
-          ? row.reservation_source
-          : null,
+        reservation_source: row.reservation_source === "manual" || row.reservation_source === "fixed" ? row.reservation_source : null,
         fixed_booking_id: row.fixed_booking_id == null ? null : Number(row.fixed_booking_id),
         reserved_player_id: row.reserved_player_id == null ? null : Number(row.reserved_player_id),
         reserved_player_name: player ? `${player.first_name} ${player.last_name}`.trim() : null,
+        reservation_channel: null,
+        reserved_at: null,
       };
     });
   }

@@ -91,7 +91,7 @@ describe("comandos globales", () => {
     expect(detectGlobalCommand("empezar de nuevo por favor")).toBe("restart");
     expect(detectGlobalCommand("¿Dónde estoy?")).toBe("where");
     expect(detectGlobalCommand("Ayuda")).toBe("help");
-    expect(detectGlobalCommand("menú")).toBe("help");
+    expect(detectGlobalCommand("menú")).toBe("menu");
   });
 
   it("no confunde palabras sueltas dentro de una frase", () => {
@@ -183,7 +183,25 @@ describe("configuración de WhatsApp del complejo", () => {
       })
     ).toEqual({
       ok: true,
-      value: { enabled: true, publiclyListed: true, publicName: "Padel Center", city: "Puán", province: "Buenos Aires" },
+      value: {
+        enabled: true,
+        publiclyListed: true,
+        publicName: "Padel Center",
+        city: "Puán",
+        province: "Buenos Aires",
+        adminWhatsappPhone: null,
+        availabilityEnabled: true,
+        bookingsEnabled: false,
+        myBookingsEnabled: true,
+        cancellationsEnabled: false,
+        showPrices: true,
+        minBookingNoticeMinutes: 30,
+        minCancelNoticeMinutes: 720,
+        maxFutureBookings: 3,
+        allowNewPlayers: true,
+        courtsMode: "all",
+        courtIds: [],
+      },
     });
   });
 
@@ -198,7 +216,25 @@ describe("configuración de WhatsApp del complejo", () => {
     const result = parseClubWhatsAppSettingsInput({ enabled: true, publiclyListed: false });
     expect(result).toEqual({
       ok: true,
-      value: { enabled: true, publiclyListed: false, publicName: null, city: null, province: null },
+      value: {
+        enabled: true,
+        publiclyListed: false,
+        publicName: null,
+        city: null,
+        province: null,
+        adminWhatsappPhone: null,
+        availabilityEnabled: true,
+        bookingsEnabled: false,
+        myBookingsEnabled: true,
+        cancellationsEnabled: false,
+        showPrices: true,
+        minBookingNoticeMinutes: 30,
+        minCancelNoticeMinutes: 720,
+        maxFutureBookings: 3,
+        allowNewPlayers: true,
+        courtsMode: "all",
+        courtIds: [],
+      },
     });
   });
 });

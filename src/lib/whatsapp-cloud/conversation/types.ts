@@ -9,6 +9,18 @@ export const CONVERSATION_STATES = [
   "AWAITING_CLUB_SELECTION",
   "AWAITING_CLUB_CONFIRMATION",
   "CLUB_SELECTED",
+  "MAIN_MENU",
+  "AWAITING_BOOKING_DATE",
+  "AWAITING_CUSTOM_DATE",
+  "AWAITING_DATE_CLARIFICATION",
+  "VIEWING_AVAILABILITY",
+  "AWAITING_TIME_SLOT",
+  "AWAITING_PLAYER_NAME",
+  "AWAITING_PLAYER_CONFIRMATION",
+  "AWAITING_BOOKING_CONFIRMATION",
+  "VIEWING_BOOKINGS",
+  "VIEWING_BOOKING_DETAIL",
+  "AWAITING_CANCELLATION_CONFIRMATION",
 ] as const;
 
 export type ConversationState = (typeof CONVERSATION_STATES)[number];
@@ -25,6 +37,8 @@ export type FlowOption = {
   clubId?: number;
   city?: string;
   province?: string;
+  slotId?: number;
+  date?: string;
 };
 
 export type FlowLocality = { city: string; province: string };
@@ -36,6 +50,17 @@ export type FlowData = {
   options?: FlowOption[];
   locality?: FlowLocality;
   offset?: number;
+  /** availability = solo consulta. book = puede confirmar. */
+  intent?: "availability" | "book";
+  date?: string;
+  slotId?: number;
+  expectedStart?: string;
+  expectedEnd?: string;
+  expectedPrice?: number | null;
+  confirmationKey?: string;
+  pendingFirstName?: string;
+  pendingLastName?: string;
+  clarifyDates?: string[];
 };
 
 export type ConversationContext = {

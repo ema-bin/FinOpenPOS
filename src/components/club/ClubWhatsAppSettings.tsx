@@ -32,6 +32,18 @@ function toDraft(view: ClubWhatsAppSettingsView): ClubWhatsAppSettingsInput {
     publicName: view.publicName,
     city: view.city,
     province: view.province,
+    adminWhatsappPhone: view.adminWhatsappPhone,
+    availabilityEnabled: view.availabilityEnabled,
+    bookingsEnabled: view.bookingsEnabled,
+    myBookingsEnabled: view.myBookingsEnabled,
+    cancellationsEnabled: view.cancellationsEnabled,
+    showPrices: view.showPrices,
+    minBookingNoticeMinutes: view.minBookingNoticeMinutes,
+    minCancelNoticeMinutes: view.minCancelNoticeMinutes,
+    maxFutureBookings: view.maxFutureBookings,
+    allowNewPlayers: view.allowNewPlayers,
+    courtsMode: view.courtsMode,
+    courtIds: view.courtIds,
   };
 }
 
@@ -205,8 +217,121 @@ export function ClubWhatsAppSettings({ canWrite }: { canWrite: boolean }) {
                 ))}
               </select>
             </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="wa-admin-phone">WhatsApp de la administración</Label>
+              <Input
+                id="wa-admin-phone"
+                value={draft.adminWhatsappPhone ?? ""}
+                placeholder="Ej.: 2923 15-123456"
+                disabled={!canWrite}
+                onChange={(event) => set("adminWhatsappPhone", event.target.value || null)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Es independiente del número de PadelCentral. Solo se usa si el jugador pide hablar con el complejo.
+              </p>
+            </div>
           </div>
+        </CardContent>
+      </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>Reservas por WhatsApp</CardTitle>
+          <CardDescription>
+            Estas opciones solo aplican si la atención por WhatsApp está habilitada. Las reservas empiezan apagadas.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {(
+            [
+              ["availabilityEnabled", "Consultar disponibilidad"],
+              ["bookingsEnabled", "Reservar por WhatsApp"],
+              ["myBookingsEnabled", "Ver reservas propias"],
+              ["cancellationsEnabled", "Cancelar por WhatsApp"],
+              ["showPrices", "Mostrar precios"],
+              ["allowNewPlayers", "Permitir reservas de jugadores nuevos"],
+            ] as const
+          ).map(([key, label]) => (
+            <div key={key} className="flex items-center justify-between gap-4">
+              <Label htmlFor={`wa-${key}`}>{label}</Label>
+              <Switch
+                id={`wa-${key}`}
+                checked={draft[key]}
+                disabled={!canWrite || !draft.enabled}
+                onCheckedChange={(checked) => set(key, checked)}
+              />
+            </div>
+          ))}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="wa-book-notice">Anticipación para reservar (minutos)</Label>
+              <Input
+                id="wa-book-notice"
+                type="number"
+                min={0}
+                value={draft.minBookingNoticeMinutes}
+                disabled={!canWrite}
+                onChange={(event) => set("minBookingNoticeMinutes", Number(event.target.value))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="wa-cancel-notice">Anticipación para cancelar (minutos)</Label>
+              <Input
+                id="wa-cancel-notice"
+                type="number"
+                min={0}
+                value={draft.minCancelNoticeMinutes}
+                disabled={!canWrite}
+                onChange={(event) => set("minCancelNoticeMinutes", Number(event.target.value))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="wa-max">Máximo de reservas futuras</Label>
+              <Input
+                id="wa-max"
+                type="number"
+                min={1}
+                placeholder="Sin límite"
+                value={draft.maxFutureBookings ?? ""}
+                disabled={!canWrite}
+                onChange={(event) => set("maxFutureBookings", event.target.value === "" ? null : Number(event.target.value))}
+              />
+              <p className="text-xs text-muted-foreground">Vacío = sin límite.</p>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="wa-courts-mode">Canchas habilitadas</Label>
+            <select
+              id="wa-courts-mode"
+              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+              value={draft.courtsMode}
+              disabled={!canWrite}
+              onChange={(event) => set("courtsMode", event.target.value === "selected" ? "selected" : "all")}
+            >
+              <option value="all">Todas las canchas activas</option>
+              <option value="selected">Solo algunas</option>
+            </select>
+            {draft.courtsMode === "selected" ? (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {data.courts.map((court) => (
+                  <label key={court.id} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={draft.courtIds.includes(court.id)}
+                      disabled={!canWrite}
+                      onChange={(event) =>
+                        set(
+                          "courtIds",
+                          event.target.checked ? [...draft.courtIds, court.id] : draft.courtIds.filter((id) => id !== court.id)
+                        )
+                      }
+                    />
+                    {court.name}
+                  </label>
+                ))}
+              </div>
+            ) : null}
+          </div>
           {canWrite ? (
             <Button type="button" onClick={() => save.mutate(draft)} disabled={save.isPending || !dirty}>
               {save.isPending ? <Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> : null}
