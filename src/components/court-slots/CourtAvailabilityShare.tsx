@@ -12,27 +12,10 @@ import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/Logo";
 import { cn } from "@/lib/utils";
 import { CopyImageError, copyPngBlobToClipboard } from "@/lib/copy-image-url";
-import { courtAvailabilityCards, freeSlotsStart, type CourtAvailabilityCard, type FreeSlotInput } from "@/lib/free-slots-message";
+import { clubLocalClock, courtAvailabilityCards, freeSlotsStart, type CourtAvailabilityCard, type FreeSlotInput } from "@/lib/free-slots-message";
 import { parseLocalDate } from "@/lib/court-slots-utils";
 import type { ClubSettings } from "@/lib/clubs/settings";
 
-function localClock(now: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(now);
-  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
-  return {
-    date: `${pick("year")}-${pick("month")}-${pick("day")}`,
-    hour: Number(pick("hour")) % 24,
-    minute: Number(pick("minute")),
-  };
-}
 import {
   SHARE_EXPORT_PORTRAIT,
   captureShareElementToPng,
@@ -507,7 +490,7 @@ export function CourtAvailabilityShare({ initialDate }: { initialDate: string })
 
   const openTime = club.data?.open_time ?? "10:00";
   const start = freeSlotsStart({
-    ...localClock(now, club.data?.timezone ?? "America/Argentina/Buenos_Aires"),
+    ...clubLocalClock(now, club.data?.timezone ?? "America/Argentina/Buenos_Aires"),
     openTime,
     closeTime: club.data?.close_time ?? "01:00",
     overnight: club.data?.overnight_slot ?? true,

@@ -13,28 +13,10 @@ import { WhatsAppGlyph } from "@/components/share-brand-icons";
 import { courtReservationsService } from "@/services";
 import { addDaysIso, WEEKDAY_LABELS, weekdayOf } from "@/lib/class-time";
 import type { ClubSettings } from "@/lib/clubs/settings";
-import { freeSlotsBlock, freeSlotsStart } from "@/lib/free-slots-message";
+import { clubLocalClock, freeSlotsBlock, freeSlotsStart } from "@/lib/free-slots-message";
 import { cn } from "@/lib/utils";
 
 const MAX_DAYS_AHEAD = 6;
-
-function localClock(now: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(now);
-  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
-  return {
-    date: `${pick("year")}-${pick("month")}-${pick("day")}`,
-    hour: Number(pick("hour")) % 24,
-    minute: Number(pick("minute")),
-  };
-}
 
 /** Abre la app instalada. Si el navegador no sale de la página, no hay app y va a WhatsApp Web. */
 function openWhatsApp(text: string) {
@@ -79,7 +61,7 @@ export function FreeSlotsMessage() {
 
   const openTime = club?.open_time ?? "10:00";
   const start = freeSlotsStart({
-    ...localClock(now, club?.timezone ?? "America/Argentina/Buenos_Aires"),
+    ...clubLocalClock(now, club?.timezone ?? "America/Argentina/Buenos_Aires"),
     openTime,
     closeTime: club?.close_time ?? "01:00",
     overnight: club?.overnight_slot ?? true,

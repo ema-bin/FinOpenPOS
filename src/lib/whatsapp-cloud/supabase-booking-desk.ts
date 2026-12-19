@@ -1,12 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isCourtReservationsEnabledServer } from "@/lib/court-reservations-flag";
 import {
-  queryAvailability,
-  type CalendarSlot,
-  type FixedHold,
-  type OccupancyBlock,
+  COURT_PLAYER_SPOTS,
+  durationMinutes,
+  priceForSlot,
+  type AvailabilityResult,
+  type AvailabilitySlot,
   type PriceRule,
 } from "@/lib/court-availability";
+import { blocksForCourtSlot, type OccupancySession } from "@/lib/class-occupancy";
+import { clubLocalClock, freeSlotsStart, publishedFreeSlots, type FreeSlotInput } from "@/lib/free-slots-message";
+import { listTournamentOccupancy } from "@/lib/tournament-court-occupancy";
 import { phoneMatchKey } from "@/lib/whatsapp-cloud/phone";
 import type {
   BookingDesk,
@@ -31,12 +35,34 @@ function rpcCode(message: string): string {
   return index >= 0 ? message.slice(index + marker.length).split("\n")[0].trim() : message;
 }
 
-async function loadSettings(service: SupabaseClient, clubId: number): Promise<ClubBookingSettings | null> {
-  const club = await service
+function missingOccupancyColumn(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return error.code === "42703" || error.code === "PGRST204" || /occupancy_(start|end)_time/i.test(error.message ?? "");
+}
+
+function missingRelation(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return error.code === "42P01" || error.code === "PGRST205" || /does not exist|schema cache/i.test(error.message ?? "");
+}
+
+async function loadClubRow(service: SupabaseClient, clubId: number) {
+  const full = await service
     .from("clubs")
-    .select("id, name, timezone, reservation_contact, is_active, module_reservations")
+    .select(
+      "id, name, timezone, reservation_contact, is_active, module_reservations, open_time, close_time, overnight_slot, occupancy_start_time, occupancy_end_time"
+    )
     .eq("id", clubId)
     .maybeSingle();
+  if (!full.error || !missingOccupancyColumn(full.error)) return full;
+  return service
+    .from("clubs")
+    .select("id, name, timezone, reservation_contact, is_active, module_reservations, open_time, close_time, overnight_slot")
+    .eq("id", clubId)
+    .maybeSingle();
+}
+
+async function loadSettings(service: SupabaseClient, clubId: number): Promise<ClubBookingSettings | null> {
+  const club = await loadClubRow(service, clubId);
   if (club.error || !club.data || club.data.is_active === false) return null;
 
   const settings = await service
@@ -74,101 +100,85 @@ async function loadSettings(service: SupabaseClient, clubId: number): Promise<Cl
     reservationContact: club.data.reservation_contact ? String(club.data.reservation_contact) : null,
     timeZone: String(club.data.timezone || "America/Argentina/Buenos_Aires"),
     publicName: String(settings.data.public_name || club.data.name),
+    openTime: clock(club.data.open_time) || "10:00",
+    closeTime: clock(club.data.close_time) || "01:00",
+    overnight: club.data.overnight_slot ?? true,
+    occupancyStart: clock("occupancy_start_time" in club.data ? club.data.occupancy_start_time : null) || clock(club.data.open_time) || "10:00",
+    occupancyEnd: clock("occupancy_end_time" in club.data ? club.data.occupancy_end_time : null) || clock(club.data.close_time) || "01:00",
   };
 }
 
+type PublishedSlot = FreeSlotInput & {
+  id: number;
+  courtName: string;
+  date: string;
+};
+
+async function loadClassOccupancy(service: SupabaseClient, clubId: number, date: string): Promise<OccupancySession[]> {
+  const classes = await service
+    .from("class_sessions")
+    .select("id, court_id, start_time, end_time, status")
+    .eq("club_id", clubId)
+    .eq("session_date", date)
+    .eq("status", "scheduled");
+  if (classes.error) {
+    if (missingRelation(classes.error)) return [];
+    throw new Error(classes.error.message);
+  }
+  return (classes.data ?? []).flatMap((row) => {
+    if (row.court_id == null || !row.start_time || !row.end_time) return [];
+    return [{
+      id: Number(row.id),
+      courtId: Number(row.court_id),
+      startTime: clock(row.start_time),
+      endTime: clock(row.end_time),
+      status: "scheduled",
+      label: "Clase",
+    }];
+  });
+}
+
 async function loadDay(service: SupabaseClient, clubId: number, date: string) {
-  const [slots, classes, matches, pricing, fixed, exceptions] = await Promise.all([
+  const [slots, courts, pricing, classSessions, tournamentSessions] = await Promise.all([
     service
       .from("court_slots")
-      .select(
-        "id, court_id, slot_date, start_time, end_time, reservation_status, was_played, player1_id, player2_id, player3_id, player4_id, player1_payment_method_id, player2_payment_method_id, player3_payment_method_id, player4_payment_method_id, court:court_id ( name, is_active )"
-      )
+      .select("id, court_id, slot_date, start_time, end_time, reservation_status, reservation_source, was_played, court:court_id ( name )")
       .eq("club_id", clubId)
       .eq("slot_date", date),
-    service
-      .from("class_sessions")
-      .select("court_id, start_time, end_time, status")
-      .eq("club_id", clubId)
-      .eq("session_date", date)
-      .eq("status", "scheduled"),
-    service
-      .from("tournament_matches")
-      .select("court_id, start_time, end_time, status, tournament:tournament_id ( status )")
-      .eq("club_id", clubId)
-      .eq("match_date", date),
+    service.from("courts").select("id, name").eq("club_id", clubId).eq("is_active", true).order("id", { ascending: true }),
     service
       .from("court_pricing")
       .select("court_id, start_time, end_time, price_per_player, valid_from, valid_until")
       .eq("club_id", clubId),
-    service
-      .from("court_fixed_bookings")
-      .select("id, court_id, weekday, start_time, end_time, valid_from, valid_until, is_active, suspended_from, suspended_until")
-      .eq("club_id", clubId)
-      .eq("is_active", true),
-    service.from("court_fixed_booking_exceptions").select("fixed_booking_id, slot_date"),
+    loadClassOccupancy(service, clubId, date),
+    listTournamentOccupancy(service, date, clubId),
   ]);
 
-  for (const result of [slots, classes, matches, pricing, fixed, exceptions]) {
-    if (result.error) throw new Error(result.error.message);
-  }
+  if (slots.error) throw new Error(slots.error.message);
+  if (courts.error) throw new Error(courts.error.message);
+  if (pricing.error) throw new Error(pricing.error.message);
 
-  const calendar: CalendarSlot[] = (slots.data ?? []).map((row) => {
+  const calendar: PublishedSlot[] = (slots.data ?? []).map((row) => {
     const court = Array.isArray(row.court) ? row.court[0] : row.court;
-    const record =
-      row.player1_id != null ||
-      row.player2_id != null ||
-      row.player3_id != null ||
-      row.player4_id != null ||
-      row.player1_payment_method_id != null ||
-      row.player2_payment_method_id != null ||
-      row.player3_payment_method_id != null ||
-      row.player4_payment_method_id != null;
+    const source = row.reservation_source === "manual" || row.reservation_source === "fixed" ? row.reservation_source : null;
+    const slot = {
+      court_id: Number(row.court_id),
+      start_time: clock(row.start_time),
+      end_time: clock(row.end_time),
+      was_played: Boolean(row.was_played),
+      reservation_status: row.reservation_status === "reserved" ? "reserved" as const : "free" as const,
+      reservation_source: source,
+      class_block: null,
+      tournament_block: null,
+    };
     return {
+      ...slot,
+      ...blocksForCourtSlot(slot, classSessions, tournamentSessions),
       id: Number(row.id),
-      courtId: Number(row.court_id),
       courtName: court?.name ? String(court.name) : "Cancha",
-      courtActive: court?.is_active !== false,
       date: day(row.slot_date),
-      startTime: clock(row.start_time),
-      endTime: clock(row.end_time),
-      reservationStatus: row.reservation_status === "reserved" ? "reserved" : "free",
-      wasPlayed: Boolean(row.was_played),
-      hasOperationalRecord: record,
     };
   });
-
-  const blocks: OccupancyBlock[] = [];
-  for (const row of classes.data ?? []) {
-    if (row.court_id == null || !row.start_time || !row.end_time) continue;
-    blocks.push({ courtId: Number(row.court_id), startTime: clock(row.start_time), endTime: clock(row.end_time) });
-  }
-  for (const row of matches.data ?? []) {
-    const tournament = Array.isArray(row.tournament) ? row.tournament[0] : row.tournament;
-    if (row.status === "cancelled" || tournament?.status === "cancelled") continue;
-    if (row.court_id == null || !row.start_time || !row.end_time) continue;
-    blocks.push({ courtId: Number(row.court_id), startTime: clock(row.start_time), endTime: clock(row.end_time) });
-  }
-
-  const exceptionDates = new Map<number, string[]>();
-  for (const row of exceptions.data ?? []) {
-    const id = Number(row.fixed_booking_id);
-    const list = exceptionDates.get(id) ?? [];
-    list.push(day(row.slot_date));
-    exceptionDates.set(id, list);
-  }
-
-  const fixedHolds: FixedHold[] = (fixed.data ?? []).map((row) => ({
-    courtId: Number(row.court_id),
-    weekday: Number(row.weekday),
-    startTime: clock(row.start_time),
-    endTime: clock(row.end_time),
-    validFrom: day(row.valid_from),
-    validUntil: row.valid_until ? day(row.valid_until) : null,
-    suspendedFrom: row.suspended_from ? day(row.suspended_from) : null,
-    suspendedUntil: row.suspended_until ? day(row.suspended_until) : null,
-    exceptionDates: exceptionDates.get(Number(row.id)) ?? [],
-  }));
 
   const prices: PriceRule[] = (pricing.data ?? []).map((row) => ({
     courtId: Number(row.court_id),
@@ -179,7 +189,84 @@ async function loadDay(service: SupabaseClient, clubId: number, date: string) {
     validUntil: row.valid_until ? day(row.valid_until) : null,
   }));
 
-  return { calendar, blocks, fixedHolds, prices };
+  return {
+    calendar,
+    courts: (courts.data ?? []).map((row) => ({ id: Number(row.id), name: String(row.name) })),
+    prices,
+  };
+}
+
+function clubStart(settings: ClubBookingSettings, now: Date) {
+  const clockNow = clubLocalClock(now, settings.timeZone);
+  return freeSlotsStart({
+    date: clockNow.date,
+    hour: clockNow.hour,
+    minute: clockNow.minute,
+    openTime: settings.openTime,
+    closeTime: settings.closeTime,
+    overnight: settings.overnight,
+  });
+}
+
+function publishedAvailability(input: {
+  clubId: number;
+  date: string;
+  now: Date;
+  settings: ClubBookingSettings;
+  calendar: PublishedSlot[];
+  courts: Array<{ id: number; name: string }>;
+  prices: PriceRule[];
+  courtId?: number | null;
+  offset?: number;
+  limit?: number;
+}): AvailabilityResult {
+  const offset = Math.max(0, input.offset ?? 0);
+  const limit = Math.max(1, input.limit ?? 50);
+  const empty = (status: AvailabilityResult["status"]): AvailabilityResult => ({
+    status,
+    clubId: input.clubId,
+    date: input.date,
+    slots: [],
+    page: { offset, limit, total: 0 },
+  });
+  if (input.calendar.length === 0) return empty("SCHEDULE_NOT_GENERATED");
+
+  const start = clubStart(input.settings, input.now);
+  const fromOrder = input.date === start.date ? start.fromOrder : input.date < start.date ? Number.POSITIVE_INFINITY : undefined;
+  const published = publishedFreeSlots({
+    slots: input.calendar,
+    courts: input.courts,
+    openTime: input.settings.openTime,
+    window: { start: input.settings.occupancyStart, end: input.settings.occupancyEnd },
+    fromOrder,
+  }).filter((slot) => input.courtId == null || slot.court_id === input.courtId);
+
+  if (published.length === 0) return empty("FULLY_BOOKED");
+
+  const slots: AvailabilitySlot[] = published.map((slot) => {
+    const price = priceForSlot(input.prices, slot.court_id, slot.date, slot.start_time);
+    return {
+      id: slot.id,
+      clubId: input.clubId,
+      courtId: slot.court_id,
+      courtName: slot.courtName,
+      date: slot.date,
+      startTime: slot.start_time.slice(0, 5),
+      endTime: slot.end_time.slice(0, 5),
+      durationMinutes: durationMinutes(slot.start_time, slot.end_time),
+      pricePerPlayer: price,
+      priceTotal: price == null ? null : price * COURT_PLAYER_SPOTS,
+      currency: "ARS",
+    };
+  });
+
+  return {
+    status: "AVAILABLE",
+    clubId: input.clubId,
+    date: input.date,
+    slots: slots.slice(offset, offset + limit),
+    page: { offset, limit, total: slots.length },
+  };
 }
 
 export function createSupabaseBookingDesk(service: SupabaseClient): BookingDesk {
@@ -198,19 +285,15 @@ export function createSupabaseBookingDesk(service: SupabaseClient): BookingDesk 
         };
       }
       const dayData = await loadDay(service, input.clubId, input.date);
-      return queryAvailability({
+      return publishedAvailability({
         clubId: input.clubId,
         date: input.date,
         now: input.now,
-        timeZone: settings.timeZone,
-        minNoticeMinutes: settings.minBookingNoticeMinutes,
-        courtId: input.courtId,
-        enabledCourtIds: settings.enabledCourtIds,
-        closed: false,
-        slots: dayData.calendar,
-        blocks: dayData.blocks,
-        fixedHolds: dayData.fixedHolds,
+        settings,
+        calendar: dayData.calendar,
+        courts: dayData.courts,
         prices: dayData.prices,
+        courtId: input.courtId,
         offset: input.offset,
         limit: input.limit,
       });
@@ -258,30 +341,10 @@ export function createSupabaseBookingDesk(service: SupabaseClient): BookingDesk 
       const result = await this.availability({
         clubId,
         date: day(data.slot_date),
-        now: new Date(0),
-        limit: 200,
+        now: new Date(),
+        limit: 500,
       });
-      const found = result.slots.find((slot) => slot.id === slotId);
-      if (found) return found;
-      const settings = await loadSettings(service, clubId);
-      const dayData = await loadDay(service, clubId, day(data.slot_date));
-      const raw = dayData.calendar.find((slot) => slot.id === slotId);
-      if (!raw || !settings) return null;
-      const fresh = queryAvailability({
-        clubId,
-        date: raw.date,
-        now: new Date(0),
-        timeZone: settings.timeZone,
-        minNoticeMinutes: 0,
-        enabledCourtIds: settings.enabledCourtIds,
-        closed: false,
-        slots: dayData.calendar,
-        blocks: dayData.blocks,
-        fixedHolds: dayData.fixedHolds,
-        prices: dayData.prices,
-        limit: 200,
-      });
-      return fresh.slots.find((slot) => slot.id === slotId) ?? null;
+      return result.slots.find((slot) => slot.id === slotId) ?? null;
     },
 
     async listBookings(clubId, playerId, now) {

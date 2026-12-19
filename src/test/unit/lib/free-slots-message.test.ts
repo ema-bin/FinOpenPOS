@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { courtAvailabilityCards, freeSlotsBlock, freeSlotsStart, type FreeSlotInput } from "@/lib/free-slots-message";
+import { courtAvailabilityCards, freeSlotsBlock, freeSlotsStart, publishedFreeSlots, type FreeSlotInput } from "@/lib/free-slots-message";
 
 const courts = [
   { id: 1, name: "C1" },
@@ -118,6 +118,25 @@ describe("mensaje de turnos libres", () => {
   it("sin libres lo dice", () => {
     expect(freeSlotsBlock({ date: "2026-11-28", courts, openTime: "13:00", window: wide, slots: [] }))
       .toBe("*TURNOS LIBRES SÁBADO:*\nSin turnos libres");
+  });
+
+  it("la lista publicada es la misma que arma el mensaje", () => {
+    const input = {
+      courts,
+      openTime: "13:00",
+      window: { start: "13:00", end: "02:00" },
+      fromOrder: 16 * 60 + 10,
+      slots: [slot(1, "00:30"), slot(1, "16:00"), slot(1, "17:30"), slot(2, "23:00"), slot(2, "17:30")],
+    };
+    expect(publishedFreeSlots(input).map((item) => `${item.start_time.slice(0, 5)} ${item.court_id}`)).toEqual([
+      "17:30 1",
+      "17:30 2",
+      "23:00 2",
+      "00:30 1",
+    ]);
+    expect(freeSlotsBlock({ date: "2026-11-27", ...input })).toBe(
+      "*TURNOS LIBRES VIERNES:*\n-17:30 hs C1 y C2\n-23:00 hs C2\n-00:30 hs C1"
+    );
   });
 
   it("después de medianoche sigue el día anterior si el club cierra de madrugada", () => {

@@ -1,6 +1,6 @@
 import { addDaysIso } from "@/lib/class-time";
 import { slotStartsAt, type AvailabilitySlot } from "@/lib/court-availability";
-import { todayInTimeZone } from "@/lib/clubs/schedule";
+import { clubLocalClock, freeSlotsStart } from "@/lib/free-slots-message";
 import type { BookingDesk, ClubBookingSettings, PlayerBooking } from "@/lib/whatsapp-cloud/booking-desk";
 import { COPY } from "@/lib/whatsapp-cloud/conversation/copy";
 import { formatLongDate, formatShortDate, parseSpokenDate } from "@/lib/whatsapp-cloud/conversation/dates";
@@ -18,6 +18,19 @@ import { waIdToE164 } from "@/lib/whatsapp-cloud/phone";
 
 const PAGE = 8;
 const BODY_MAX = 1024;
+
+/** Mismo día del club que el mensaje de turnos libres de Reservas. */
+function clubDay(settings: ClubBookingSettings, now: Date): string {
+  const clock = clubLocalClock(now, settings.timeZone);
+  return freeSlotsStart({
+    date: clock.date,
+    hour: clock.hour,
+    minute: clock.minute,
+    openTime: settings.openTime,
+    closeTime: settings.closeTime,
+    overnight: settings.overnight,
+  }).date;
+}
 
 export type BookingTurn = {
   context: ConversationContext;
@@ -140,7 +153,7 @@ export async function startDateAsk(turn: BookingTurn, desk: BookingDesk, intent:
 }
 
 async function showGeneratedDates(turn: BookingTurn, desk: BookingDesk, settings: ClubBookingSettings) {
-  const today = todayInTimeZone(turn.input.now, settings.timeZone);
+  const today = clubDay(settings, turn.input.now);
   const dates = (await desk.generatedDates(settings.clubId, today, 8)).filter((date) => date >= today);
   if (!dates.length) {
     turn.setState("AWAITING_CUSTOM_DATE", { flow: { ...turn.context.flow, intent: turn.context.flow.intent } });
@@ -253,7 +266,7 @@ async function showDay(turn: BookingTurn, desk: BookingDesk, settings: ClubBooki
 async function pickDate(turn: BookingTurn, desk: BookingDesk, date: string) {
   const settings = await requireSettings(turn, desk);
   if (!settings) return;
-  const today = todayInTimeZone(turn.input.now, settings.timeZone);
+  const today = clubDay(settings, turn.input.now);
   if (date < today) {
     turn.say(COPY.pastDate);
     turn.outcome = "past_date";
@@ -596,7 +609,7 @@ export async function handleBookingOption(turn: BookingTurn, desk: BookingDesk, 
   if (option.id === "today" || option.id === "tomorrow") {
     const settings = await requireSettings(turn, desk);
     if (!settings) return true;
-    const today = todayInTimeZone(turn.input.now, settings.timeZone);
+    const today = clubDay(settings, turn.input.now);
     await pickDate(turn, desk, option.id === "today" ? today : addDaysIso(today, 1));
     return true;
   }
@@ -760,7 +773,7 @@ export async function handleBookingText(turn: BookingTurn, desk: BookingDesk, te
   if (state === "AWAITING_BOOKING_DATE" || state === "AWAITING_CUSTOM_DATE" || state === "CLUB_SELECTED" || state === "MAIN_MENU") {
     const settings = turn.context.activeClubId != null ? await desk.settings(turn.context.activeClubId) : null;
     if (settings && (state === "AWAITING_BOOKING_DATE" || state === "AWAITING_CUSTOM_DATE")) {
-      const parsed = parseSpokenDate(text, turn.input.now, settings.timeZone);
+      const parsed = parseSpokenDate(text, turn.input.now, settings.timeZone, clubDay(settings, turn.input.now));
       if (parsed.kind === "date") {
         await pickDate(turn, desk, parsed.date);
         return true;
