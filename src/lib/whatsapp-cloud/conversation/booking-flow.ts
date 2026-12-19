@@ -16,8 +16,10 @@ import type {
 } from "@/lib/whatsapp-cloud/conversation/types";
 import { waIdToE164 } from "@/lib/whatsapp-cloud/phone";
 
-const PAGE = 8;
+const DAY_SLOT_LIMIT = 200;
+const LIST_MAX_ROWS = 10;
 const BODY_MAX = 1024;
+const TEXT_MAX = 4096;
 
 /** Mismo día del club que el mensaje de turnos libres de Reservas. */
 function clubDay(settings: ClubBookingSettings, now: Date): string {
@@ -187,13 +189,37 @@ async function sayContact(turn: BookingTurn, settings: ClubBookingSettings, text
   else turn.say(COPY.contactMissing);
 }
 
-async function showDay(turn: BookingTurn, desk: BookingDesk, settings: ClubBookingSettings, date: string, offset: number) {
+function offerDay(turn: BookingTurn, intro: string, options: FlowOption[], flow: ConversationContext["flow"]) {
+  const nonce = turn.newNonce();
+  turn.setState("AWAITING_TIME_SLOT", { flow: { ...flow, nonce, options } });
+  const lines = options.map((option, index) => `${index + 1}. ${option.label}`);
+  if (options.length <= LIST_MAX_ROWS) {
+    turn.replies.push({
+      kind: "list",
+      body: truncate([intro, lines.join("\n"), COPY.pickHint].join("\n\n"), BODY_MAX),
+      buttonLabel: COPY.listButton,
+      rows: options.map((option) => ({
+        id: `${nonce}|${option.id}`,
+        title: truncate(option.label, 24),
+        description: option.description ? truncate(option.description, 72) : undefined,
+      })),
+    });
+  } else {
+    turn.replies.push({
+      kind: "text",
+      body: truncate([intro, lines.join("\n"), COPY.pickNumber].join("\n\n"), TEXT_MAX),
+    });
+  }
+  turn.outcome = "availability";
+}
+
+async function showDay(turn: BookingTurn, desk: BookingDesk, settings: ClubBookingSettings, date: string) {
   const result = await desk.availability({
     clubId: settings.clubId,
     date,
     now: turn.input.now,
-    offset,
-    limit: PAGE,
+    offset: 0,
+    limit: DAY_SLOT_LIMIT,
   });
   const label = formatLongDate(date);
   const intent = turn.context.flow.intent ?? "availability";
@@ -239,27 +265,71 @@ async function showDay(turn: BookingTurn, desk: BookingDesk, settings: ClubBooki
     return;
   }
 
-  const options: FlowOption[] = result.slots.map((slot) => ({
-    id: `slot:${slot.id}`,
-    label: `${slot.startTime} | ${slot.courtName}`,
-    description: settings.showPrices && slot.pricePerPlayer != null ? `${money(slot.pricePerPlayer)} por jugador` : undefined,
-    slotId: slot.id,
-    date,
-  }));
-  if (result.page.offset + result.slots.length < result.page.total) {
-    options.push({ id: "more-slots", label: COPY.moreSlots });
-  } else {
-    options.push({ id: "other", label: COPY.otherDay });
-  }
+  const options: FlowOption[] = groupByStart(result.slots).map((group) => {
+    const prices = new Set(group.slots.map((slot) => slot.pricePerPlayer));
+    const price = prices.size === 1 ? group.slots[0].pricePerPlayer : null;
+    return {
+      id: `time:${group.startTime}`,
+      label: `${group.startTime} | ${group.slots.map((slot) => slot.courtName).join(", ")}`,
+      description: settings.showPrices && price != null ? `${money(price)} por jugador` : undefined,
+      date,
+    };
+  });
+  options.push({ id: "other", label: COPY.otherDay });
 
   const bookable = intent === "book" && settings.bookingsEnabled;
+  offerDay(
+    turn,
+    `${COPY.availabilityIntro(settings.publicName, label)}\n\n${bookable ? COPY.pickSlot : "Estos horarios son para consultar. Para reservar, contactá a la administración."}`,
+    options,
+    { intent, date }
+  );
+}
+
+function groupByStart(slots: AvailabilitySlot[]): Array<{ startTime: string; slots: AvailabilitySlot[] }> {
+  const groups: Array<{ startTime: string; slots: AvailabilitySlot[] }> = [];
+  for (const slot of slots) {
+    const last = groups[groups.length - 1];
+    if (last?.startTime === slot.startTime) last.slots.push(slot);
+    else groups.push({ startTime: slot.startTime, slots: [slot] });
+  }
+  return groups;
+}
+
+async function showCourts(turn: BookingTurn, desk: BookingDesk, settings: ClubBookingSettings, date: string, startTime: string) {
+  const result = await desk.availability({
+    clubId: settings.clubId,
+    date,
+    now: turn.input.now,
+    offset: 0,
+    limit: DAY_SLOT_LIMIT,
+  });
+  const slots = result.slots.filter((slot) => slot.startTime === startTime);
+  if (slots.length === 0) {
+    turn.say(COPY.slotGone);
+    await showDay(turn, desk, settings, date);
+    return;
+  }
+  if (slots.length === 1) {
+    await beginConfirm(turn, desk, slots[0].id);
+    return;
+  }
   offer(
     turn,
     "AWAITING_TIME_SLOT",
-    `${COPY.availabilityIntro(settings.publicName, label)}\n\n${bookable ? COPY.pickSlot : "Estos horarios son para consultar. Para reservar, contactá a la administración."}`,
-    options,
-    { intent, date, offset },
-    "availability"
+    COPY.pickCourt(startTime),
+    [
+      ...slots.map((slot) => ({
+        id: `slot:${slot.id}`,
+        label: slot.courtName,
+        description: settings.showPrices && slot.pricePerPlayer != null ? `${money(slot.pricePerPlayer)} por jugador` : undefined,
+        slotId: slot.id,
+        date,
+      })),
+      { id: "other-slot", label: COPY.otherSlot },
+    ],
+    { intent: turn.context.flow.intent ?? "availability", date },
+    "pick_court"
   );
 }
 
@@ -272,7 +342,7 @@ async function pickDate(turn: BookingTurn, desk: BookingDesk, date: string) {
     turn.outcome = "past_date";
     return;
   }
-  await showDay(turn, desk, settings, date, 0);
+  await showDay(turn, desk, settings, date);
 }
 
 function slotLines(settings: ClubBookingSettings, slot: AvailabilitySlot): string[] {
@@ -304,7 +374,7 @@ async function beginConfirm(turn: BookingTurn, desk: BookingDesk, slotId: number
   const slot = await desk.slot(settings.clubId, slotId);
   if (!slot || slot.clubId !== settings.clubId) {
     turn.say(COPY.slotGone);
-    if (turn.context.flow.date) await showDay(turn, desk, settings, turn.context.flow.date, 0);
+    if (turn.context.flow.date) await showDay(turn, desk, settings, turn.context.flow.date);
     return;
   }
 
@@ -391,7 +461,7 @@ async function finishBooking(turn: BookingTurn, desk: BookingDesk) {
   const slot = await desk.slot(settings.clubId, flow.slotId);
   if (!slot) {
     turn.say(COPY.slotTaken);
-    if (flow.date) await showDay(turn, desk, settings, flow.date, 0);
+    if (flow.date) await showDay(turn, desk, settings, flow.date);
     return;
   }
   if (
@@ -430,12 +500,12 @@ async function finishBooking(turn: BookingTurn, desk: BookingDesk) {
   if (!result.ok) {
     if (result.code === "taken") {
       turn.say(COPY.slotTaken);
-      if (flow.date) await showDay(turn, desk, settings, flow.date, 0);
+      if (flow.date) await showDay(turn, desk, settings, flow.date);
       return;
     }
     if (result.code === "changed") {
       turn.say(COPY.changedOffer);
-      if (flow.date) await showDay(turn, desk, settings, flow.date, 0);
+      if (flow.date) await showDay(turn, desk, settings, flow.date);
       return;
     }
     if (result.code === "limit" && settings.maxFutureBookings != null) {
@@ -622,9 +692,9 @@ export async function handleBookingOption(turn: BookingTurn, desk: BookingDesk, 
     await pickDate(turn, desk, option.date);
     return true;
   }
-  if (option.id === "more-slots" && turn.context.flow.date) {
+  if (option.id.startsWith("time:") && option.date) {
     const settings = await requireSettings(turn, desk);
-    if (settings) await showDay(turn, desk, settings, turn.context.flow.date, (turn.context.flow.offset ?? 0) + PAGE);
+    if (settings) await showCourts(turn, desk, settings, option.date, option.id.slice("time:".length));
     return true;
   }
   if (option.slotId != null && option.id.startsWith("slot:")) {
@@ -633,7 +703,7 @@ export async function handleBookingOption(turn: BookingTurn, desk: BookingDesk, 
   }
   if (option.id === "other-slot" && turn.context.flow.date) {
     const settings = await requireSettings(turn, desk);
-    if (settings) await showDay(turn, desk, settings, turn.context.flow.date, 0);
+    if (settings) await showDay(turn, desk, settings, turn.context.flow.date);
     return true;
   }
   if (option.id === "abandon") {

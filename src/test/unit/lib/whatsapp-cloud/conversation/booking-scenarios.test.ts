@@ -209,6 +209,30 @@ describe("etapa 3 · reservas por WhatsApp", () => {
     expect(desk.writes).toBe(0);
   });
 
+  it("un día con muchos turnos entra en un solo mensaje", async () => {
+    const desk = new FakeDesk();
+    desk.club = settings({ bookingsEnabled: false });
+    desk.slots = ["13:00", "14:30", "16:00", "17:30", "19:00", "20:30", "22:00"].flatMap((startTime, index) => [
+      slot({ id: index * 2 + 1, courtId: 1, courtName: "C1", startTime }),
+      slot({ id: index * 2 + 2, courtId: 2, courtName: "C2", startTime }),
+    ]);
+    const t = setup(desk);
+    await t.say("Hola, quiero jugar en Padel Center Puan. [PCP-AB12CD]");
+    const ask = await t.say("disponibilidad");
+    const day = await t.say("Mañana", button(ask, "Mañana"));
+    expect(day).toHaveLength(1);
+    expect(textOf(day)).toContain("1. 13:00 | C1, C2");
+    expect(textOf(day)).toContain("7. 22:00 | C1, C2");
+    expect(textOf(day)).toContain("8. Otra fecha");
+    expect(textOf(day)).not.toContain("Ver más horarios");
+    const courts = await t.say("7");
+    expect(textOf(courts)).toContain("¿Qué cancha querés para las 22:00?");
+    expect(button(courts, "C2")).toBeTruthy();
+    const pick = await t.say("2", button(courts, "C2"));
+    expect(textOf(pick)).toContain("wa.me/5492923123456");
+    expect(desk.writes).toBe(0);
+  });
+
   it("agenda no generada deriva al complejo y no inventa horarios", async () => {
     const desk = new FakeDesk();
     desk.status = "SCHEDULE_NOT_GENERATED";
