@@ -21,6 +21,9 @@ if (!ids.has("SELECT_DATE") || !ids.has("RESULTS")) {
   errors.push("faltan identificadores de pantalla");
 }
 
+const results = flow.screens.find((screen) => screen.id === "RESULTS");
+if (!results?.terminal) errors.push("RESULTS debe ser terminal");
+
 const select = flow.screens.find((screen) => screen.id === "SELECT_DATE");
 const calendar = JSON.stringify(select ?? {}).includes("CalendarPicker");
 if (!calendar) errors.push("SELECT_DATE debe usar CalendarPicker");

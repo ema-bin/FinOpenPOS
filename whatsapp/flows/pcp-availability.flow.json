@@ -69,6 +69,8 @@
     {
       "id": "RESULTS",
       "title": "Disponibilidad",
+      "terminal": true,
+      "success": true,
       "refresh_on_back": false,
       "data": {
         "club_name": {
