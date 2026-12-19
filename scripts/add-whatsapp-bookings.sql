@@ -81,6 +81,28 @@ CREATE INDEX IF NOT EXISTS idx_court_reservation_events_slot
 
 ALTER TABLE court_reservation_events ENABLE ROW LEVEL SECURITY;
 
+-- La reserva de administración corre como el usuario logueado (SECURITY INVOKER).
+-- Sin esta política, el INSERT del historial falla con violación de RLS.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proname = 'can_access_club'
+  ) THEN
+    EXECUTE 'DROP POLICY IF EXISTS club_isolation ON court_reservation_events';
+    EXECUTE $policy$
+      CREATE POLICY club_isolation ON court_reservation_events
+        FOR ALL TO authenticated
+        USING (public.can_access_club(club_id))
+        WITH CHECK (public.can_access_club(club_id))
+    $policy$;
+  END IF;
+END $$;
+
+GRANT SELECT, INSERT ON TABLE court_reservation_events TO authenticated, service_role;
+GRANT USAGE, SELECT ON SEQUENCE court_reservation_events_id_seq TO authenticated, service_role;
+
 -- Una confirmación de WhatsApp se ejecuta una sola vez.
 CREATE TABLE IF NOT EXISTS whatsapp_booking_confirmations (
   confirmation_key TEXT PRIMARY KEY,
