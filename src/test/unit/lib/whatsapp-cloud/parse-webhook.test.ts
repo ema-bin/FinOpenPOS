@@ -84,6 +84,35 @@ describe("parseWhatsAppWebhookPayload", () => {
     ]);
   });
 
+  it("extrae nfm_reply y pricing de statuses", () => {
+    const parsed = parseWhatsAppWebhookPayload({
+      entry: [{
+        changes: [{
+          value: {
+            metadata: { phone_number_id: "central" },
+            messages: [{
+              from: "549111",
+              id: "wamid.nfm",
+              type: "interactive",
+              interactive: {
+                type: "nfm_reply",
+                nfm_reply: { name: "flow", body: "Sent", response_json: "{\"flow_token\":\"abc\"}" },
+              },
+            }],
+            statuses: [{
+              id: "wamid.out",
+              status: "delivered",
+              recipient_id: "549111",
+              pricing: { billable: false, pricing_model: "CBP", category: "service", type: "free_customer_service" },
+            }],
+          },
+        }],
+      }],
+    });
+    expect(parsed.messages[0].nfmReply?.responseJson).toContain("abc");
+    expect(parsed.statuses[0].pricing).toMatchObject({ billable: false, category: "service" });
+  });
+
   it("devuelve vacío ante payload inválido", () => {
     expect(parseWhatsAppWebhookPayload(null)).toEqual({ messages: [], statuses: [] });
     expect(parseWhatsAppWebhookPayload({})).toEqual({ messages: [], statuses: [] });
