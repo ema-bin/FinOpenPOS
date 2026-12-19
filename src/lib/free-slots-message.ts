@@ -16,6 +16,25 @@ function minutesOf(clock: string): number {
   return hour * 60 + (minute || 0);
 }
 
+/** Reloj del complejo. Lo usan el mensaje de Reservas, la imagen y el bot. */
+export function clubLocalClock(now: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
+  return {
+    date: `${pick("year")}-${pick("month")}-${pick("day")}`,
+    hour: Number(pick("hour")) % 24,
+    minute: Number(pick("minute")),
+  };
+}
+
 /** Mismo criterio que la celda verde del calendario. */
 export function slotIsFree(slot: FreeSlotInput): boolean {
   return (
@@ -25,6 +44,50 @@ export function slotIsFree(slot: FreeSlotInput): boolean {
     slot.reservation_status !== "reserved" &&
     slot.reservation_source !== "fixed"
   );
+}
+
+/**
+ * Turno que entra en el mensaje de WhatsApp de Reservas y en la consulta del bot.
+ * Libre, dentro del índice de ocupación, y si hay fromOrder, desde esa hora.
+ */
+export function slotPublishedAsFree(
+  slot: FreeSlotInput,
+  input: {
+    courts: Array<{ id: number; name: string }>;
+    openTime: string;
+    window: { start: string; end: string };
+    fromOrder?: number;
+  }
+): boolean {
+  if (!input.courts.some((court) => court.id === slot.court_id) || !slotIsFree(slot)) return false;
+  const open = minutesOf(input.openTime);
+  const start = slot.start_time.slice(0, 5);
+  if (dayOrder(start, open) < (input.fromOrder ?? -1)) return false;
+  return insideWindow(start, slot.end_time.slice(0, 5), input.window, open);
+}
+
+export type FreeSlotQuery = {
+  slots: FreeSlotInput[];
+  courts: Array<{ id: number; name: string }>;
+  openTime: string;
+  window: { start: string; end: string };
+  fromOrder?: number;
+};
+
+/**
+ * Turnos que entran en el mensaje de WhatsApp de Reservas.
+ * Orden: hora del día del club, después el orden de las canchas.
+ */
+export function publishedFreeSlots<T extends FreeSlotInput>(input: Omit<FreeSlotQuery, "slots"> & { slots: T[] }): T[] {
+  const open = minutesOf(input.openTime);
+  const courtIndex = new Map(input.courts.map((court, index) => [court.id, index]));
+  return input.slots
+    .filter((slot) => slotPublishedAsFree(slot, input))
+    .sort((left, right) => {
+      const byTime = dayOrder(left.start_time, open) - dayOrder(right.start_time, open);
+      if (byTime !== 0) return byTime;
+      return (courtIndex.get(left.court_id) ?? 0) - (courtIndex.get(right.court_id) ?? 0);
+    });
 }
 
 /** Minutos desde el inicio del día del club. Lo de después de medianoche va al final. */
@@ -65,24 +128,11 @@ export type CourtAvailabilityCard = {
  * Misma regla que el mensaje de WhatsApp: con fromOrder se ocultan los turnos que ya pasaron.
  * Las canchas sin libres no entran.
  */
-export function courtAvailabilityCards(input: {
-  slots: FreeSlotInput[];
-  courts: Array<{ id: number; name: string }>;
-  openTime: string;
-  window: { start: string; end: string };
-  fromOrder?: number;
-}): CourtAvailabilityCard[] {
-  const open = minutesOf(input.openTime);
-  const from = input.fromOrder ?? -1;
+export function courtAvailabilityCards(input: FreeSlotQuery): CourtAvailabilityCard[] {
+  const published = publishedFreeSlots(input);
   return input.courts.flatMap((court) => {
-    const times = input.slots
-      .filter((slot) => {
-        if (slot.court_id !== court.id || !slotIsFree(slot)) return false;
-        const start = slot.start_time.slice(0, 5);
-        if (dayOrder(start, open) < from) return false;
-        return insideWindow(start, slot.end_time.slice(0, 5), input.window, open);
-      })
-      .sort((left, right) => dayOrder(left.start_time, open) - dayOrder(right.start_time, open))
+    const times = published
+      .filter((slot) => slot.court_id === court.id)
       .map((slot) => slot.start_time.slice(0, 5));
     if (times.length === 0) return [];
     return [{ courtId: court.id, courtName: court.name, times }];
@@ -105,23 +155,12 @@ function joinCourts(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}`;
 }
 
-export function freeSlotsBlock(input: {
-  date: string;
-  slots: FreeSlotInput[];
-  courts: Array<{ id: number; name: string }>;
-  openTime: string;
-  window: { start: string; end: string };
-  fromOrder?: number;
-}): string {
+export function freeSlotsBlock(input: FreeSlotQuery & { date: string }): string {
   const open = minutesOf(input.openTime);
-  const from = input.fromOrder ?? -1;
   const courtIndex = new Map(input.courts.map((court, index) => [court.id, index]));
   const byStart = new Map<string, number[]>();
-  for (const slot of input.slots) {
-    if (!slotIsFree(slot) || !courtIndex.has(slot.court_id)) continue;
+  for (const slot of publishedFreeSlots(input)) {
     const start = slot.start_time.slice(0, 5);
-    if (dayOrder(start, open) < from) continue;
-    if (!insideWindow(start, slot.end_time.slice(0, 5), input.window, open)) continue;
     const list = byStart.get(start) ?? [];
     if (!list.includes(slot.court_id)) list.push(slot.court_id);
     byStart.set(start, list);

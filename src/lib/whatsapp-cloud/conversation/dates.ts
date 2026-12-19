@@ -37,8 +37,7 @@ function nextWeekday(today: string, weekday: number, allowToday: boolean): strin
  * Fechas dichas por el jugador. "lunes" el mismo lunes es ambiguo:
  * puede ser hoy o el lunes que viene.
  */
-export function parseSpokenDate(text: string, now: Date, timeZone: string): DateParse {
-  const today = todayInTimeZone(now, timeZone);
+export function parseSpokenDate(text: string, now: Date, timeZone: string, today = todayInTimeZone(now, timeZone)): DateParse {
   const normalized = normalizeSearchText(text);
   if (!normalized) return { kind: "none" };
 

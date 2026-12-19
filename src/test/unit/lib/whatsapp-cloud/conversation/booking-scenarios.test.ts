@@ -34,6 +34,11 @@ const settings = (patch: Partial<ClubBookingSettings> = {}): ClubBookingSettings
   reservationContact: null,
   timeZone: "America/Argentina/Buenos_Aires",
   publicName: "Padel Center Puan",
+  openTime: "10:00",
+  closeTime: "01:00",
+  overnight: true,
+  occupancyStart: "10:00",
+  occupancyEnd: "01:00",
   ...patch,
 });
 

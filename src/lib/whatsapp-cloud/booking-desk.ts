@@ -18,6 +18,11 @@ export type ClubBookingSettings = {
   reservationContact: string | null;
   timeZone: string;
   publicName: string;
+  openTime: string;
+  closeTime: string;
+  overnight: boolean;
+  occupancyStart: string;
+  occupancyEnd: string;
 };
 
 export type PlayerBooking = {
