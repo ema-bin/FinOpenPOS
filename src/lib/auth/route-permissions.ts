@@ -148,6 +148,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
 
   // WhatsApp Cloud API (Meta firma el POST; GET usa verify token)
   "/api/webhooks/whatsapp": { GET: PUBLIC, POST: PUBLIC },
+  "/api/whatsapp/flows/availability": { POST: PUBLIC },
 
   // Dashboard y reportes financieros
   "/api/admin/dashboard/sales": { GET: read("sales.operate") },
@@ -406,6 +407,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/platform/whatsapp/conversations": { GET: { kind: "authenticated" } },
   "/api/platform/whatsapp/conversations/[contactId]": { GET: { kind: "authenticated" } },
   "/api/platform/whatsapp/conversations/[contactId]/reset": { POST: { kind: "authenticated" } },
+  "/api/platform/whatsapp/flows/pricing": { GET: { kind: "authenticated" } },
 
   "/api/tournament-matches/[id]/photo/upload": crud("tournaments.manage"),
   "/api/tournament-matches/[id]/result": crud("tournaments.manage"),

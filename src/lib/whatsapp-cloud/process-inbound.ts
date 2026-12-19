@@ -26,6 +26,7 @@ import { createSupabaseDirectory } from "@/lib/whatsapp-cloud/conversation/supab
 import { createSupabaseBookingDesk } from "@/lib/whatsapp-cloud/supabase-booking-desk";
 import { createSupabaseConversationStore } from "@/lib/whatsapp-cloud/conversation/supabase-store";
 import { phoneMatchKey } from "@/lib/whatsapp-cloud/phone";
+import { handleFlowsPocMessage, recordFlowsPocStatus } from "@/lib/whatsapp-cloud/flows/inbound";
 
 /**
  * El bot conversacional atiende solo el número central y según
@@ -102,11 +103,28 @@ export async function processWhatsAppWebhookPayload(
       processingStatus: "skipped",
       resultCode: "status_notification",
     });
+    try {
+      await recordFlowsPocStatus(supabase, status);
+    } catch (error) {
+      console.error("[whatsapp-flows] no se pudo registrar el status", error);
+    }
     result.statusesHandled += 1;
   }
 
   for (const message of input.messages) {
     result.messagesHandled += 1;
+
+    try {
+      const flows = await handleFlowsPocMessage(supabase, message, { fetchImpl: input.fetchImpl });
+      if (flows.handled) {
+        if (flows.duplicate) result.duplicates += 1;
+        if (flows.failed && flows.repliesSent === 0) result.skipped += 1;
+        result.repliesSent += flows.repliesSent;
+        continue;
+      }
+    } catch (error) {
+      console.error("[whatsapp-flows] error en la prueba", error);
+    }
 
     if (shouldUseConversations(message)) {
       const outcome = await handleConversationalMessage(

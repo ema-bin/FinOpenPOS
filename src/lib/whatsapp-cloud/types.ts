@@ -31,6 +31,18 @@ export type ParsedInboundMessage = {
   contactName: string | null;
   /** id de la opción elegida (botón, lista o quick reply de plantilla). */
   replyId?: string | null;
+  nfmReply?: {
+    name: string | null;
+    body: string | null;
+    responseJson: string | null;
+  } | null;
+};
+
+export type ParsedStatusPricing = {
+  billable: boolean | null;
+  pricingModel: string | null;
+  category: string | null;
+  type: string | null;
 };
 
 export type ParsedStatusUpdate = {
@@ -39,6 +51,7 @@ export type ParsedStatusUpdate = {
   status: string;
   recipientId: string | null;
   timestamp: string | null;
+  pricing?: ParsedStatusPricing | null;
 };
 
 export type SendTextResult =

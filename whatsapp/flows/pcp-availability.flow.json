@@ -1,0 +1,168 @@
+{
+  "version": "7.3",
+  "data_api_version": "4.0",
+  "routing_model": {
+    "SELECT_DATE": ["RESULTS"],
+    "RESULTS": []
+  },
+  "screens": [
+    {
+      "id": "SELECT_DATE",
+      "title": "Padel Center Puan",
+      "data": {
+        "club_name": {
+          "type": "string",
+          "__example__": "Padel Center Puan"
+        },
+        "description": {
+          "type": "string",
+          "__example__": "Consultá los horarios disponibles para jugar."
+        },
+        "min_date": {
+          "type": "string",
+          "__example__": "2026-12-19"
+        },
+        "max_date": {
+          "type": "string",
+          "__example__": "2027-03-19"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "${data.club_name}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.description}"
+          },
+          {
+            "type": "Form",
+            "name": "availability_form",
+            "children": [
+              {
+                "type": "CalendarPicker",
+                "name": "date",
+                "label": "¿Para qué día querés jugar?",
+                "mode": "single",
+                "required": true,
+                "min-date": "${data.min_date}",
+                "max-date": "${data.max_date}"
+              },
+              {
+                "type": "Footer",
+                "label": "Buscar disponibilidad",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "date": "${form.date}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "RESULTS",
+      "title": "Disponibilidad",
+      "refresh_on_back": false,
+      "data": {
+        "club_name": {
+          "type": "string",
+          "__example__": "Padel Center Puan"
+        },
+        "date_label": {
+          "type": "string",
+          "__example__": "domingo 20 de diciembre"
+        },
+        "summary": {
+          "type": "string",
+          "__example__": "Encontramos 2 turnos disponibles."
+        },
+        "slots_text": {
+          "type": "string",
+          "__example__": "14:00 a 15:30\nCancha 1\n\n15:30 a 17:00\nCancha 2"
+        },
+        "contact_text": {
+          "type": "string",
+          "__example__": "Sin contacto publicado."
+        },
+        "show_contact": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "footer_label": {
+          "type": "string",
+          "__example__": "Finalizar"
+        },
+        "retry": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "more": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "page": {
+          "type": "number",
+          "__example__": 0
+        },
+        "last_date": {
+          "type": "string",
+          "__example__": "2026-12-20"
+        },
+        "hint": {
+          "type": "string",
+          "__example__": "Para consultar otra fecha, tocá atrás."
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "${data.club_name}"
+          },
+          {
+            "type": "TextSubheading",
+            "text": "${data.date_label}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.summary}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.slots_text}"
+          },
+          {
+            "type": "TextCaption",
+            "text": "${data.contact_text}",
+            "visible": "${data.show_contact}"
+          },
+          {
+            "type": "TextCaption",
+            "text": "${data.hint}"
+          },
+          {
+            "type": "Footer",
+            "label": "${data.footer_label}",
+            "on-click-action": {
+              "name": "data_exchange",
+              "payload": {
+                "retry": "${data.retry}",
+                "more": "${data.more}",
+                "page": "${data.page}",
+                "last_date": "${data.last_date}"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
