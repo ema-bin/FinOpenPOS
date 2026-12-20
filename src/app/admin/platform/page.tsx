@@ -19,6 +19,7 @@ import type { TournamentRankingPointRule } from "@/models/db/tournament-ranking-
 import { TimezoneSelect } from "@/components/club/TimezoneSelect";
 import { PlatformInbox } from "@/components/club/PlatformInbox";
 import { PlatformWhatsAppConversations } from "@/components/club/PlatformWhatsAppConversations";
+import { PlatformWhatsAppUsage } from "@/components/club/PlatformWhatsAppUsage";
 import { WhatsAppIntegration } from "@/components/club/WhatsAppIntegration";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -201,6 +202,7 @@ export default function PlatformPage() {
             Número central de PadelCentral. Este acceso no administra complejos.
           </p>
         </div>
+        <PlatformWhatsAppUsage />
         <WhatsAppIntegration />
         <PlatformWhatsAppConversations />
       </div>
@@ -245,6 +247,7 @@ export default function PlatformPage() {
       {section === "requests" ? <PlatformInbox /> : null}
       {section === "whatsapp" ? (
         <div className="space-y-6">
+          <PlatformWhatsAppUsage />
           <WhatsAppIntegration />
           <PlatformWhatsAppConversations />
         </div>

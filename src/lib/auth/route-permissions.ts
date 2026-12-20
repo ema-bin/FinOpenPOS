@@ -408,6 +408,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/platform/whatsapp/conversations/[contactId]": { GET: { kind: "authenticated" } },
   "/api/platform/whatsapp/conversations/[contactId]/reset": { POST: { kind: "authenticated" } },
   "/api/platform/whatsapp/flows/pricing": { GET: { kind: "authenticated" } },
+  "/api/platform/whatsapp/usage": { GET: { kind: "authenticated" } },
 
   "/api/tournament-matches/[id]/photo/upload": crud("tournaments.manage"),
   "/api/tournament-matches/[id]/result": crud("tournaments.manage"),
