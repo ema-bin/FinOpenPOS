@@ -345,4 +345,12 @@ describe("APIs por rol", () => {
     expect(canApi([], "/api/registration-pricing-settings", "GET")).toBe(false);
     expect(canApi([], "/api/advertisements/upload", "POST")).toBe(false);
   });
+
+  it("el portal de jugadores expone solo APIs públicas de lectura", () => {
+    expect(resolveApiRequirement("/api/public/clubs", "GET")?.kind).toBe("public");
+    expect(resolveApiRequirement("/api/public/clubs/pcp", "GET")?.kind).toBe("public");
+    expect(resolveApiRequirement("/api/public/clubs/pcp/availability", "GET")?.kind).toBe("public");
+    expect(canApi([], "/api/club/public-page", "GET")).toBe(false);
+    expect(canApi([], "/api/court-reservations", "POST")).toBe(false);
+  });
 });

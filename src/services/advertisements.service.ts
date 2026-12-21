@@ -7,6 +7,7 @@ type CreateAdvertisementInput = {
   description?: string | null;
   ordering?: number;
   is_active?: boolean;
+  show_on_public_page?: boolean;
 };
 
 type UpdateAdvertisementInput = Partial<{
@@ -16,6 +17,7 @@ type UpdateAdvertisementInput = Partial<{
   description: string | null;
   ordering: number;
   is_active: boolean;
+  show_on_public_page: boolean;
 }>;
 
 export type AdvertisementStatusFilter = "active" | "inactive" | "all";

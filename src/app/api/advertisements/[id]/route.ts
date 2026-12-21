@@ -38,7 +38,8 @@ export async function GET(_request: Request, { params }: RouteParams) {
           description,
           is_active,
           ordering,
-          created_at
+          created_at,
+          show_on_public_page
         `
       )
       .eq("id", advertisementId)
@@ -82,6 +83,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
       updates.description = body.description.trim() || null;
     if (typeof body.ordering === "number") updates.ordering = body.ordering;
     if (typeof body.is_active === "boolean") updates.is_active = body.is_active;
+    if (typeof body.show_on_public_page === "boolean") updates.show_on_public_page = body.show_on_public_page;
 
     if (Object.keys(updates).length === 0) {
       return NextResponse.json({ error: "No data to update" }, { status: 400 });
@@ -100,7 +102,8 @@ export async function PATCH(request: Request, { params }: RouteParams) {
           description,
           is_active,
           ordering,
-          created_at
+          created_at,
+          show_on_public_page
         `
       )
       .single();

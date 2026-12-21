@@ -24,10 +24,18 @@ export async function GET(request: Request) {
       ? (statusParam as (typeof STATUS_VALUES)[number])
       : "active";
 
-    let query = supabase
-      .from("advertisements")
-      .select(
-        `
+    const selectWithPublic = `
+          id,
+          name,
+          image_url,
+          target_url,
+          description,
+          is_active,
+          ordering,
+          created_at,
+          show_on_public_page
+        `;
+    const selectBasic = `
           id,
           name,
           image_url,
@@ -36,8 +44,11 @@ export async function GET(request: Request) {
           is_active,
           ordering,
           created_at
-        `
-      )
+        `;
+
+    let query = supabase
+      .from("advertisements")
+      .select(selectWithPublic)
       .order("ordering", { ascending: true });
 
     if (status === "active") {
@@ -46,7 +57,15 @@ export async function GET(request: Request) {
       query = query.eq("is_active", false);
     }
 
-    const { data, error } = await query;
+    let { data, error } = await query;
+    if (error && (error.code === "42703" || error.code === "PGRST204")) {
+      let fallback = supabase.from("advertisements").select(selectBasic).order("ordering", { ascending: true });
+      if (status === "active") fallback = fallback.eq("is_active", true);
+      else if (status === "inactive") fallback = fallback.eq("is_active", false);
+      const retry = await fallback;
+      data = retry.data as typeof data;
+      error = retry.error;
+    }
 
     if (error) {
       console.error("GET /advertisements error:", error);
@@ -93,17 +112,19 @@ export async function POST(request: Request) {
     const clubId = await clubIdForUser(service, user.id);
     await assertWithinPlan(service, clubId, "advertisements", 1);
 
-    const { data, error } = await supabase
+    const insertRow = {
+      user_uid: user.id,
+      name,
+      image_url: imageUrl,
+      target_url: body.target_url ?? null,
+      description: body.description ?? null,
+      ordering: body.ordering ?? 0,
+      is_active: body.is_active ?? true,
+      show_on_public_page: body.show_on_public_page === true,
+    };
+    let { data, error } = await supabase
       .from("advertisements")
-      .insert({
-        user_uid: user.id,
-        name,
-        image_url: imageUrl,
-        target_url: body.target_url ?? null,
-        description: body.description ?? null,
-        ordering: body.ordering ?? 0,
-        is_active: body.is_active ?? true,
-      })
+      .insert(insertRow)
       .select(
         `
           id,
@@ -113,10 +134,32 @@ export async function POST(request: Request) {
           description,
           is_active,
           ordering,
-          created_at
+          created_at,
+          show_on_public_page
         `
       )
       .single();
+    if (error && (error.code === "42703" || error.code === "PGRST204")) {
+      const { show_on_public_page: _ignored, ...basic } = insertRow;
+      const retry = await supabase
+        .from("advertisements")
+        .insert(basic)
+        .select(
+          `
+          id,
+          name,
+          image_url,
+          target_url,
+          description,
+          is_active,
+          ordering,
+          created_at
+        `
+        )
+        .single();
+      data = retry.data as typeof data;
+      error = retry.error;
+    }
 
     if (error) {
       console.error("POST /advertisements error:", error);

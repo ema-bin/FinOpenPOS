@@ -52,6 +52,7 @@ type FormState = {
   description: string;
   ordering: number;
   is_active: boolean;
+  show_on_public_page: boolean;
 };
 
 const ADS_BUCKET_URL =
@@ -81,6 +82,7 @@ export default function AdvertisementsPage() {
     description: "",
     ordering: ads.length + 1,
     is_active: true,
+    show_on_public_page: false,
   });
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
@@ -108,6 +110,7 @@ export default function AdvertisementsPage() {
         description: ad.description ?? "",
         ordering: ad.ordering,
         is_active: ad.is_active,
+        show_on_public_page: Boolean(ad.show_on_public_page),
       });
       setSelectedId(ad.id);
     } else {
@@ -118,6 +121,7 @@ export default function AdvertisementsPage() {
         description: "",
         ordering: ads.length + 1,
         is_active: true,
+        show_on_public_page: false,
       });
       setSelectedId(null);
     }
@@ -213,6 +217,7 @@ export default function AdvertisementsPage() {
         description: formState.description.trim() || null,
         ordering: formState.ordering,
         is_active: formState.is_active,
+        show_on_public_page: formState.show_on_public_page,
       };
 
       if (selectedId) {
@@ -500,6 +505,21 @@ export default function AdvertisementsPage() {
                   }
                 />
               </div>
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-md border p-3">
+              <div>
+                <Label htmlFor="ad-public">Mostrar en la página pública</Label>
+                <p className="text-sm text-muted-foreground">
+                  Solo aparece si el complejo habilita publicidades en su página pública.
+                </p>
+              </div>
+              <Switch
+                id="ad-public"
+                checked={formState.show_on_public_page}
+                onCheckedChange={(checked) =>
+                  setFormState((prev) => ({ ...prev, show_on_public_page: Boolean(checked) }))
+                }
+              />
             </div>
           </div>
           <DialogFooter className="pt-4 space-x-2">
