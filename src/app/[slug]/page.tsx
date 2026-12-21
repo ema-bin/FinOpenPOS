@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ClubJsonLd } from "@/components/public-portal/ClubJsonLd";
 import { ClubPublicView } from "@/components/public-portal/ClubPublicView";
 import { loadPublishedClub } from "@/lib/public-portal/load-page";
-import { SITE_URL } from "@/app/producto/brand";
+import { SITE_URL } from "@/app/home/brand";
 
 export const dynamic = "force-dynamic";
 

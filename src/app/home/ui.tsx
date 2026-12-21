@@ -16,7 +16,7 @@ export function BrandMark({ className }: { className?: string }) {
 
 export function BrandLogo({ tone = "dark" }: { tone?: "dark" | "light" }) {
   return (
-    <span className={cx("font-display flex items-center gap-2.5 text-lg font-bold tracking-tight", tone === "dark" ? "text-cc-text" : "text-cc-ink")}>
+    <span className={cx("font-display flex items-center gap-2.5 whitespace-nowrap text-lg font-bold tracking-tight", tone === "dark" ? "text-cc-text" : "text-cc-ink")}>
       <BrandMark />
       {BRAND.name}
     </span>

@@ -12,6 +12,12 @@ const nextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      { source: "/producto", destination: "/home", permanent: true },
+      { source: "/producto/:path*", destination: "/home", permanent: true },
+    ];
+  },
   // Configuración para mejorar el hot-reload y evitar problemas de cache
   webpack: (config, { dev, isServer }) => {
     if (dev && !isServer) {

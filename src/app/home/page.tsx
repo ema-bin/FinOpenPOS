@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: BRAND.description,
   keywords: ["software para clubes de pádel", "gestión de complejos de pádel", "turnos de pádel", "torneos de pádel", "sistema para canchas", "Argentina"],
-  alternates: SITE_URL ? { canonical: "/producto" } : undefined,
+  alternates: SITE_URL ? { canonical: "/home" } : undefined,
   openGraph: {
     title: TITLE,
     description: "Turnos, packs, clases, torneos, cantina, caja, Mercado Pago, publicidades y cartelería digital en una sola plataforma.",
@@ -62,7 +62,7 @@ function SiteHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-2 sm:gap-4">
-          <Link href="/jugar" className="text-sm font-semibold text-cc-lime transition hover:text-cc-text">
+          <Link href="/jugar" className="hidden whitespace-nowrap text-sm font-semibold text-cc-lime transition hover:text-cc-text sm:inline">
             Quiero jugar
           </Link>
           <Link href={LOGIN_HREF} className="hidden text-sm font-semibold text-cc-text/80 transition hover:text-cc-text sm:block">
@@ -464,7 +464,7 @@ const STRUCTURED_DATA = {
   operatingSystem: "Web",
   description: BRAND.description,
   inLanguage: "es-AR",
-  ...(SITE_URL ? { url: `${SITE_URL}/producto` } : {}),
+  ...(SITE_URL ? { url: `${SITE_URL}/home` } : {}),
 };
 
 export default function ProductPage() {

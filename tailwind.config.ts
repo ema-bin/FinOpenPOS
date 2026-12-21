@@ -52,7 +52,7 @@ const config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
-        // Paleta de la landing comercial (/producto).
+        // Paleta de la landing comercial (/home).
         cc: {
           ink: "#0B1018",
           deep: "#101826",
