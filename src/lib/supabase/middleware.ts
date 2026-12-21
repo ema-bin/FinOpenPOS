@@ -6,6 +6,7 @@ import { FULL_ACCESS, type EffectiveAccess } from "@/lib/auth/permissions";
 import { loadRolePermissions } from "@/lib/auth/load-role-permissions";
 import { decideApiAccess, restrictWhatsAppPlatform } from "@/lib/auth/route-permissions";
 import { platformScopeFromClaims } from "@/lib/clubs/session-club";
+import { isPublicPlayerPath } from "@/lib/public-portal/slug";
 import { PERMISSION_DENIED_MESSAGE } from "@/lib/api-error";
 import {
   decodeJwtPayload,
@@ -110,7 +111,8 @@ export async function updateSession(request: NextRequest) {
     !pathname.startsWith('/auth') &&
     !pathname.startsWith('/tv') &&
     !pathname.startsWith('/producto') &&
-    !pathname.startsWith('/privacidad')
+    !pathname.startsWith('/privacidad') &&
+    !isPublicPlayerPath(pathname)
   ) {
     // no user, potentially respond by redirecting the user to the login page
     const url = request.nextUrl.clone()

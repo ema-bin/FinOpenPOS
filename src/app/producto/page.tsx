@@ -62,6 +62,9 @@ function SiteHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-2 sm:gap-4">
+          <Link href="/jugar" className="text-sm font-semibold text-cc-lime transition hover:text-cc-text">
+            Quiero jugar
+          </Link>
           <Link href={LOGIN_HREF} className="hidden text-sm font-semibold text-cc-text/80 transition hover:text-cc-text sm:block">
             Ingresar
           </Link>
@@ -77,6 +80,9 @@ function SiteHeader() {
                   {link.label}
                 </a>
               ))}
+              <Link href="/jugar" className="block rounded-xl px-4 py-3 text-sm text-cc-lime hover:bg-white/[0.05]">
+                Quiero jugar
+              </Link>
               <Link href={LOGIN_HREF} className="block rounded-xl px-4 py-3 text-sm text-cc-muted hover:bg-white/[0.05] sm:hidden">
                 Ingresar
               </Link>
@@ -106,6 +112,9 @@ function Hero() {
           <div>
             <div className="flex flex-col gap-3 sm:flex-row">
               <SignupCta>Probalo gratis</SignupCta>
+              <CtaLink href="/jugar" variant="outline-dark" arrow={false}>
+                Quiero jugar
+              </CtaLink>
               <CtaLink href="#complejo" variant="outline-dark" arrow={false}>
                 Descubrí cómo funciona
                 <ChevronDownIcon className="h-4 w-4" aria-hidden />
@@ -431,6 +440,9 @@ function SiteFooter() {
           ))}
           <Link href="/privacidad" className="text-cc-muted transition hover:text-cc-text">
             Privacidad
+          </Link>
+          <Link href="/jugar" className="text-cc-muted transition hover:text-cc-text">
+            Quiero jugar
           </Link>
           <Link href={LOGIN_HREF} className="text-cc-muted transition hover:text-cc-text">
             Ingresar

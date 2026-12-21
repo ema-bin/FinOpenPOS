@@ -7,4 +7,5 @@ export interface AdvertisementDTO {
   is_active: boolean;
   ordering: number;
   created_at: string;
+  show_on_public_page?: boolean;
 }
