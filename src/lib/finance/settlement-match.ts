@@ -1,6 +1,6 @@
 export type SettlementKind = "collection" | "yield" | "withdrawal" | "refund";
 
-export type ChargeKind = "court_seat" | "pack";
+export type ChargeKind = "court_seat" | "pack" | "order";
 
 export type ExpectedCharge = {
   key: string;
@@ -10,6 +10,7 @@ export type ExpectedCharge = {
   courtSlotId: number | null;
   seatIndex: number | null;
   packId: number | null;
+  orderId: number | null;
   label: string;
 };
 
@@ -31,6 +32,7 @@ export type SettlementMarkInput = {
   courtSlotId: number | null;
   seatIndex: number | null;
   packId: number | null;
+  orderId: number | null;
 };
 
 export type SettlementCrossRow = {
@@ -187,10 +189,11 @@ export function chargeKey(charge: {
   courtSlotId: number | null;
   seatIndex: number | null;
   packId: number | null;
+  orderId?: number | null;
 }): string {
-  return charge.kind === "pack"
-    ? `pack:${charge.packId}`
-    : `seat:${charge.courtSlotId}:${charge.seatIndex}`;
+  if (charge.kind === "pack") return `pack:${charge.packId}`;
+  if (charge.kind === "order") return `order:${charge.orderId}`;
+  return `seat:${charge.courtSlotId}:${charge.seatIndex}`;
 }
 
 /** El uso de un crédito no es un cobro. Sin tarifa no hay monto para cruzar. */
@@ -212,13 +215,21 @@ export function chargeFromSeat(input: {
     courtSlotId: input.courtSlotId,
     seatIndex: input.seatIndex,
     packId: null,
+    orderId: null,
     label: input.label,
   };
+}
+
+function isChargeMark(kind: SettlementMarkInput["kind"]): kind is ChargeKind {
+  return kind === "court_seat" || kind === "pack" || kind === "order";
 }
 
 function markKey(mark: SettlementMarkInput): string | null {
   if (mark.kind === "pack") {
     return chargeKey({ kind: "pack", courtSlotId: null, seatIndex: null, packId: mark.packId });
+  }
+  if (mark.kind === "order") {
+    return chargeKey({ kind: "order", courtSlotId: null, seatIndex: null, packId: null, orderId: mark.orderId });
   }
   if (mark.kind === "court_seat") {
     return chargeKey({ kind: "court_seat", courtSlotId: mark.courtSlotId, seatIndex: mark.seatIndex, packId: null });
@@ -228,7 +239,7 @@ function markKey(mark: SettlementMarkInput): string | null {
 
 function effectiveKind(kind: SettlementKind, mark: SettlementMarkInput | null): SettlementCrossRow["effectiveKind"] {
   if (!mark) return kind;
-  if (mark.kind === "court_seat" || mark.kind === "pack") return "collection";
+  if (isChargeMark(mark.kind)) return "collection";
   return mark.kind;
 }
 
@@ -269,11 +280,11 @@ export function crossSettlements(input: {
       const sameAmount = rows.filter((other) => {
         if (other.id === row.id || settlementKind(other) !== "collection" || other.amountCents !== row.amountCents) return false;
         const otherMark = markOf.get(other.id);
-        return !otherMark || otherMark.kind === "court_seat" || otherMark.kind === "pack";
+        return !otherMark || isChargeMark(otherMark.kind);
       });
       const openRows = sameAmount.filter((other) => {
         const otherMark = markOf.get(other.id);
-        return !otherMark || (otherMark.kind !== "court_seat" && otherMark.kind !== "pack");
+        return !otherMark || !isChargeMark(otherMark.kind);
       });
       const confirmed = ownKey != null;
       const suggestion = !confirmed && candidates.length === 1 && openRows.length === 0 ? candidates[0] : null;

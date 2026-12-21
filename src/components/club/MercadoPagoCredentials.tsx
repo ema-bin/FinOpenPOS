@@ -148,7 +148,7 @@ export function MercadoPagoCredentials({ timeZone = DEFAULT_TIME_ZONE }: { timeZ
       )}
 
       {methods.length === 0 && credentials.isSuccess && (
-        <p className="text-sm text-muted-foreground">Ningún medio de canchas está marcado como Mercado Pago.</p>
+        <p className="text-sm text-muted-foreground">Ningún medio de canchas o cantina está marcado como Mercado Pago.</p>
       )}
 
       {notice ? <p className="text-sm text-muted-foreground">{notice}</p> : null}

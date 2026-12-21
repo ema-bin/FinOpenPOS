@@ -52,7 +52,7 @@ describe("access token cifrado", () => {
 });
 
 describe("estado del medio de pago", () => {
-  it("lista solo los medios de cancha marcados como Mercado Pago", () => {
+  it("lista los medios de cancha y cantina marcados como Mercado Pago", () => {
     const status = paymentCredentialStatus(
       [
         { id: 2, name: "Efectivo", scope: "BOTH", is_active: true, is_mercadopago: false },
@@ -61,7 +61,7 @@ describe("estado del medio de pago", () => {
       ],
       [{ payment_method_id: 8, updated_at: "2026-11-20T12:00:00.000Z" }],
     );
-    expect(status.map((row) => row.name)).toEqual(["Mercado Pago"]);
+    expect(status.map((row) => row.name)).toEqual(["Cantina MP", "Mercado Pago"]);
     expect(status.find((row) => row.id === 8)).toMatchObject({
       configured: true,
       updatedAt: "2026-11-20T12:00:00.000Z",

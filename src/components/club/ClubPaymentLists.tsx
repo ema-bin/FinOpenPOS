@@ -17,7 +17,7 @@ const LISTS = [
 type Method = { id: number; name: string; scope: string; is_active: boolean; is_mercadopago?: boolean };
 
 function acceptsMercadoPago(scope: string) {
-  return scope === "COURT" || scope === "BOTH";
+  return scope === "COURT" || scope === "BAR" || scope === "BOTH";
 }
 
 export function ClubPaymentLists({ canWrite }: { canWrite: boolean }) {
@@ -101,7 +101,7 @@ export function ClubPaymentLists({ canWrite }: { canWrite: boolean }) {
                     onCheckedChange={(checked) => toggle.mutate({ id: method.id, is_active: checked })}
                   />
                 </label>
-                {list.scope === "COURT" && acceptsMercadoPago(method.scope) ? (
+                {(list.scope === "COURT" || list.scope === "BAR") && acceptsMercadoPago(method.scope) ? (
                   <label className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                     Mercado Pago
                     <Switch

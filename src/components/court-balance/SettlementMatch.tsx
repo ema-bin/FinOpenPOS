@@ -34,10 +34,11 @@ export const TONE_TEXT: Record<ReconciliationTone, string> = {
 
 type ChargeOption = {
   key: string;
-  kind: "court_seat" | "pack";
+  kind: "court_seat" | "pack" | "order";
   courtSlotId: number | null;
   seatIndex: number | null;
   packId: number | null;
+  orderId: number | null;
   label: string;
   amountCents: number;
 };
@@ -53,7 +54,7 @@ type MatchRow = {
   suggestion: ChargeOption | null;
   matched: ChargeOption | null;
   candidates: ChargeOption[];
-  mark: { kind: string; courtSlotId: number | null; seatIndex: number | null; packId: number | null } | null;
+  mark: { kind: string; courtSlotId: number | null; seatIndex: number | null; packId: number | null; orderId: number | null } | null;
 };
 
 type MatchMethod = {
@@ -100,16 +101,18 @@ function optionValue(row: MatchRow): string {
   if (!row.mark) return "";
   if (row.mark.kind === "court_seat") return `seat:${row.mark.courtSlotId}:${row.mark.seatIndex}`;
   if (row.mark.kind === "pack") return `pack:${row.mark.packId}`;
+  if (row.mark.kind === "order") return `order:${row.mark.orderId}`;
   return row.mark.kind;
 }
 
-function markFromValue(value: string): { kind: string; courtSlotId?: number; seatIndex?: number; packId?: number } | null {
+function markFromValue(value: string): { kind: string; courtSlotId?: number; seatIndex?: number; packId?: number; orderId?: number } | null {
   if (!value) return null;
   if (value.startsWith("seat:")) {
     const [, slotId, seatIndex] = value.split(":");
     return { kind: "court_seat", courtSlotId: Number(slotId), seatIndex: Number(seatIndex) };
   }
   if (value.startsWith("pack:")) return { kind: "pack", packId: Number(value.slice(5)) };
+  if (value.startsWith("order:")) return { kind: "order", orderId: Number(value.slice(6)) };
   return { kind: value };
 }
 
@@ -153,8 +156,8 @@ function RowSelect({
 function statusText(row: MatchRow) {
   if (row.matched) return row.matched.label;
   if (row.suggestion) return `Coincide con ${row.suggestion.label}`;
-  if (row.ambiguous) return "Hay más de un turno con ese monto";
-  if (row.effectiveKind === "collection") return "No hay un turno ni un pack de ese monto";
+  if (row.ambiguous) return "Hay más de un cobro con ese monto";
+  if (row.effectiveKind === "collection") return "No hay un cobro registrado de ese monto";
   return KIND_LABEL[row.effectiveKind];
 }
 
@@ -186,15 +189,31 @@ function expenseRows(methods: MatchMethod[]) {
     });
 }
 
-export function SettlementMatch({ date }: { date: string }) {
+export function SettlementMatch({
+  date,
+  endpoint = "/api/court-balance/settlement-match",
+  queryKey = "settlement-match",
+  writePermission = "finance.manage",
+  description = "Lo registrado en turnos y packs, contra lo que entró en Mercado Pago.",
+  emptyMethods = "No hay medios de pago de cancha.",
+  expenseNote = "Movimientos del día en los que salió plata. No entran en lo cobrado de canchas.",
+}: {
+  date: string;
+  endpoint?: string;
+  queryKey?: string;
+  writePermission?: "finance.manage" | "closures.daily";
+  description?: string;
+  emptyMethods?: string;
+  expenseNote?: string;
+}) {
   const { can, loading } = usePermissions();
-  const canWrite = !loading && can("finance.manage");
+  const canWrite = !loading && can(writePermission);
   const queryClient = useQueryClient();
   const match = useQuery({
-    queryKey: ["settlement-match", date],
+    queryKey: [queryKey, date],
     enabled: /^\d{4}-\d{2}-\d{2}$/.test(date),
     queryFn: async (): Promise<MatchResponse> => {
-      const response = await fetch(`/api/court-balance/settlement-match?date=${date}`, { cache: "no-store" });
+      const response = await fetch(`${endpoint}?date=${date}`, { cache: "no-store" });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || "No se pudo cruzar Mercado Pago.");
       return body;
@@ -202,7 +221,7 @@ export function SettlementMatch({ date }: { date: string }) {
   });
   const save = useMutation({
     mutationFn: async (input: { rowId: number; value: string }) => {
-      const response = await fetch("/api/court-balance/settlement-match", {
+      const response = await fetch(endpoint, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ date, rowId: input.rowId, mark: markFromValue(input.value) }),
@@ -211,7 +230,7 @@ export function SettlementMatch({ date }: { date: string }) {
       if (!response.ok) throw new Error(body.error || "No se pudo guardar la marca.");
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["settlement-match", date] });
+      await queryClient.invalidateQueries({ queryKey: [queryKey, date] });
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo guardar la marca."),
   });
@@ -227,7 +246,7 @@ export function SettlementMatch({ date }: { date: string }) {
       <div>
         <h2 className="text-sm font-semibold">Conciliación</h2>
         <p className="text-sm text-muted-foreground">
-          Lo registrado en turnos y packs, contra lo que entró en Mercado Pago.
+          {description}
         </p>
       </div>
       {match.isLoading && <p className="text-sm text-muted-foreground">Cargando la conciliación…</p>}
@@ -235,7 +254,7 @@ export function SettlementMatch({ date }: { date: string }) {
         <p className="text-sm text-destructive">{match.error instanceof Error ? match.error.message : "No se pudo cruzar Mercado Pago."}</p>
       )}
       {data && data.methods.length === 0 && (
-        <p className="text-sm text-muted-foreground">No hay medios de pago de cancha.</p>
+        <p className="text-sm text-muted-foreground">{emptyMethods}</p>
       )}
       {data?.methods.map((method) => {
         if (method.reconciles === false) {
@@ -347,7 +366,7 @@ export function SettlementMatch({ date }: { date: string }) {
       <section className="space-y-2">
         <h2 className="text-sm font-semibold">Gastos</h2>
         <p className="text-xs text-muted-foreground">
-          Movimientos del día en los que salió plata. No entran en lo cobrado de canchas.
+          {expenseNote}
         </p>
         <div className="rounded-lg border p-3">
           <p className="text-xs text-muted-foreground">Total</p>

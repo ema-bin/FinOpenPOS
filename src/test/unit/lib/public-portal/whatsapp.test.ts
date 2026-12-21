@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  configuredPublicWhatsapp,
   publicWhatsAppDigits,
   publicWhatsAppUrl,
   reservationRequestMessage,
@@ -22,7 +23,12 @@ describe("public whatsapp", () => {
     expect(message).toContain("20:00 a 21:30");
     const url = publicWhatsAppUrl({ phone: "292315123456", message });
     expect(url).toMatch(/^https:\/\/wa\.me\/5492923123456\?text=/);
-    expect(url).toContain(encodeURIComponent("¿Sigue disponible?"));
+    expect(url).toContain(encodeURIComponent("Hola, quisiera reservar la Cancha 1"));
+  });
+
+  it("usa el primer WhatsApp configurado que se pueda abrir", () => {
+    expect(configuredPublicWhatsapp("", "2923 15 123456", "2915 73-0917")).toBe("2923 15 123456");
+    expect(configuredPublicWhatsapp(null, null, "")).toBeNull();
   });
 
   it("no arma enlace si no hay teléfono", () => {

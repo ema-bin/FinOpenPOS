@@ -19,6 +19,7 @@ function charge(patch: Partial<ExpectedCharge> & Pick<ExpectedCharge, "key" | "a
     courtSlotId: 10,
     seatIndex: 1,
     packId: null,
+    orderId: null,
     ...patch,
   };
 }
@@ -221,9 +222,28 @@ describe("cruce de liquidaciones", () => {
       paymentMethodIds: [methodId],
       charges,
       rows,
-      marks: [{ rowId: 1, kind: "court_seat", courtSlotId: 10, seatIndex: 1, packId: null }],
+      marks: [{ rowId: 1, kind: "court_seat", courtSlotId: 10, seatIndex: 1, packId: null, orderId: null }],
     })[0];
     expect(marked.rows.find((row) => row.id === 1)?.matched?.label).toBe("Central");
     expect(marked.rows.find((row) => row.id === 2)?.suggestion?.label).toBe("Cancha 2");
+  });
+
+  it("cruza un cobro con la venta de cantina del mismo monto", () => {
+    const row = crossSettlements({
+      paymentMethodIds: [methodId],
+      charges: [charge({
+        key: "order:44",
+        kind: "order",
+        courtSlotId: null,
+        seatIndex: null,
+        orderId: 44,
+        amountCents: 350_000,
+        label: "Venta #18",
+      })],
+      rows: [movement({ id: 1, amountCents: 350_000 })],
+      marks: [],
+    })[0].rows[0];
+    expect(row.suggestion?.label).toBe("Venta #18");
+    expect(row.ambiguous).toBe(false);
   });
 });

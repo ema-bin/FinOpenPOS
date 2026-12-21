@@ -19,7 +19,7 @@ function failed(paymentMethodId: number, timeZone: string, now: Date, error: str
   return { paymentMethodId, ...settlementRequestWindow(now, timeZone), id: null, status: null, fileName: null, error };
 }
 
-/** Pide a Mercado Pago el reporte de ayer y de hoy para cada medio de cancha con token. */
+/** Pide a Mercado Pago el reporte de ayer y de hoy para cada medio de cancha o cantina con token. */
 export async function requestClubSettlementReports(
   service: SupabaseClient,
   clubId: number,

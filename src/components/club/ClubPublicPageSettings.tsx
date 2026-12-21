@@ -42,8 +42,6 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
   const [slugHint, setSlugHint] = useState<string | null>(null);
   const [qrHome, setQrHome] = useState<string | null>(null);
   const [qrSlots, setQrSlots] = useState<string | null>(null);
-  const [closedDraft, setClosedDraft] = useState("");
-
   useEffect(() => {
     if (data) setDraft(data);
   }, [data]);
@@ -257,21 +255,12 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
       <Card>
         <CardHeader>
           <CardTitle>Identidad visual</CardTitle>
-          <CardDescription>Si dejás un campo vacío, se usa el nombre, el logo o la imagen de fondo ya cargados en la ficha.</CardDescription>
+          <CardDescription>Si dejás el nombre vacío, se usa el de la ficha. El logo y el fondo se toman de la configuración del complejo.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="grid gap-2">
             <Label>Nombre público</Label>
             <Input value={draft.public_name ?? ""} disabled={!canWrite} onChange={(event) => set("public_name", event.target.value)} placeholder={draft.clubName} />
-          </div>
-          <div className="grid gap-2">
-            <Label>Imagen de portada</Label>
-            <Input value={draft.cover_url ?? ""} disabled={!canWrite} onChange={(event) => set("cover_url", event.target.value)} placeholder={draft.shareBackgroundUrl ?? "URL de la portada"} />
-            {draft.shareBackgroundUrl ? (
-              <Button type="button" variant="outline" disabled={!canWrite} onClick={() => set("cover_url", draft.shareBackgroundUrl)}>
-                Usar imagen de fondo actual
-              </Button>
-            ) : null}
           </div>
           <div className="grid gap-2">
             <Label>Descripción breve</Label>
@@ -319,6 +308,7 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
           <div className="grid gap-2">
             <Label>WhatsApp público</Label>
             <Input value={draft.public_whatsapp ?? ""} disabled={!canWrite} onChange={(event) => set("public_whatsapp", event.target.value)} placeholder="Ej. 2923 15 123456" />
+            <p className="text-sm text-muted-foreground">Si alguien quiere reservar y no está registrado, se abre este WhatsApp con la cancha y el horario elegidos.</p>
           </div>
           <div className="grid gap-2">
             <Label>Teléfono público</Label>
@@ -375,7 +365,6 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
           <ToggleRow label="Habilitar consulta pública de disponibilidad" checked={draft.availability_enabled} disabled={!canWrite} onChange={(value) => set("availability_enabled", value)} />
           <ToggleRow label="Mostrar precios" hint="Si está apagado, los precios no se envían al navegador." checked={draft.show_prices} disabled={!canWrite} onChange={(value) => set("show_prices", value)} />
           <ToggleRow label="Mostrar horarios ocupados" hint="Habilita la grilla completa. Los ocupados no muestran datos de jugadores." checked={draft.show_occupied} disabled={!canWrite} onChange={(value) => set("show_occupied", value)} />
-          <ToggleRow label="Permitir solicitudes por WhatsApp" hint="Usa el WhatsApp público del complejo. No envía mensajes automáticos." checked={draft.whatsapp_requests_enabled} disabled={!canWrite} onChange={(value) => set("whatsapp_requests_enabled", value)} />
           <div className="grid gap-2">
             <Label>Mensaje inicial de WhatsApp</Label>
             <Input value={draft.whatsapp_message_prefix ?? ""} disabled={!canWrite} onChange={(event) => set("whatsapp_message_prefix", event.target.value)} placeholder="Hola, quisiera reservar" />
@@ -407,51 +396,46 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
               );
             })}
           </div>
-          <div className="grid gap-2">
-            <Label>Fechas cerradas</Label>
-            <div className="flex gap-2">
-              <Input type="date" value={closedDraft} disabled={!canWrite} onChange={(event) => setClosedDraft(event.target.value)} />
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!canWrite || !closedDraft}
-                onClick={() => {
-                  if (!draft.closedDates.includes(closedDraft)) set("closedDates", [...draft.closedDates, closedDraft].sort());
-                  setClosedDraft("");
-                }}
-              >
-                Agregar
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {draft.closedDates.map((date) => (
-                <button
-                  key={date}
-                  type="button"
-                  className="rounded-full border px-3 py-1 text-sm"
-                  disabled={!canWrite}
-                  onClick={() => set("closedDates", draft.closedDates.filter((item) => item !== date))}
-                >
-                  {date} ×
-                </button>
-              ))}
-            </div>
-          </div>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
           <CardTitle>Publicidades</CardTitle>
-          <CardDescription>Solo se muestran las publicidades activas marcadas para la página pública. No se publican automáticamente.</CardDescription>
+          <CardDescription>Marcá cuáles se ven en la página pública. Las inactivas no aparecen aunque estén marcadas.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <ToggleRow label="Mostrar publicidades en la página pública" checked={draft.show_ads} disabled={!canWrite} onChange={(value) => set("show_ads", value)} />
+          {canWrite && draft.ads.some((ad) => ad.isActive && !ad.showOnPublicPage) ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                set(
+                  "ads",
+                  draft.ads.map((ad) => (ad.isActive ? { ...ad, showOnPublicPage: true } : ad))
+                )
+              }
+            >
+              Marcar las activas
+            </Button>
+          ) : null}
           {draft.ads.length === 0 ? <p className="text-sm text-muted-foreground">No hay publicidades cargadas.</p> : null}
           {draft.ads.map((ad) => (
-            <p key={ad.id} className="text-sm">
-              {ad.name}: {ad.isActive ? "activa" : "inactiva"} · {ad.showOnPublicPage ? "visible en la web" : "oculta en la web"}
-            </p>
+            <label key={ad.id} className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={ad.showOnPublicPage}
+                disabled={!canWrite}
+                onCheckedChange={(value) =>
+                  set(
+                    "ads",
+                    draft.ads.map((item) => (item.id === ad.id ? { ...item, showOnPublicPage: value === true } : item))
+                  )
+                }
+              />
+              {ad.name}: {ad.isActive ? "activa" : "inactiva"}
+            </label>
           ))}
         </CardContent>
       </Card>

@@ -16,6 +16,16 @@ export function publicWhatsAppUrl(input: {
   return `https://wa.me/${digits}?text=${encodeURIComponent(input.message)}`;
 }
 
+export function configuredPublicWhatsapp(
+  ...candidates: Array<string | null | undefined>
+): string | null {
+  for (const candidate of candidates) {
+    const value = (candidate ?? "").trim();
+    if (value && publicWhatsAppDigits(value)) return value;
+  }
+  return null;
+}
+
 export function reservationRequestMessage(input: {
   courtName: string;
   dateLabel: string;
@@ -24,5 +34,5 @@ export function reservationRequestMessage(input: {
   prefix?: string | null;
 }): string {
   const intro = (input.prefix ?? "").trim() || "Hola, quisiera reservar";
-  return `${intro} la ${input.courtName} para el ${input.dateLabel} de ${input.startTime} a ${input.endTime}.\n\n¿Sigue disponible?`;
+  return `${intro} la ${input.courtName} para el ${input.dateLabel} de ${input.startTime} a ${input.endTime}.`;
 }

@@ -178,6 +178,10 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/daily-sales-closures": crud("closures.daily"),
   "/api/daily-sales-closures/[date]": crud("closures.daily"),
   "/api/daily-sales-closures/preview": crud("closures.daily"),
+  "/api/daily-sales-closures/settlement-match": {
+    GET: read("closures.daily", "finance.manage"),
+    PUT: write("closures.daily", "finance.manage"),
+  },
   "/api/monthly-sales-closures": crud("closures.monthly"),
   "/api/monthly-sales-closures/[yearMonth]": crud("closures.monthly"),
   "/api/monthly-sales-closures/preview": crud("closures.monthly"),

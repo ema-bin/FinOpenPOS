@@ -275,7 +275,7 @@ export default function ClubSettingsPage() {
         <CardHeader>
           <CardTitle>Identidad</CardTitle>
           <CardDescription>
-            Nombre, logo y zona horaria del complejo.{" "}
+            Nombre, logo, fondo y zona horaria del complejo.{" "}
             <Link href="/admin/plan" className="underline">Mi plan</Link>
           </CardDescription>
         </CardHeader>
@@ -299,21 +299,26 @@ export default function ClubSettingsPage() {
               />
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-4">
-            {draft.logo_url ? (
-              <img src={draft.logo_url} alt="" className="h-12 w-12 rounded object-contain" />
-            ) : (
-              <div className="flex h-12 w-12 items-center justify-center rounded border text-xs text-muted-foreground">Logo</div>
-            )}
-            <Input
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/svg+xml"
-              disabled={!canWrite || upload.isPending}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) upload.mutate(file);
-              }}
-            />
+          <div className="space-y-2">
+            <Label htmlFor="club-logo">Logo</Label>
+            <p className="text-sm text-muted-foreground">Se usa en la ficha, el flier y la página pública.</p>
+            <div className="flex flex-wrap items-center gap-4">
+              {draft.logo_url ? (
+                <img src={draft.logo_url} alt="" className="h-12 w-12 rounded object-contain" />
+              ) : (
+                <div className="flex h-12 w-12 items-center justify-center rounded border text-xs text-muted-foreground">Logo</div>
+              )}
+              <Input
+                id="club-logo"
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                disabled={!canWrite || upload.isPending}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) upload.mutate(file);
+                }}
+              />
+            </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <ColorField label="Principal" hsl={draft.primary_color} disabled={!canWrite} onChange={(value) => set("primary_color", value)} />
@@ -331,9 +336,9 @@ export default function ClubSettingsPage() {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="club-share-bg">Fondo del flier de turnos</Label>
+            <Label htmlFor="club-share-bg">Fondo</Label>
             <p className="text-sm text-muted-foreground">
-              Se sube al almacenamiento del complejo. Si no hay imagen, el flier usa un fondo con los colores de arriba.
+              Se usa en el flier de turnos y en la página pública. Si no hay imagen, el flier usa un fondo con los colores de arriba.
             </p>
             {draft.share_background_url ? (
               <img src={draft.share_background_url} alt="" className="h-28 w-full rounded-md object-cover" />
@@ -628,7 +633,7 @@ export default function ClubSettingsPage() {
         <CardHeader>
           <CardTitle>Medios de pago</CardTitle>
           <CardDescription>
-            Canchas, cantina, clases y torneos tienen cada uno su lista. Un medio que hoy sirve para canchas y cantina aparece en las dos. En canchas, Mercado Pago marca el medio que usa el access token.
+            Canchas, cantina, clases y torneos tienen cada uno su lista. Un medio que hoy sirve para canchas y cantina aparece en las dos. En canchas y cantina, Mercado Pago marca el medio que usa el access token.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -639,7 +644,7 @@ export default function ClubSettingsPage() {
         <CardHeader>
           <CardTitle>Mercado Pago</CardTitle>
           <CardDescription>
-            Access token de cada medio de canchas marcado como Mercado Pago. A las 03:00 se pide el reporte y a las 06:00 se baja.
+            Access token de cada medio de canchas o cantina marcado como Mercado Pago. A las 03:00 se pide el reporte y a las 06:00 se baja.
           </CardDescription>
         </CardHeader>
         <CardContent>

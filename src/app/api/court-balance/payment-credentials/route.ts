@@ -12,7 +12,7 @@ import {
   TokenFormatError,
 } from "@/lib/finance/credentials";
 import {
-  isCourtPaymentScope,
+  isMercadoPagoPaymentScope,
   loadMercadoPagoCourtData,
   MercadoPagoSetupError,
   MERCADO_PAGO_CREDENTIALS_SCRIPT,
@@ -114,8 +114,8 @@ export async function PUT(request: Request) {
     if (!method) {
       return NextResponse.json({ error: "Ese medio de pago no está en este complejo." }, { status: 404 });
     }
-    if (!isCourtPaymentScope(method.scope)) {
-      return NextResponse.json({ error: "Ese medio no se usa en canchas." }, { status: 400 });
+    if (!isMercadoPagoPaymentScope(method.scope)) {
+      return NextResponse.json({ error: "Ese medio no se usa en canchas ni en cantina." }, { status: 400 });
     }
     if (!method.is_mercadopago) {
       return NextResponse.json({ error: "Ese medio no está marcado como Mercado Pago." }, { status: 400 });

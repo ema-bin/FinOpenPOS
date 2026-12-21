@@ -97,8 +97,8 @@ export async function getPublicClubAvailability(
       updatedAt: now.toISOString(),
       showPrices: profile.showPrices,
       showOccupied: profile.showOccupied,
-      whatsappRequestsEnabled: profile.whatsappRequestsEnabled,
-      contactPhone: profile.whatsappRequestsEnabled ? profile.publicWhatsapp : null,
+      whatsappRequestsEnabled: Boolean(profile.publicWhatsapp),
+      contactPhone: profile.publicWhatsapp,
       whatsappMessagePrefix: profile.whatsappMessagePrefix,
       infoMessage: profile.infoMessage,
       courts: profile.courts,
@@ -112,9 +112,6 @@ export async function getPublicClubAvailability(
     .eq("id", input.clubId)
     .maybeSingle();
   if (club.error || !club.data) throw new Error(club.error?.message ?? "No se pudo leer el complejo");
-
-  const closed = await service.from("club_public_closed_dates").select("closed_date").eq("club_id", input.clubId);
-  if (closed.error && !missingRelation(closed.error)) throw new Error(closed.error.message);
 
   const [slots, classSessions, tournamentSessions, prices] = await Promise.all([
     service
@@ -162,7 +159,7 @@ export async function getPublicClubAvailability(
     overnight: club.data.overnight_slot ?? true,
     occupancyStart: clock(club.data.occupancy_start_time) || openTime,
     occupancyEnd: clock(club.data.occupancy_end_time) || closeTime,
-    closedDates: (closed.data ?? []).map((row) => String(row.closed_date).slice(0, 10)),
+    closedDates: [],
     courts: profile.courts,
     calendar,
     courtId: input.courtId,
@@ -183,8 +180,8 @@ export async function getPublicClubAvailability(
     updatedAt: now.toISOString(),
     showPrices: profile.showPrices,
     showOccupied: profile.showOccupied,
-    whatsappRequestsEnabled: profile.whatsappRequestsEnabled && Boolean(profile.publicWhatsapp),
-    contactPhone: profile.whatsappRequestsEnabled ? profile.publicWhatsapp : null,
+    whatsappRequestsEnabled: Boolean(profile.publicWhatsapp),
+    contactPhone: profile.publicWhatsapp,
     whatsappMessagePrefix: profile.whatsappMessagePrefix,
     infoMessage: profile.infoMessage,
     courts: profile.courts,
