@@ -133,6 +133,7 @@ async function dayContext(userId: string, date: string) {
       courtSlotId: null,
       seatIndex: null,
       packId: pack.id,
+      orderId: null,
       label: `${player} · ${pack.name}`,
     });
   }
@@ -185,9 +186,31 @@ async function dayContext(userId: string, date: string) {
   if (rowIds.length > 0) {
     const storedMarks = await service
       .from("mp_settlement_matches")
-      .select("settlement_row_id, kind, court_slot_id, seat_index, pack_id")
+      .select("settlement_row_id, kind, court_slot_id, seat_index, pack_id, order_id")
       .eq("club_id", clubId)
       .in("settlement_row_id", rowIds);
+    if (missingTable(storedMarks.error, "mp_settlement_matches")) {
+      return { error: NextResponse.json({ error: `Falta aplicar ${MATCH_SCRIPT}` }, { status: 503 }) };
+    }
+    if (storedMarks.error && (storedMarks.error.code === "42703" || /order_id/i.test(storedMarks.error.message ?? ""))) {
+      const fallback = await service
+        .from("mp_settlement_matches")
+        .select("settlement_row_id, kind, court_slot_id, seat_index, pack_id")
+        .eq("club_id", clubId)
+        .in("settlement_row_id", rowIds);
+      if (missingTable(fallback.error, "mp_settlement_matches")) {
+        return { error: NextResponse.json({ error: `Falta aplicar ${MATCH_SCRIPT}` }, { status: 503 }) };
+      }
+      if (fallback.error) return { error: NextResponse.json({ error: fallback.error.message }, { status: 500 }) };
+      marks = (fallback.data ?? []).map((mark) => ({
+        rowId: Number(mark.settlement_row_id),
+        kind: mark.kind as SettlementMarkInput["kind"],
+        courtSlotId: mark.court_slot_id == null ? null : Number(mark.court_slot_id),
+        seatIndex: mark.seat_index == null ? null : Number(mark.seat_index),
+        packId: mark.pack_id == null ? null : Number(mark.pack_id),
+        orderId: null,
+      }));
+    } else {
     if (missingTable(storedMarks.error, "mp_settlement_matches")) {
       return { error: NextResponse.json({ error: `Falta aplicar ${MATCH_SCRIPT}` }, { status: 503 }) };
     }
@@ -198,7 +221,9 @@ async function dayContext(userId: string, date: string) {
       courtSlotId: mark.court_slot_id == null ? null : Number(mark.court_slot_id),
       seatIndex: mark.seat_index == null ? null : Number(mark.seat_index),
       packId: mark.pack_id == null ? null : Number(mark.pack_id),
+      orderId: mark.order_id == null ? null : Number(mark.order_id),
     }));
+    }
   }
 
   const methodsOut = crossSettlements({
@@ -272,6 +297,7 @@ export async function PUT(request: Request) {
       courtSlotId: kind === "court_seat" ? Number(body.mark.courtSlotId) : null,
       seatIndex: kind === "court_seat" ? Number(body.mark.seatIndex) : null,
       packId: kind === "pack" ? Number(body.mark.packId) : null,
+      orderId: null,
     };
     if (kind === "court_seat" || kind === "pack") {
       const preview = crossSettlements({

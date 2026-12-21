@@ -380,15 +380,17 @@ export function AvailabilityBoard({
               El contacto por WhatsApp no confirma la reserva. El complejo tiene que aceptarla.
             </p>
             <div className="mt-4 flex flex-col gap-2">
-              {club.whatsappRequestsEnabled && club.publicWhatsapp ? (
+              {club.publicWhatsapp ? (
                 <button
                   type="button"
                   className="rounded-full bg-lime-400 px-4 py-2 text-sm font-semibold text-slate-950"
                   onClick={() => void openWhatsApp(selected)}
                 >
-                  Consultar por WhatsApp
+                  Reservar por WhatsApp
                 </button>
-              ) : null}
+              ) : (
+                <p className="text-sm text-slate-300">Este complejo todavía no publicó un WhatsApp para reservar.</p>
+              )}
               <button type="button" className="rounded-full border border-white/15 px-4 py-2 text-sm" onClick={() => setSelected(null)}>
                 Elegir otro horario
               </button>

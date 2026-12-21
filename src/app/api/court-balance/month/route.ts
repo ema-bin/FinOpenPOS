@@ -174,6 +174,7 @@ export async function GET(request: Request) {
           courtSlotId: null,
           seatIndex: null,
           packId: pack.id,
+          orderId: null,
           label: pack.name,
           date,
         });
@@ -301,9 +302,28 @@ async function monthRows(
   if (rowIds.length === 0) return { movements, marks: [] };
   const storedMarks = await service
     .from("mp_settlement_matches")
-    .select("settlement_row_id, kind, court_slot_id, seat_index, pack_id")
+    .select("settlement_row_id, kind, court_slot_id, seat_index, pack_id, order_id")
     .eq("club_id", clubId)
     .in("settlement_row_id", rowIds);
+  if (storedMarks.error && (storedMarks.error.code === "42703" || /order_id/i.test(storedMarks.error.message ?? ""))) {
+    const fallback = await service
+      .from("mp_settlement_matches")
+      .select("settlement_row_id, kind, court_slot_id, seat_index, pack_id")
+      .eq("club_id", clubId)
+      .in("settlement_row_id", rowIds);
+    if (fallback.error) return { error: NextResponse.json({ error: fallback.error.message }, { status: 500 }) };
+    return {
+      movements,
+      marks: (fallback.data ?? []).map((mark) => ({
+        rowId: Number(mark.settlement_row_id),
+        kind: mark.kind as SettlementMarkInput["kind"],
+        courtSlotId: mark.court_slot_id == null ? null : Number(mark.court_slot_id),
+        seatIndex: mark.seat_index == null ? null : Number(mark.seat_index),
+        packId: mark.pack_id == null ? null : Number(mark.pack_id),
+        orderId: null,
+      })),
+    };
+  }
   if (storedMarks.error) return { error: NextResponse.json({ error: storedMarks.error.message }, { status: 500 }) };
   const marks = (storedMarks.data ?? []).map((mark) => ({
     rowId: Number(mark.settlement_row_id),
@@ -311,6 +331,7 @@ async function monthRows(
     courtSlotId: mark.court_slot_id == null ? null : Number(mark.court_slot_id),
     seatIndex: mark.seat_index == null ? null : Number(mark.seat_index),
     packId: mark.pack_id == null ? null : Number(mark.pack_id),
+    orderId: mark.order_id == null ? null : Number(mark.order_id),
   }));
   return { movements, marks };
 }

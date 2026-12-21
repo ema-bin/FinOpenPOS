@@ -42,6 +42,7 @@ import type {
   DailySalesClosuresBackfillProgress,
 } from "@/services/daily-sales-closures.service";
 import { Checkbox } from "@/components/ui/checkbox";
+import { SettlementMatch } from "@/components/court-balance/SettlementMatch";
 
 function mapPreviewToDisplay(preview: NonNullable<DailySalesClosurePreviewDTO["preview"]>) {
   return {
@@ -509,6 +510,17 @@ export default function DailySalesClosurePage() {
               {formatBusinessDayLabel(selectedDate)}
             </p>
           </div>
+
+          <SettlementMatch
+            key={selectedDate}
+            date={selectedDate}
+            endpoint="/api/daily-sales-closures/settlement-match"
+            queryKey="buffet-settlement-match"
+            writePermission="closures.daily"
+            description="Lo registrado en ventas de cantina, contra lo que entró en Mercado Pago."
+            emptyMethods="No hay medios de pago de cantina."
+            expenseNote="Movimientos del día en los que salió plata. No entran en lo cobrado de cantina."
+          />
 
           {loadingPreview ? (
             <div className="flex justify-center py-10">

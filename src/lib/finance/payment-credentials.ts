@@ -15,6 +15,14 @@ export function isCourtPaymentScope(scope: string): boolean {
   return scope === "COURT" || scope === "BOTH";
 }
 
+export function isBuffetPaymentScope(scope: string): boolean {
+  return scope === "BAR" || scope === "BOTH";
+}
+
+export function isMercadoPagoPaymentScope(scope: string): boolean {
+  return isCourtPaymentScope(scope) || scope === "BAR";
+}
+
 /** Medios de cancha activos, más los inactivos que tuvieron un cobro en el período. */
 export function courtMethodsForBalance<T extends { id: number; scope: string; is_active: boolean }>(
   methods: T[],
@@ -22,6 +30,16 @@ export function courtMethodsForBalance<T extends { id: number; scope: string; is
 ): T[] {
   return methods.filter((method) =>
     isCourtPaymentScope(method.scope) && (method.is_active || usedIds.has(method.id)),
+  );
+}
+
+/** Medios de cantina activos, más los inactivos que tuvieron un cobro en el período. */
+export function buffetMethodsForBalance<T extends { id: number; scope: string; is_active: boolean }>(
+  methods: T[],
+  usedIds: ReadonlySet<number>,
+): T[] {
+  return methods.filter((method) =>
+    isBuffetPaymentScope(method.scope) && (method.is_active || usedIds.has(method.id)),
   );
 }
 
@@ -65,7 +83,7 @@ export function paymentCredentialStatus(
 ): PaymentCredentialStatus[] {
   const updatedAt = new Map(credentials.map((row) => [Number(row.payment_method_id), row.updated_at]));
   return methods
-    .filter((method) => isCourtPaymentScope(method.scope) && method.is_mercadopago)
+    .filter((method) => isMercadoPagoPaymentScope(method.scope) && method.is_mercadopago)
     .map((method) => ({
       id: Number(method.id),
       name: method.name,

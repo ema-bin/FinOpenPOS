@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseAmenities } from "@/lib/public-portal/amenities";
 import { publicSlugError, normalizePublicSlug, suggestPublicSlug } from "@/lib/public-portal/slug";
 import type { PublicClubCard, PublicClubProfile, PublicPublicationState } from "@/lib/public-portal/types";
+import { configuredPublicWhatsapp } from "@/lib/public-portal/whatsapp";
 import { normalizeSearchText } from "@/lib/whatsapp-cloud/conversation/text";
 
 export type ClubPublicPageRow = {
@@ -103,13 +104,33 @@ export async function loadPublicPageRow(
 }
 
 async function loadClubBasics(service: SupabaseClient, clubId: number) {
-  const { data, error } = await service
+  const columns =
+    "id, name, city, province, logo_url, share_background_url, reservation_contact, is_active, timezone, primary_color, accent_color, open_time, close_time, overnight_slot, occupancy_start_time, occupancy_end_time";
+  const first = await service.from("clubs").select(columns).eq("id", clubId).maybeSingle();
+  if (!first.error) return first.data;
+  if (first.error.code !== "42703" && !/reservation_contact/i.test(first.error.message ?? "")) {
+    throw new Error(first.error.message);
+  }
+  const fallback = await service
     .from("clubs")
     .select("id, name, city, province, logo_url, share_background_url, is_active, timezone, primary_color, accent_color, open_time, close_time, overnight_slot, occupancy_start_time, occupancy_end_time")
     .eq("id", clubId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
-  return data;
+  if (fallback.error) throw new Error(fallback.error.message);
+  return fallback.data ? { ...fallback.data, reservation_contact: null } : null;
+}
+
+async function loadAdminWhatsapp(service: SupabaseClient, clubId: number): Promise<string | null> {
+  const { data, error } = await service
+    .from("club_whatsapp_settings")
+    .select("admin_whatsapp_phone")
+    .eq("club_id", clubId)
+    .maybeSingle();
+  if (error) {
+    if (missingRelation(error) || error.code === "42703") return null;
+    throw new Error(error.message);
+  }
+  return clockless(data?.admin_whatsapp_phone);
 }
 
 export async function resolvePublicClub(
@@ -227,13 +248,14 @@ export async function loadPublicClubProfile(
   ]);
   if (!club || club.is_active === false || !page.slug) return null;
   const ads = await publicAds(service, clubId, page.show_ads);
+  const adminWhatsapp = await loadAdminWhatsapp(service, clubId);
   return {
     slug: page.slug,
     name: clockless(page.public_name) || String(club.name),
     city: clockless(club.city),
     province: clockless(club.province),
     courtCount: courts.length,
-    coverUrl: clockless(page.cover_url) || clockless(club.share_background_url),
+    coverUrl: clockless(club.share_background_url),
     logoUrl: clockless(club.logo_url),
     shortDescription: clockless(page.short_description),
     amenities: parseAmenities(page.amenities),
@@ -242,13 +264,13 @@ export async function loadPublicClubProfile(
     mapsUrl: clockless(page.maps_url),
     instagramUrl: clockless(page.instagram_url),
     websiteUrl: clockless(page.website_url),
-    publicWhatsapp: clockless(page.public_whatsapp),
+    publicWhatsapp: configuredPublicWhatsapp(page.public_whatsapp, adminWhatsapp, club.reservation_contact),
     publicPhone: clockless(page.public_phone),
     openingHours: clockless(page.opening_hours),
     availabilityEnabled: page.availability_enabled,
     showPrices: page.show_prices,
     showOccupied: page.show_occupied,
-    whatsappRequestsEnabled: page.whatsapp_requests_enabled,
+    whatsappRequestsEnabled: Boolean(configuredPublicWhatsapp(page.public_whatsapp, adminWhatsapp, club.reservation_contact)),
     whatsappMessagePrefix: clockless(page.whatsapp_message_prefix),
     infoMessage: clockless(page.info_message),
     showAds: page.show_ads,
@@ -325,7 +347,7 @@ export async function searchListedClubs(
       city: clubCity,
       province: clubProvince,
       courtCount: courts,
-      coverUrl: clockless(page.cover_url) || clockless(club.share_background_url),
+      coverUrl: clockless(club.share_background_url),
       logoUrl: clockless(club.logo_url),
       shortDescription: clockless(page.short_description),
       amenities,
@@ -376,12 +398,11 @@ export async function loadPublicAdminView(
   service: SupabaseClient,
   clubId: number
 ): Promise<ClubPublicAdminView> {
-  const [club, page, courts, selected, closed, ads] = await Promise.all([
+  const [club, page, courts, selected, ads] = await Promise.all([
     loadClubBasics(service, clubId),
     loadPublicPageRow(service, clubId),
     service.from("courts").select("id, name, is_active").eq("club_id", clubId).order("id", { ascending: true }),
     service.from("club_public_courts").select("court_id").eq("club_id", clubId),
-    service.from("club_public_closed_dates").select("closed_date").eq("club_id", clubId).order("closed_date"),
     service
       .from("advertisements")
       .select("id, name, is_active, show_on_public_page")
@@ -391,7 +412,6 @@ export async function loadPublicAdminView(
   if (!club) throw new Error("No se encontró el complejo");
   if (courts.error) throw new Error(courts.error.message);
   if (selected.error && !missingRelation(selected.error)) throw new Error(selected.error.message);
-  if (closed.error && !missingRelation(closed.error)) throw new Error(closed.error.message);
   const adsMissing =
     ads.error &&
     (missingRelation(ads.error) || ads.error.code === "42703" || ads.error.code === "PGRST204");
@@ -404,7 +424,7 @@ export async function loadPublicAdminView(
     logoUrl: clockless(club.logo_url),
     shareBackgroundUrl: clockless(club.share_background_url),
     courtIds: (selected.data ?? []).map((row) => Number(row.court_id)),
-    closedDates: (closed.data ?? []).map((row) => String(row.closed_date).slice(0, 10)),
+    closedDates: [],
     courts: (courts.data ?? []).map((row) => ({
       id: Number(row.id),
       name: String(row.name),
@@ -508,15 +528,18 @@ export async function savePublicAdminView(
     if (inserted.error) throw new Error(inserted.error.message);
   }
 
-  const closedDates = Array.isArray(input.closedDates)
-    ? input.closedDates.map((value) => String(value).slice(0, 10)).filter((value) => /^\d{4}-\d{2}-\d{2}$/.test(value))
-    : [];
-  await service.from("club_public_closed_dates").delete().eq("club_id", clubId);
-  if (closedDates.length > 0) {
-    const inserted = await service
-      .from("club_public_closed_dates")
-      .insert(closedDates.map((closed_date) => ({ club_id: clubId, closed_date })));
-    if (inserted.error) throw new Error(inserted.error.message);
+  if (Array.isArray(input.ads)) {
+    for (const ad of input.ads) {
+      if (!ad || typeof ad !== "object") continue;
+      const id = Number((ad as { id?: unknown }).id);
+      if (!Number.isInteger(id) || id <= 0) continue;
+      const updated = await service
+        .from("advertisements")
+        .update({ show_on_public_page: Boolean((ad as { showOnPublicPage?: unknown }).showOnPublicPage) })
+        .eq("id", id)
+        .eq("club_id", clubId);
+      if (updated.error) throw new Error(updated.error.message);
+    }
   }
 
   if (typeof input.city === "string" || typeof input.province === "string") {

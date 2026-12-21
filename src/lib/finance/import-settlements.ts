@@ -247,7 +247,7 @@ async function saveReport(
   return { inserted: 0, skipped: planned.skipped + repeated };
 }
 
-/** Todos los medios de cancha marcados como Mercado Pago que ya tienen token. */
+/** Todos los medios de cancha o cantina marcados como Mercado Pago que ya tienen token. */
 export async function importClubSettlements(
   service: SupabaseClient,
   clubId: number,
