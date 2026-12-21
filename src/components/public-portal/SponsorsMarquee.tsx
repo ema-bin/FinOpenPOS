@@ -20,9 +20,9 @@ export function SponsorsMarquee({ ads }: { ads: PublicClubProfile["ads"] }) {
   if (ads.length === 0) return null;
   const loop = ads.length === 1 ? ads : [...ads, ...ads];
   return (
-    <section className="space-y-2">
+    <section className="min-w-0 max-w-full space-y-2">
       <h2 className="text-sm font-medium text-slate-300">Sponsors</h2>
-      <div className={ads.length === 1 ? "overflow-hidden" : "public-sponsors-marquee-wrap overflow-hidden"}>
+      <div className={ads.length === 1 ? "w-full max-w-full overflow-x-clip" : "public-sponsors-marquee-wrap w-full max-w-full overflow-x-clip"}>
         <div className={ads.length === 1 ? "flex gap-3" : "public-sponsors-marquee flex w-max gap-3"}>
           {loop.map((ad, index) => (
             <SponsorLogo key={`${ad.id}-${index}`} ad={ad} />

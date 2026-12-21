@@ -150,14 +150,14 @@ export function AvailabilityBoard({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div>
+    <div className="min-w-0 max-w-full space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
           <h2 className="text-xl font-semibold">Turnos</h2>
-          <p className="text-sm text-slate-300">{longDate(date)}</p>
+          <p className="break-words text-sm text-slate-300">{longDate(date)}</p>
         </div>
-        <div className="flex gap-2">
-          <button type="button" className="rounded-full border border-white/15 px-3 py-1.5 text-sm" onClick={() => void query.refetch()}>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm" onClick={() => void query.refetch()}>
             Actualizar
           </button>
           <ShareButton
@@ -168,10 +168,11 @@ export function AvailabilityBoard({
         </div>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="-mx-4 flex max-w-[100vw] gap-2 overflow-x-auto overscroll-x-contain px-4 pb-1 sm:mx-0 sm:max-w-full sm:px-0">
         <button
           type="button"
-          className="min-w-[3rem] rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-sm"
+          aria-label="Semana anterior"
+          className="min-h-11 min-w-11 shrink-0 rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-sm"
           onClick={() => setWindowStart((current) => {
             const next = addDays(current, -7);
             return next < today ? today : next;
@@ -185,17 +186,18 @@ export function AvailabilityBoard({
             type="button"
             onClick={() => setDate(item)}
             className={cn(
-              "min-w-[4.5rem] rounded-2xl border px-3 py-2 text-sm",
+              "min-h-11 min-w-[4.75rem] shrink-0 rounded-2xl border px-3 py-2 text-sm",
               item === date ? "border-lime-400 bg-lime-400 text-slate-950" : "border-white/10 bg-white/5"
             )}
           >
             {dayLabel(item, today)}
           </button>
         ))}
-        <label className="min-w-[4.5rem] rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-sm">
-          <span className="sr-only">Calendario</span>
+        <label className="relative flex min-h-11 min-w-[4.75rem] shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-sm">
+          Fecha
           <input
             type="date"
+            aria-label="Elegir fecha"
             min={today}
             value={date}
             onChange={(event) => {
@@ -203,24 +205,25 @@ export function AvailabilityBoard({
               setDate(next);
               if (next < windowStart || next > addDays(windowStart, 6)) setWindowStart(next < today ? today : next);
             }}
-            className="w-full bg-transparent outline-none"
+            className="absolute inset-0 cursor-pointer opacity-0"
           />
         </label>
         <button
           type="button"
-          className="min-w-[3rem] rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-sm"
+          aria-label="Semana siguiente"
+          className="min-h-11 min-w-11 shrink-0 rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-sm"
           onClick={() => setWindowStart((current) => addDays(current, 7))}
         >
           ›
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="grid gap-2 sm:flex sm:flex-wrap">
         {club.courts.length > 1 ? (
           <select
             value={courtId ?? ""}
             onChange={(event) => setCourtId(event.target.value ? Number(event.target.value) : null)}
-            className="h-10 rounded-xl border border-white/10 bg-white/5 px-3 text-sm"
+            className="h-11 w-full rounded-xl border border-white/10 bg-white/5 px-3 text-sm sm:w-auto"
           >
             <option value="">Todas las canchas</option>
             {club.courts.map((court) => (
@@ -231,10 +234,10 @@ export function AvailabilityBoard({
           </select>
         ) : null}
         {club.showOccupied ? (
-          <div className="flex rounded-xl border border-white/10 p-1 text-sm">
+          <div className="grid w-full grid-cols-2 rounded-xl border border-white/10 p-1 text-sm sm:flex sm:w-auto">
             <button
               type="button"
-              className={cn("rounded-lg px-3 py-1.5", viewMode === "available" && "bg-white/10")}
+              className={cn("min-h-10 rounded-lg px-3 py-1.5", viewMode === "available" && "bg-white/10")}
               onClick={() => {
                 setViewMode("available");
                 writePlayerPrefs({ viewMode: "available" });
@@ -244,7 +247,7 @@ export function AvailabilityBoard({
             </button>
             <button
               type="button"
-              className={cn("rounded-lg px-3 py-1.5", viewMode === "grid" && "bg-white/10")}
+              className={cn("min-h-10 rounded-lg px-3 py-1.5", viewMode === "grid" && "bg-white/10")}
               onClick={() => {
                 setViewMode("grid");
                 writePlayerPrefs({ viewMode: "grid" });
@@ -303,7 +306,7 @@ export function AvailabilityBoard({
                     key={`${slot.courtId}-${slot.startTime}`}
                     type="button"
                     onClick={() => setSelected(slot)}
-                    className="rounded-full bg-lime-400 px-3 py-1.5 text-sm font-semibold text-slate-950"
+                    className="inline-flex min-h-11 items-center rounded-full bg-lime-400 px-3 py-1.5 text-sm font-semibold text-slate-950"
                   >
                     {slot.courtName}
                     {club.showPrices && slot.pricePerPlayer != null && samePrice == null
@@ -318,7 +321,7 @@ export function AvailabilityBoard({
       ) : null}
 
       {data && data.slots.length > 0 && viewMode === "grid" && club.showOccupied ? (
-        <div className="overflow-x-auto rounded-2xl border border-white/10">
+        <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-white/10">
           <table className="min-w-full text-left text-sm">
             <thead>
               <tr className="border-b border-white/10">
@@ -372,14 +375,14 @@ export function AvailabilityBoard({
 
       {selected ? (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-black/50 sm:items-center sm:justify-center"
+          className="fixed inset-0 z-50 flex items-end bg-black/50 sm:items-center sm:justify-center sm:p-4"
           onClick={() => setSelected(null)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="public-slot-title"
-            className="relative w-full max-w-md rounded-t-3xl bg-[#111827] p-5 sm:rounded-3xl"
+            className="relative w-full max-w-md rounded-t-3xl bg-[#111827] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl sm:pb-5"
             onClick={(event) => event.stopPropagation()}
           >
             <button
@@ -409,7 +412,7 @@ export function AvailabilityBoard({
               {club.publicWhatsapp ? (
                 <button
                   type="button"
-                  className="rounded-full bg-lime-400 px-4 py-2 text-sm font-semibold text-slate-950"
+                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-lime-400 px-4 py-2 text-sm font-semibold text-slate-950"
                   onClick={() => void openWhatsApp(selected)}
                 >
                   Reservar por WhatsApp

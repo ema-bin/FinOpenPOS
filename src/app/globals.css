@@ -91,6 +91,11 @@
   animation: public-sponsors-marquee 40s linear infinite;
 }
 
+.public-sponsors-marquee-wrap {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
 .public-sponsors-marquee:hover,
 .public-sponsors-marquee:focus-within {
   animation-play-state: paused;

@@ -32,7 +32,7 @@ export function ShareButton({ title, text, url }: { title: string; text: string;
       type="button"
       onClick={() => void share()}
       disabled={busy}
-      className="rounded-full border border-white/15 px-3 py-1.5 text-sm"
+      className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm"
     >
       Compartir
     </button>
