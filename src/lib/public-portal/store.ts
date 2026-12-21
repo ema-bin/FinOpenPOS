@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseAmenities } from "@/lib/public-portal/amenities";
 import { publicSlugError, normalizePublicSlug, suggestPublicSlug } from "@/lib/public-portal/slug";
 import type { PublicClubCard, PublicClubProfile, PublicPublicationState } from "@/lib/public-portal/types";
+import { normalizeInstagramUrl, normalizeMapsUrl, normalizeWebsiteUrl } from "@/lib/public-portal/links";
 import { configuredPublicWhatsapp } from "@/lib/public-portal/whatsapp";
 import { normalizeSearchText } from "@/lib/whatsapp-cloud/conversation/text";
 
@@ -491,9 +492,9 @@ export async function savePublicAdminView(
     description: cleanText(input.description, 2000),
     cover_url: cleanUrl(input.cover_url) || cleanText(input.cover_url, 500),
     address: cleanText(input.address, 160),
-    maps_url: cleanUrl(input.maps_url),
-    instagram_url: cleanUrl(input.instagram_url),
-    website_url: cleanUrl(input.website_url),
+    maps_url: normalizeMapsUrl(input.maps_url),
+    instagram_url: normalizeInstagramUrl(input.instagram_url),
+    website_url: normalizeWebsiteUrl(input.website_url),
     public_whatsapp: cleanText(input.public_whatsapp, 40),
     public_phone: cleanText(input.public_phone, 40),
     opening_hours: cleanText(input.opening_hours, 240),

@@ -81,3 +81,27 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+@keyframes public-sponsors-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.public-sponsors-marquee {
+  animation: public-sponsors-marquee 40s linear infinite;
+}
+
+.public-sponsors-marquee:hover,
+.public-sponsors-marquee:focus-within {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-sponsors-marquee {
+    animation: none;
+  }
+
+  .public-sponsors-marquee-wrap {
+    overflow-x: auto;
+  }
+}
