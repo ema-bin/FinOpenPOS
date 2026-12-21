@@ -20,7 +20,7 @@ export function PublicShell({
             <Link href="/jugar" className="hover:text-white">
               Buscar
             </Link>
-            <Link href="/producto" className="hover:text-white">
+            <Link href="/home" className="hover:text-white">
               Clubes
             </Link>
           </nav>

@@ -5,6 +5,7 @@ export const RESERVED_PUBLIC_SLUGS = new Set([
   "error",
   "login",
   "privacidad",
+  "home",
   "producto",
   "sin-acceso",
   "tv",

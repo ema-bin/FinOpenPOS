@@ -7,8 +7,8 @@ import {
   privacyControllerName,
   privacyProductName,
 } from "@/lib/legal/privacy";
-import { BrandLogo, Container } from "@/app/producto/ui";
-import "@/app/producto/landing.css";
+import { BrandLogo, Container } from "@/app/home/ui";
+import "@/app/home/landing.css";
 
 const display = Space_Grotesk({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-display" });
 
@@ -30,7 +30,7 @@ export default function PrivacyPolicyPage() {
       <header className="border-b border-black/5 bg-[#0B1018] text-white">
         <Container className="flex items-center justify-between py-5">
           <BrandLogo tone="dark" />
-          <Link href="/producto" className="text-sm text-white/70 transition hover:text-white">
+          <Link href="/home" className="text-sm text-white/70 transition hover:text-white">
             Volver
           </Link>
         </Container>

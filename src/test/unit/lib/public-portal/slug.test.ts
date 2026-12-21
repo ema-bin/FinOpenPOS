@@ -15,6 +15,8 @@ describe("public slug", () => {
   it("rechaza slugs reservados y formatos inválidos", () => {
     expect(publicSlugError("admin")).toMatch(/reservado/);
     expect(publicSlugError("jugar")).toMatch(/reservado/);
+    expect(publicSlugError("home")).toMatch(/reservado/);
+    expect(publicSlugError("producto")).toMatch(/reservado/);
     expect(publicSlugError("a")).toMatch(/al menos 2/);
     expect(publicSlugError("pcp")).toBeNull();
   });
@@ -26,6 +28,8 @@ describe("public slug", () => {
     expect(isPublicPlayerPath("/pcp/informacion")).toBe(true);
     expect(isPublicPlayerPath("/admin")).toBe(false);
     expect(isPublicPlayerPath("/login")).toBe(false);
+    expect(isPublicPlayerPath("/home")).toBe(false);
+    expect(isPublicPlayerPath("/producto")).toBe(false);
     expect(isPublicPlayerPath("/pcp/torneos")).toBe(false);
     expect(isPublicPlayerPath("/sitemap.xml")).toBe(true);
   });

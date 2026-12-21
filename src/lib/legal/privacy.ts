@@ -1,4 +1,4 @@
-import { BRAND, SITE_URL } from "@/app/producto/brand";
+import { BRAND, SITE_URL } from "@/app/home/brand";
 
 /**
  * Datos públicos de la política de privacidad.

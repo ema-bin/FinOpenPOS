@@ -110,7 +110,10 @@ export async function updateSession(request: NextRequest) {
     !pathname.startsWith('/login') &&
     !pathname.startsWith('/auth') &&
     !pathname.startsWith('/tv') &&
-    !pathname.startsWith('/producto') &&
+    pathname !== '/home' &&
+    !pathname.startsWith('/home/') &&
+    pathname !== '/producto' &&
+    !pathname.startsWith('/producto/') &&
     !pathname.startsWith('/privacidad') &&
     !isPublicPlayerPath(pathname)
   ) {

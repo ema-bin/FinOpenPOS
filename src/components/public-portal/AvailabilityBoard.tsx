@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2Icon } from "lucide-react";
+import { Loader2Icon, XIcon } from "lucide-react";
 import { ShareButton } from "@/components/public-portal/ShareButton";
 import { readPlayerPrefs, writePlayerPrefs } from "@/lib/public-portal/prefs";
 import type { PublicAvailabilityResult, PublicAvailabilitySlot, PublicClubProfile } from "@/lib/public-portal/types";
@@ -80,6 +80,15 @@ export function AvailabilityBoard({
   useEffect(() => {
     setViewMode(readPlayerPrefs().viewMode);
   }, []);
+
+  useEffect(() => {
+    if (!selected) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setSelected(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -362,10 +371,27 @@ export function AvailabilityBoard({
       ) : null}
 
       {selected ? (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/50 sm:items-center sm:justify-center">
-          <div className="w-full max-w-md rounded-t-3xl bg-[#111827] p-5 sm:rounded-3xl">
-            <p className="text-sm text-slate-400">{club.name}</p>
-            <h3 className="text-xl font-semibold">{selected.courtName}</h3>
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-black/50 sm:items-center sm:justify-center"
+          onClick={() => setSelected(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="public-slot-title"
+            className="relative w-full max-w-md rounded-t-3xl bg-[#111827] p-5 sm:rounded-3xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              aria-label="Cerrar"
+              className="absolute right-3 top-3 rounded-full p-2 text-slate-300 hover:bg-white/10 hover:text-white"
+              onClick={() => setSelected(null)}
+            >
+              <XIcon className="h-5 w-5" />
+            </button>
+            <p className="pr-10 text-sm text-slate-400">{club.name}</p>
+            <h3 id="public-slot-title" className="pr-10 text-xl font-semibold">{selected.courtName}</h3>
             <p className="mt-2 text-sm text-slate-300">
               {longDate(date)}
               <br />
@@ -391,9 +417,6 @@ export function AvailabilityBoard({
               ) : (
                 <p className="text-sm text-slate-300">Este complejo todavía no publicó un WhatsApp para reservar.</p>
               )}
-              <button type="button" className="rounded-full border border-white/15 px-4 py-2 text-sm" onClick={() => setSelected(null)}>
-                Elegir otro horario
-              </button>
             </div>
           </div>
         </div>

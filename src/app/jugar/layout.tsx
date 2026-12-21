@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { SITE_URL } from "@/app/producto/brand";
+import { SITE_URL } from "@/app/home/brand";
 
 export const metadata: Metadata = {
   title: "¿Dónde querés jugar? | PadelCentral",

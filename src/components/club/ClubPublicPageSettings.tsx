@@ -320,11 +320,11 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
           </div>
           <div className="grid gap-2">
             <Label>Instagram</Label>
-            <Input value={draft.instagram_url ?? ""} disabled={!canWrite} onChange={(event) => set("instagram_url", event.target.value)} />
+            <Input value={draft.instagram_url ?? ""} disabled={!canWrite} onChange={(event) => set("instagram_url", event.target.value)} placeholder="@usuario o instagram.com/usuario" />
           </div>
           <div className="grid gap-2">
             <Label>Sitio web</Label>
-            <Input value={draft.website_url ?? ""} disabled={!canWrite} onChange={(event) => set("website_url", event.target.value)} />
+            <Input value={draft.website_url ?? ""} disabled={!canWrite} onChange={(event) => set("website_url", event.target.value)} placeholder="https://..." />
           </div>
           <div className="grid gap-2">
             <Label>Horarios generales</Label>

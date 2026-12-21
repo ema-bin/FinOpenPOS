@@ -5,6 +5,7 @@ import Link from "next/link";
 import { HeartIcon } from "lucide-react";
 import { AvailabilityBoard } from "@/components/public-portal/AvailabilityBoard";
 import { ShareButton } from "@/components/public-portal/ShareButton";
+import { SponsorsMarquee } from "@/components/public-portal/SponsorsMarquee";
 import { amenityLabel } from "@/lib/public-portal/amenities";
 import { readPlayerPrefs, rememberClubVisit, toggleFavorite } from "@/lib/public-portal/prefs";
 import type { PublicClubProfile } from "@/lib/public-portal/types";
@@ -68,6 +69,16 @@ export function ClubPublicView({
             <Link href="/jugar" className="rounded-full border border-white/15 px-3 py-1.5 text-sm">
               Cambiar complejo
             </Link>
+            {club.instagramUrl ? (
+              <a href={club.instagramUrl} className="rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
+                Instagram
+              </a>
+            ) : null}
+            {club.websiteUrl ? (
+              <a href={club.websiteUrl} className="rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
+                Sitio web
+              </a>
+            ) : null}
           </div>
         </div>
       </section>
@@ -119,9 +130,19 @@ export function ClubPublicView({
                 WhatsApp
               </a>
             ) : null}
+            {club.publicPhone ? (
+              <a href={`tel:${club.publicPhone}`} className="rounded-full border border-white/15 px-3 py-1.5 text-sm">
+                {club.publicPhone}
+              </a>
+            ) : null}
             {club.instagramUrl ? (
               <a href={club.instagramUrl} className="rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
                 Instagram
+              </a>
+            ) : null}
+            {club.websiteUrl ? (
+              <a href={club.websiteUrl} className="rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
+                Sitio web
               </a>
             ) : null}
             {club.availabilityEnabled ? (
@@ -133,26 +154,7 @@ export function ClubPublicView({
         </section>
       ) : null}
 
-      {club.ads.length > 0 ? (
-        <section className="space-y-2">
-          <h2 className="text-sm font-medium text-slate-300">Sponsors</h2>
-          <div className="flex gap-3 overflow-x-auto">
-            {club.ads.map((ad) => {
-              const image = (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={ad.imageUrl} alt={ad.name} className="h-16 w-28 rounded-xl object-cover" />
-              );
-              return ad.targetUrl ? (
-                <a key={ad.id} href={ad.targetUrl} target="_blank" rel="noreferrer">
-                  {image}
-                </a>
-              ) : (
-                <div key={ad.id}>{image}</div>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
+      <SponsorsMarquee ads={club.ads} />
     </div>
   );
 }

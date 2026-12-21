@@ -3,8 +3,7 @@
  * Cambiar el nombre del producto o el flujo de alta se hace solo acá.
  */
 export const BRAND = {
-  /** Nombre comercial provisorio. */
-  name: "ClubCenter",
+  name: "PadelCentral",
   concept: "Nacido en un club real. Creado para aprovechar todo el potencial del tuyo.",
   originClub: "Padel Center Puan",
   originPlace: "Puan, provincia de Buenos Aires",
