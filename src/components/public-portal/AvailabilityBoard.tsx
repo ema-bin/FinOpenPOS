@@ -91,7 +91,7 @@ export function AvailabilityBoard({
     queryKey: ["public-availability", club.slug, date, courtId, preview],
     queryFn: () => fetchAvailability(club.slug, date, courtId, preview),
     refetchOnWindowFocus: true,
-    staleTime: 15_000,
+    staleTime: 0,
   });
 
   useEffect(() => {
