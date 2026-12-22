@@ -15,11 +15,21 @@ export type PublicClubCard = {
   amenities: PublicAmenityId[];
 };
 
+export type PublicCoverPosition = "center" | "top" | "bottom";
+export type PublicSponsorTone = "light" | "dark";
+
+export type PublicGalleryImage = {
+  id: number;
+  imageUrl: string;
+  caption: string | null;
+};
+
 export type PublicClubProfile = PublicClubCard & {
   description: string | null;
   address: string | null;
   mapsUrl: string | null;
   instagramUrl: string | null;
+  facebookUrl: string | null;
   websiteUrl: string | null;
   publicWhatsapp: string | null;
   publicPhone: string | null;
@@ -35,8 +45,10 @@ export type PublicClubProfile = PublicClubCard & {
   timeZone: string;
   primaryColor: string | null;
   accentColor: string | null;
+  coverPosition: PublicCoverPosition;
+  gallery: PublicGalleryImage[];
   courts: Array<{ id: number; name: string }>;
-  ads: Array<{ id: number; name: string; imageUrl: string; targetUrl: string | null }>;
+  ads: Array<{ id: number; name: string; imageUrl: string; targetUrl: string | null; cardTone: PublicSponsorTone }>;
 };
 
 export type PublicSlotState = "available" | "occupied" | "unavailable";

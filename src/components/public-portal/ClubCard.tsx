@@ -29,7 +29,7 @@ export function ClubCard({
             <img
               src={club.logoUrl}
               alt=""
-              className="absolute bottom-2 left-3 h-10 w-10 rounded-full border border-white/20 bg-[#0b1220] object-cover"
+              className="absolute bottom-2 left-3 h-10 w-10 rounded-xl border border-white/20 bg-[#0b1220] object-contain p-0.5"
             />
           ) : null}
         </div>

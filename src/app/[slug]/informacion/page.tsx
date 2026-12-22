@@ -23,9 +23,18 @@ export default async function ClubPublicInfoPage({
   searchParams,
 }: {
   params: { slug: string };
-  searchParams: { preview?: string };
+  searchParams: { preview?: string; fecha?: string; cancha?: string; vista?: string };
 }) {
   const preview = searchParams.preview === "1";
   const club = await loadPublishedClub(params.slug, preview);
-  return <ClubPublicView club={club} section="informacion" preview={preview} />;
+  return (
+    <ClubPublicView
+      club={club}
+      section="informacion"
+      initialDate={searchParams.fecha ?? null}
+      initialCourt={searchParams.cancha ?? null}
+      initialVista={searchParams.vista ?? null}
+      preview={preview}
+    />
+  );
 }

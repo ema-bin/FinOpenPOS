@@ -126,6 +126,7 @@ export async function getPublicClubAvailability(
   if (slots.error) throw new Error(slots.error.message);
 
   const eligible = new Set(profile.courts.map((court) => court.id));
+  const publicCourtNames = new Map(profile.courts.map((court) => [court.id, court.name]));
   const calendar: PublicCalendarSlot[] = (slots.data ?? []).flatMap((row) => {
     const courtId = Number(row.court_id);
     if (!eligible.has(courtId)) return [];
@@ -144,7 +145,7 @@ export async function getPublicClubAvailability(
     return [{
       ...slot,
       ...blocksForCourtSlot(slot, classSessions, tournamentSessions),
-      courtName: court?.name ? String(court.name) : "Cancha",
+      courtName: publicCourtNames.get(courtId) || (court?.name ? String(court.name) : "Cancha"),
     }];
   });
 

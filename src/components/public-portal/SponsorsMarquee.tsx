@@ -1,34 +1,128 @@
 "use client";
 
+import { useEffect, useId, useRef, useState } from "react";
+import { XIcon } from "lucide-react";
 import type { PublicClubProfile } from "@/lib/public-portal/types";
+import { cn } from "@/lib/utils";
 
-function SponsorLogo({ ad }: { ad: PublicClubProfile["ads"][number] }) {
+type Sponsor = PublicClubProfile["ads"][number];
+
+function SponsorCard({
+  ad,
+  decorative = false,
+}: {
+  ad: Sponsor;
+  decorative?: boolean;
+}) {
+  const tone = ad.cardTone === "dark" ? "bg-[#111827]" : "bg-white";
   const image = (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={ad.imageUrl} alt={ad.name} className="h-16 w-28 shrink-0 rounded-xl object-cover" />
+    <img
+      src={ad.imageUrl}
+      alt={decorative ? "" : ad.name}
+      loading="lazy"
+      className="h-full w-full object-contain p-3"
+    />
   );
-  return ad.targetUrl ? (
-    <a href={ad.targetUrl} target="_blank" rel="noreferrer" className="shrink-0">
+  const className = cn(
+    "flex h-[4.75rem] w-[9.5rem] shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 sm:h-[5.25rem] sm:w-[10.5rem]",
+    tone,
+    ad.targetUrl && !decorative ? "transition hover:border-lime-400/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400" : ""
+  );
+  if (ad.targetUrl && !decorative) {
+    return (
+      <a href={ad.targetUrl} target="_blank" rel="noreferrer" className={className} aria-label={ad.name}>
+        {image}
+      </a>
+    );
+  }
+  return (
+    <div className={className} aria-hidden={decorative || undefined}>
       {image}
-    </a>
-  ) : (
-    <div className="shrink-0">{image}</div>
+    </div>
   );
 }
 
 export function SponsorsMarquee({ ads }: { ads: PublicClubProfile["ads"] }) {
+  const titleId = useId();
+  const [open, setOpen] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const showAll = ads.length > 3;
+
+  useEffect(() => {
+    if (!open) return;
+    closeRef.current?.focus();
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
   if (ads.length === 0) return null;
   const loop = ads.length === 1 ? ads : [...ads, ...ads];
+
   return (
-    <section className="min-w-0 max-w-full space-y-2">
-      <h2 className="text-sm font-medium text-slate-300">Sponsors</h2>
-      <div className={ads.length === 1 ? "w-full max-w-full overflow-x-clip" : "public-sponsors-marquee-wrap w-full max-w-full overflow-x-clip"}>
-        <div className={ads.length === 1 ? "flex gap-3" : "public-sponsors-marquee flex w-max gap-3"}>
+    <section className="min-w-0 max-w-full space-y-3" aria-labelledby={titleId}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 id={titleId} className="text-base font-semibold text-slate-100">
+          Nos acompañan
+        </h2>
+        {showAll ? (
+          <button
+            type="button"
+            className="text-sm text-slate-300 underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400"
+            onClick={() => setOpen(true)}
+          >
+            Ver todos
+          </button>
+        ) : null}
+      </div>
+      <div
+        className={ads.length === 1 ? "w-full max-w-full overflow-x-clip" : "public-sponsors-marquee-wrap w-full max-w-full overflow-x-clip"}
+        onPointerDown={() => setPaused(true)}
+        onPointerUp={() => setPaused(false)}
+        onPointerCancel={() => setPaused(false)}
+      >
+        <div className={cn(ads.length === 1 ? "flex gap-3" : "public-sponsors-marquee flex w-max gap-3", paused && "is-paused")}>
           {loop.map((ad, index) => (
-            <SponsorLogo key={`${ad.id}-${index}`} ad={ad} />
+            <SponsorCard key={`${ad.id}-${index}`} ad={ad} decorative={index >= ads.length} />
           ))}
         </div>
       </div>
+
+      {open ? (
+        <div className="fixed inset-0 z-50 flex items-end bg-black/55 sm:items-center sm:justify-center sm:p-4" onClick={() => setOpen(false)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`${titleId}-all`}
+            className="max-h-[88dvh] w-full overflow-y-auto rounded-t-3xl bg-[#111827] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:max-w-3xl sm:rounded-3xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h3 id={`${titleId}-all`} className="text-lg font-semibold">
+                Nos acompañan
+              </h3>
+              <button
+                ref={closeRef}
+                type="button"
+                aria-label="Cerrar"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10"
+                onClick={() => setOpen(false)}
+              >
+                <XIcon className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+              {ads.map((ad) => (
+                <SponsorCard key={ad.id} ad={ad} />
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

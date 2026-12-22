@@ -1,42 +1,34 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2Icon, XIcon } from "lucide-react";
+import {
+  CalendarDaysIcon,
+  CalendarIcon,
+  ClockIcon,
+  LayoutGridIcon,
+  ListIcon,
+  RefreshCwIcon,
+  XIcon,
+} from "lucide-react";
 import { ShareButton } from "@/components/public-portal/ShareButton";
+import { WhatsAppIcon } from "@/components/public-portal/WhatsAppIcon";
+import {
+  addDaysIso,
+  dayNumber,
+  isUsablePublicDate,
+  longDate,
+  relativeDayLabel,
+  todayInZone,
+  updatedAtLabel,
+  weekdayShort,
+} from "@/lib/public-portal/dates";
+import { clubNavQuery, type ClubNavState } from "@/lib/public-portal/nav";
 import { readPlayerPrefs, writePlayerPrefs } from "@/lib/public-portal/prefs";
+import { dayAvailabilityLabel, type PublicAvailabilityDaySummary } from "@/lib/public-portal/summary";
 import type { PublicAvailabilityResult, PublicAvailabilitySlot, PublicClubProfile } from "@/lib/public-portal/types";
 import { publicWhatsAppUrl, reservationRequestMessage } from "@/lib/public-portal/whatsapp";
 import { cn } from "@/lib/utils";
-
-function todayInZone(timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
-
-function addDays(date: string, days: number): string {
-  const value = new Date(`${date}T12:00:00Z`);
-  value.setUTCDate(value.getUTCDate() + days);
-  return value.toISOString().slice(0, 10);
-}
-
-function dayLabel(date: string, today: string): string {
-  if (date === today) return "Hoy";
-  if (date === addDays(today, 1)) return "Mañana";
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString("es-AR", { weekday: "short", day: "numeric" });
-}
-
-function longDate(date: string): string {
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString("es-AR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-}
 
 function money(value: number): string {
   return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(value);
@@ -52,37 +44,79 @@ async function fetchAvailability(slug: string, date: string, courtId: number | n
   return body.availability as PublicAvailabilityResult;
 }
 
-const STATUS_COPY: Record<string, string> = {
-  FULLY_BOOKED: "No quedan turnos disponibles para este día.",
-  SCHEDULE_NOT_GENERATED:
-    "Todavía no está habilitada la agenda para esta fecha. Si querés reservar con mayor anticipación, comunicate directamente con el complejo.",
-  CLOSED: "El complejo permanecerá cerrado durante esta fecha.",
-  NO_ELIGIBLE_SLOTS: "No quedan horarios disponibles para hoy.",
-  ERROR: "No pudimos consultar los horarios en este momento.",
-};
+async function fetchSummary(slug: string, start: string, end: string, courtId: number | null, preview?: boolean) {
+  const params = new URLSearchParams({ desde: start, hasta: end });
+  if (courtId) params.set("cancha", String(courtId));
+  if (preview) params.set("preview", "1");
+  const response = await fetch(`/api/public/clubs/${slug}/availability-summary?${params.toString()}`, { cache: "no-store" });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) return [] as PublicAvailabilityDaySummary[];
+  return (body.days ?? []) as PublicAvailabilityDaySummary[];
+}
+
+function periodLabel(startTime: string): "Mañana" | "Tarde" | "Noche" {
+  const hour = Number(startTime.slice(0, 2));
+  if (hour < 12) return "Mañana";
+  if (hour < 19) return "Tarde";
+  return "Noche";
+}
 
 export function AvailabilityBoard({
   club,
   initialDate,
+  initialCourt,
+  initialVista,
   preview,
+  onNavChange,
 }: {
   club: PublicClubProfile;
   initialDate?: string | null;
+  initialCourt?: number | null;
+  initialVista?: "available" | "grid" | null;
   preview?: boolean;
+  onNavChange?: (state: ClubNavState) => void;
 }) {
   const today = todayInZone(club.timeZone);
-  const [date, setDate] = useState(initialDate && initialDate >= today ? initialDate : today);
-  const [courtId, setCourtId] = useState<number | null>(null);
-  const [viewMode, setViewMode] = useState<"available" | "grid">("available");
+  const [date, setDate] = useState(isUsablePublicDate(initialDate, today) ? initialDate : today);
+  const [courtId, setCourtId] = useState<number | null>(
+    initialCourt && club.courts.some((court) => court.id === initialCourt) ? initialCourt : null
+  );
+  const [viewMode, setViewMode] = useState<"available" | "grid">(initialVista ?? "available");
   const [selected, setSelected] = useState<PublicAvailabilitySlot | null>(null);
   const [windowStart, setWindowStart] = useState(today);
+  const [updatedTick, setUpdatedTick] = useState(0);
+  const selectedDayRef = useRef<HTMLButtonElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    setViewMode(readPlayerPrefs().viewMode);
-  }, []);
+    if (isUsablePublicDate(initialDate, today)) setDate(initialDate);
+    if (initialCourt && club.courts.some((court) => court.id === initialCourt)) setCourtId(initialCourt);
+    else if (initialCourt == null) setCourtId(null);
+    if (initialVista) setViewMode(initialVista);
+    else setViewMode(readPlayerPrefs().viewMode);
+  }, [club.courts, initialCourt, initialDate, initialVista, today]);
+
+  useEffect(() => {
+    if (date < windowStart || date > addDaysIso(windowStart, 6)) {
+      setWindowStart(date < today ? today : date);
+    }
+  }, [date, today, windowStart]);
+
+  useEffect(() => {
+    selectedDayRef.current?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  }, [date, windowStart]);
+
+  useEffect(() => {
+    const state: ClubNavState = { fecha: date, cancha: courtId, vista: viewMode };
+    onNavChange?.(state);
+    const url = new URL(window.location.href);
+    const next = `${url.pathname}${clubNavQuery(state)}${preview ? `${clubNavQuery(state) ? "&" : "?"}preview=1` : ""}`;
+    window.history.replaceState(null, "", next);
+  }, [courtId, date, onNavChange, preview, viewMode]);
 
   useEffect(() => {
     if (!selected) return;
+    closeRef.current?.focus();
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") setSelected(null);
     }
@@ -91,10 +125,9 @@ export function AvailabilityBoard({
   }, [selected]);
 
   useEffect(() => {
-    const url = new URL(window.location.href);
-    url.searchParams.set("fecha", date);
-    window.history.replaceState(null, "", url.toString());
-  }, [date]);
+    const timer = window.setInterval(() => setUpdatedTick((value) => value + 1), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const query = useQuery({
     queryKey: ["public-availability", club.slug, date, courtId, preview],
@@ -103,16 +136,27 @@ export function AvailabilityBoard({
     staleTime: 0,
   });
 
+  const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDaysIso(windowStart, index)), [windowStart]);
+  const summary = useQuery({
+    queryKey: ["public-availability-summary", club.slug, days[0], days[6], courtId, preview],
+    queryFn: () => fetchSummary(club.slug, days[0], days[6], courtId, preview),
+    staleTime: 30_000,
+  });
+  const summaryByDate = useMemo(() => new Map((summary.data ?? []).map((item) => [item.date, item])), [summary.data]);
+
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === "visible") void query.refetch();
+      if (document.visibilityState === "visible") {
+        void query.refetch();
+        void summary.refetch();
+      }
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [query]);
+  }, [query, summary]);
 
-  const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(windowStart, index)), [windowStart]);
-  const data = query.data;
+  const data = query.data?.date === date ? query.data : undefined;
+  const loading = query.isLoading || (query.isFetching && !data);
   const available = (data?.slots ?? []).filter((slot) => slot.state === "available");
   const grouped = useMemo(() => {
     const map = new Map<string, PublicAvailabilitySlot[]>();
@@ -122,9 +166,27 @@ export function AvailabilityBoard({
     }
     return Array.from(map.entries());
   }, [available]);
+  const groupedByPeriod = useMemo(() => {
+    if (grouped.length < 6) return [["", grouped] as const];
+    const buckets = new Map<string, typeof grouped>();
+    for (const entry of grouped) {
+      const label = periodLabel(entry[1][0].startTime);
+      buckets.set(label, [...(buckets.get(label) ?? []), entry]);
+    }
+    return Array.from(buckets.entries());
+  }, [grouped]);
 
   const prices = available.map((slot) => slot.pricePerPlayer).filter((value): value is number => value != null);
   const samePrice = prices.length > 0 && prices.every((value) => value === prices[0]) ? prices[0] : null;
+  const minPrice = prices.length > 0 ? Math.min(...prices) : null;
+  const durations = Array.from(new Set(available.map((slot) => slot.durationMinutes)));
+  const sameDuration = durations.length === 1 ? durations[0] : null;
+  const visibleCourts = courtId ? club.courts.filter((court) => court.id === courtId) : club.courts;
+  const nextAvailable = (summary.data ?? []).find((item) => item.date > date && item.availableSlots > 0)?.date ?? null;
+  const shareHref =
+    typeof window === "undefined"
+      ? `/${club.slug}/turnos?fecha=${date}`
+      : `${window.location.origin}/${club.slug}/turnos${clubNavQuery({ fecha: date, cancha: courtId, vista: viewMode })}`;
 
   async function openWhatsApp(slot: PublicAvailabilitySlot) {
     const fresh = await fetchAvailability(club.slug, date, courtId, preview);
@@ -149,81 +211,157 @@ export function AvailabilityBoard({
     if (href) window.open(href, "_blank", "noopener,noreferrer");
   }
 
+  function chooseDate(next: string) {
+    if (!isUsablePublicDate(next, today)) return;
+    setSelected(null);
+    setDate(next);
+  }
+
   return (
     <div className="min-w-0 max-w-full space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold">Turnos</h2>
-          <p className="break-words text-sm text-slate-300">{longDate(date)}</p>
+          <h2 className="text-xl font-semibold capitalize">{longDate(date)}</h2>
+          {data && data.status === "AVAILABLE" ? (
+            <p className="mt-1 text-sm text-slate-300">
+              {available.length} {available.length === 1 ? "turno disponible" : "turnos disponibles"}
+              {grouped.length !== available.length ? ` en ${grouped.length} horarios` : ""}
+              {sameDuration ? ` · ${sameDuration} minutos` : ""}
+              {club.showPrices && samePrice != null ? ` · ${money(samePrice)} por jugador` : ""}
+              {club.showPrices && samePrice == null && minPrice != null ? ` · Desde ${money(minPrice)} por jugador` : ""}
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-slate-400">Elegí un día para ver los horarios.</p>
+          )}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm" onClick={() => void query.refetch()}>
-            Actualizar
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            aria-label="Actualizar horarios"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-200 hover:bg-white/10"
+            onClick={() => {
+              void query.refetch();
+              void summary.refetch();
+            }}
+          >
+            <RefreshCwIcon className={cn("h-4 w-4", query.isFetching && "animate-spin")} />
           </button>
           <ShareButton
+            iconOnly
             title={club.name}
             text={`Consultá los turnos disponibles de ${club.name} para el ${longDate(date)}.`}
-            url={typeof window === "undefined" ? `/${club.slug}/turnos?fecha=${date}` : window.location.href}
+            url={shareHref}
+            label="Compartir disponibilidad"
           />
         </div>
       </div>
 
-      <div className="-mx-4 flex max-w-[100vw] gap-2 overflow-x-auto overscroll-x-contain px-4 pb-1 sm:mx-0 sm:max-w-full sm:px-0">
+      <div className="-mx-4 flex max-w-[100vw] items-stretch gap-2 overflow-x-auto overscroll-x-contain px-4 pb-1 sm:mx-0 sm:max-w-full sm:px-0">
         <button
           type="button"
-          aria-label="Semana anterior"
-          className="min-h-11 min-w-11 shrink-0 rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-sm"
+          aria-label="Días anteriores"
+          className="inline-flex min-h-[4.75rem] min-w-11 shrink-0 items-center justify-center rounded-2xl bg-white/5 text-lg disabled:opacity-40"
+          disabled={windowStart <= today}
           onClick={() => setWindowStart((current) => {
-            const next = addDays(current, -7);
+            const next = addDaysIso(current, -7);
             return next < today ? today : next;
           })}
         >
           ‹
         </button>
-        {days.map((item) => (
-          <button
-            key={item}
-            type="button"
-            onClick={() => setDate(item)}
-            className={cn(
-              "min-h-11 min-w-[4.75rem] shrink-0 rounded-2xl border px-3 py-2 text-sm",
-              item === date ? "border-lime-400 bg-lime-400 text-slate-950" : "border-white/10 bg-white/5"
-            )}
-          >
-            {dayLabel(item, today)}
-          </button>
-        ))}
-        <label className="relative flex min-h-11 min-w-[4.75rem] shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-sm">
-          Fecha
+        {days.map((item) => {
+          const selectedDay = item === date;
+          const info = summaryByDate.get(item);
+          const relative = relativeDayLabel(item, today);
+          return (
+            <button
+              key={item}
+              ref={selectedDay ? selectedDayRef : undefined}
+              type="button"
+              onClick={() => chooseDate(item)}
+              aria-pressed={selectedDay}
+              aria-label={`${weekdayShort(item)} ${dayNumber(item)}${relative ? `, ${relative}` : ""}${info ? `, ${dayAvailabilityLabel(info.level, info.availableSlots)}` : ""}`}
+              className={cn(
+                "flex min-h-[4.75rem] min-w-[4.35rem] shrink-0 flex-col items-center justify-center rounded-2xl px-2 py-2 text-center",
+                selectedDay ? "bg-lime-400 text-slate-950" : "bg-white/5 text-slate-100 hover:bg-white/10"
+              )}
+            >
+              <span className={cn("text-[11px] font-medium tracking-wide", selectedDay ? "text-slate-800" : "text-slate-400")}>
+                {weekdayShort(item)}
+              </span>
+              <span className="text-lg font-semibold leading-none">{dayNumber(item)}</span>
+              <span className={cn("mt-1 text-[11px]", selectedDay ? "text-slate-800" : "text-slate-400")}>
+                {relative ?? "\u00a0"}
+              </span>
+              {info ? (
+                <span
+                  className={cn(
+                    "mt-1 h-1.5 w-1.5 rounded-full",
+                    info.level === "available" && "bg-lime-400",
+                    info.level === "low" && "bg-amber-400",
+                    info.level === "full" && "bg-rose-400",
+                    info.level === "pending" && "bg-slate-500",
+                    info.level === "closed" && "bg-slate-300",
+                    selectedDay && info.level === "available" && "bg-slate-950"
+                  )}
+                  aria-hidden="true"
+                />
+              ) : (
+                <span className="mt-1 h-1.5 w-1.5" />
+              )}
+            </button>
+          );
+        })}
+        <label className="relative flex min-h-[4.75rem] min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-white/5">
+          <CalendarIcon className="h-5 w-5" />
+          <span className="sr-only">Elegir fecha</span>
           <input
             type="date"
             aria-label="Elegir fecha"
             min={today}
             value={date}
-            onChange={(event) => {
-              const next = event.target.value;
-              setDate(next);
-              if (next < windowStart || next > addDays(windowStart, 6)) setWindowStart(next < today ? today : next);
-            }}
+            onChange={(event) => chooseDate(event.target.value)}
             className="absolute inset-0 cursor-pointer opacity-0"
           />
         </label>
         <button
           type="button"
-          aria-label="Semana siguiente"
-          className="min-h-11 min-w-11 shrink-0 rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-sm"
-          onClick={() => setWindowStart((current) => addDays(current, 7))}
+          aria-label="Días siguientes"
+          className="inline-flex min-h-[4.75rem] min-w-11 shrink-0 items-center justify-center rounded-2xl bg-white/5 text-lg"
+          onClick={() => setWindowStart((current) => addDaysIso(current, 7))}
         >
           ›
         </button>
       </div>
 
-      <div className="grid gap-2 sm:flex sm:flex-wrap">
-        {club.courts.length > 1 ? (
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        {club.courts.length > 1 && club.courts.length <= 4 ? (
+          <div className="flex max-w-full gap-1 overflow-x-auto rounded-xl bg-white/5 p-1">
+            <button
+              type="button"
+              className={cn("min-h-10 shrink-0 rounded-lg px-3 text-sm", courtId == null ? "bg-white/15 text-white" : "text-slate-300")}
+              onClick={() => setCourtId(null)}
+            >
+              Todas
+            </button>
+            {club.courts.map((court) => (
+              <button
+                key={court.id}
+                type="button"
+                className={cn("min-h-10 shrink-0 rounded-lg px-3 text-sm", courtId === court.id ? "bg-white/15 text-white" : "text-slate-300")}
+                onClick={() => setCourtId(court.id)}
+              >
+                {court.name}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {club.courts.length > 4 ? (
           <select
             value={courtId ?? ""}
             onChange={(event) => setCourtId(event.target.value ? Number(event.target.value) : null)}
             className="h-11 w-full rounded-xl border border-white/10 bg-white/5 px-3 text-sm sm:w-auto"
+            aria-label="Filtrar por cancha"
           >
             <option value="">Todas las canchas</option>
             {club.courts.map((court) => (
@@ -234,121 +372,152 @@ export function AvailabilityBoard({
           </select>
         ) : null}
         {club.showOccupied ? (
-          <div className="grid w-full grid-cols-2 rounded-xl border border-white/10 p-1 text-sm sm:flex sm:w-auto">
+          <div className="grid grid-cols-2 rounded-xl bg-white/5 p-1 text-sm sm:ml-auto sm:flex">
             <button
               type="button"
-              className={cn("min-h-10 rounded-lg px-3 py-1.5", viewMode === "available" && "bg-white/10")}
+              className={cn("inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3", viewMode === "available" && "bg-white/15")}
               onClick={() => {
                 setViewMode("available");
                 writePlayerPrefs({ viewMode: "available" });
               }}
             >
-              Solo disponibles
+              <ListIcon className="h-4 w-4" />
+              Disponibles
             </button>
             <button
               type="button"
-              className={cn("min-h-10 rounded-lg px-3 py-1.5", viewMode === "grid" && "bg-white/10")}
+              className={cn("inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3", viewMode === "grid" && "bg-white/15")}
               onClick={() => {
                 setViewMode("grid");
                 writePlayerPrefs({ viewMode: "grid" });
               }}
             >
-              Grilla completa
+              <LayoutGridIcon className="h-4 w-4" />
+              Grilla
             </button>
           </div>
         ) : null}
       </div>
 
       {club.infoMessage ? <p className="text-sm text-slate-300">{club.infoMessage}</p> : null}
-      {samePrice != null && club.showPrices ? (
-        <p className="text-sm text-slate-300">{money(samePrice)} por jugador</p>
+
+      {loading ? (
+        <div className="space-y-3" aria-live="polite" aria-busy="true">
+          <span className="sr-only">Cargando horarios</span>
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className="h-[4.5rem] animate-pulse rounded-2xl bg-white/5" />
+          ))}
+        </div>
       ) : null}
 
-      {query.isLoading ? <Loader2Icon className="h-5 w-5 animate-spin" /> : null}
       {query.isError ? (
-        <div className="space-y-2">
-          <p className="text-sm text-rose-300">{query.error instanceof Error ? query.error.message : STATUS_COPY.ERROR}</p>
-          <button type="button" className="rounded-full border border-white/15 px-3 py-1.5 text-sm" onClick={() => void query.refetch()}>
-            Reintentar
-          </button>
-        </div>
+        <EmptyState
+          icon={<CalendarDaysIcon className="h-8 w-8 text-rose-300" />}
+          title="No pudimos consultar los horarios"
+          description={query.error instanceof Error ? query.error.message : "Probá de nuevo en un momento."}
+          actionLabel="Reintentar"
+          onAction={() => void query.refetch()}
+        />
       ) : null}
 
-      {data && data.status !== "AVAILABLE" ? (
-        <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-          <p>{STATUS_COPY[data.status] ?? STATUS_COPY.ERROR}</p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="rounded-full bg-lime-400 px-3 py-1.5 text-sm font-semibold text-slate-950" onClick={() => setDate(addDays(today, 1))}>
-              Ver mañana
-            </button>
-            {club.publicWhatsapp ? (
-              <a
-                href={publicWhatsAppUrl({ phone: club.publicWhatsapp, message: `Hola, quisiera consultar turnos en ${club.name}.` }) ?? "#"}
-                className="rounded-full border border-white/15 px-3 py-1.5 text-sm"
-              >
-                Contactar al complejo
-              </a>
-            ) : null}
-          </div>
-        </div>
+      {data && data.status !== "AVAILABLE" && !loading ? (
+        <EmptyState
+          icon={<CalendarDaysIcon className="h-8 w-8 text-slate-300" />}
+          title={emptyTitle(data.status, date, today)}
+          description={emptyDescription(data.status)}
+          actionLabel={emptyAction(data.status, date, today, nextAvailable)}
+          onAction={() => {
+            if (data.status === "NO_ELIGIBLE_SLOTS" || date === today) chooseDate(addDaysIso(today, 1));
+            else if (nextAvailable) chooseDate(nextAvailable);
+            else chooseDate(addDaysIso(date, 1));
+          }}
+          secondaryHref={
+            club.publicWhatsapp && data.status === "SCHEDULE_NOT_GENERATED"
+              ? publicWhatsAppUrl({ phone: club.publicWhatsapp, message: `Hola, quisiera consultar turnos en ${club.name} para el ${longDate(date)}.` })
+              : null
+          }
+        />
       ) : null}
 
-      {data && data.slots.some((slot) => slot.state === "available") && viewMode === "available" ? (
-        <div className="space-y-3">
-          {grouped.map(([key, slots]: [string, PublicAvailabilitySlot[]]) => (
-            <div key={key} className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
-              <p className="mb-2 text-sm font-medium">
-                {slots[0].startTime} a {slots[0].endTime}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {slots.map((slot) => (
-                  <button
-                    key={`${slot.courtId}-${slot.startTime}`}
-                    type="button"
-                    onClick={() => setSelected(slot)}
-                    className="inline-flex min-h-11 items-center rounded-full bg-lime-400 px-3 py-1.5 text-sm font-semibold text-slate-950"
-                  >
-                    {slot.courtName}
-                    {club.showPrices && slot.pricePerPlayer != null && samePrice == null
-                      ? ` · ${money(slot.pricePerPlayer)}`
-                      : ""}
-                  </button>
-                ))}
-              </div>
+      {data && data.status === "AVAILABLE" && viewMode === "available" && !loading ? (
+        <div className="space-y-5">
+          {groupedByPeriod.map(([period, entries]) => (
+            <div key={period || "all"} className="space-y-2">
+              {period ? <h3 className="text-sm font-medium text-slate-400">{period}</h3> : null}
+              {entries.map(([key, slots]) => (
+                <article key={key} className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+                  <div className="mb-2 flex items-end justify-between gap-3">
+                    <div>
+                      <p className="text-xl font-semibold leading-none">{slots[0].startTime}</p>
+                      <p className="mt-1 text-sm text-slate-400">
+                        hasta {slots[0].endTime}
+                        {sameDuration == null ? ` · ${slots[0].durationMinutes} min` : ""}
+                      </p>
+                    </div>
+                    {club.showPrices && samePrice == null && slots[0].pricePerPlayer != null ? (
+                      <p className="text-sm text-slate-300">{money(slots[0].pricePerPlayer)}</p>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {slots.map((slot) => (
+                      <button
+                        key={`${slot.courtId}-${slot.startTime}`}
+                        type="button"
+                        onClick={() => setSelected(slot)}
+                        className="inline-flex min-h-11 items-center rounded-xl border border-lime-400/40 bg-lime-400/15 px-3 text-sm font-medium text-lime-200 hover:bg-lime-400/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400"
+                      >
+                        {slot.courtName}
+                      </button>
+                    ))}
+                  </div>
+                </article>
+              ))}
             </div>
           ))}
         </div>
       ) : null}
 
-      {data && data.slots.length > 0 && viewMode === "grid" && club.showOccupied ? (
+      {data && data.slots.length > 0 && viewMode === "grid" && club.showOccupied && !loading ? (
         <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-white/10">
           <table className="min-w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-white/10">
-                <th className="sticky left-0 bg-[#0b1220] px-3 py-2">Horario</th>
-                {(courtId ? club.courts.filter((court) => court.id === courtId) : club.courts).map((court) => (
-                  <th key={court.id} className="px-3 py-2">
+              <tr className="border-b border-white/10 bg-white/[0.03]">
+                <th className="sticky left-0 z-10 bg-[#0b1220] px-3 py-3 font-medium">Horario</th>
+                {visibleCourts.map((court) => (
+                  <th key={court.id} className="px-3 py-3 font-medium">
                     {court.name}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {Array.from(new Set(data.slots.map((slot) => `${slot.startTime}-${slot.endTime}`))).map((key) => {
-                const [start, end] = key.split("-");
+              {Array.from(new Set(data.slots.map((slot) => `${slot.startTime}|${slot.endTime}`))).map((key) => {
+                const [start, end] = key.split("|");
                 return (
                   <tr key={key} className="border-b border-white/5">
-                    <td className="sticky left-0 bg-[#0b1220] px-3 py-2">
-                      {start}–{end}
+                    <td className="sticky left-0 bg-[#0b1220] px-3 py-2 font-medium">
+                      {start}
+                      <span className="block text-xs font-normal text-slate-400">{end}</span>
                     </td>
-                    {(courtId ? club.courts.filter((court) => court.id === courtId) : club.courts).map((court) => {
+                    {visibleCourts.map((court) => {
                       const slot = data.slots.find((item) => item.courtId === court.id && item.startTime === start);
-                      if (!slot) return <td key={court.id} className="px-3 py-2 text-slate-500">—</td>;
+                      if (!slot) {
+                        return (
+                          <td key={court.id} className="px-3 py-2 text-slate-600">
+                            <span className="sr-only">Sin horario</span>
+                            ·
+                          </td>
+                        );
+                      }
                       if (slot.state === "available") {
                         return (
-                          <td key={court.id} className="px-3 py-2">
-                            <button type="button" className="text-lime-300 underline" onClick={() => setSelected(slot)}>
-                              Disponible
+                          <td key={court.id} className="px-2 py-2">
+                            <button
+                              type="button"
+                              className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-lime-400/15 px-2 text-lime-200 hover:bg-lime-400/25"
+                              onClick={() => setSelected(slot)}
+                            >
+                              Libre
                             </button>
                           </td>
                         );
@@ -368,16 +537,13 @@ export function AvailabilityBoard({
       ) : null}
 
       {data?.updatedAt ? (
-        <p className="text-xs text-slate-500">
-          Última consulta: {new Date(data.updatedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}
+        <p className="text-xs text-slate-500" data-tick={updatedTick}>
+          {updatedAtLabel(data.updatedAt, club.timeZone)}
         </p>
       ) : null}
 
       {selected ? (
-        <div
-          className="fixed inset-0 z-50 flex items-end bg-black/50 sm:items-center sm:justify-center sm:p-4"
-          onClick={() => setSelected(null)}
-        >
+        <div className="fixed inset-0 z-50 flex items-end bg-black/50 sm:items-center sm:justify-center sm:p-4" onClick={() => setSelected(null)}>
           <div
             role="dialog"
             aria-modal="true"
@@ -386,36 +552,48 @@ export function AvailabilityBoard({
             onClick={(event) => event.stopPropagation()}
           >
             <button
+              ref={closeRef}
               type="button"
               aria-label="Cerrar"
-              className="absolute right-3 top-3 rounded-full p-2 text-slate-300 hover:bg-white/10 hover:text-white"
+              className="absolute right-3 top-3 inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-300 hover:bg-white/10 hover:text-white"
               onClick={() => setSelected(null)}
             >
               <XIcon className="h-5 w-5" />
             </button>
-            <p className="pr-10 text-sm text-slate-400">{club.name}</p>
-            <h3 id="public-slot-title" className="pr-10 text-xl font-semibold">{selected.courtName}</h3>
-            <p className="mt-2 text-sm text-slate-300">
-              {longDate(date)}
-              <br />
-              {selected.startTime} a {selected.endTime}
-              <br />
-              Duración: {selected.durationMinutes} minutos
+            <p className="pr-12 text-sm text-slate-400">{club.name}</p>
+            <h3 id="public-slot-title" className="pr-12 text-xl font-semibold">
+              {selected.courtName}
+            </h3>
+            <p className="mt-3 text-3xl font-semibold tracking-tight">
+              {selected.startTime}
+              <span className="text-lg font-medium text-slate-400"> – {selected.endTime}</span>
             </p>
-            {club.showPrices && selected.pricePerPlayer != null ? (
-              <p className="mt-2 font-medium">{money(selected.pricePerPlayer)} por jugador</p>
-            ) : null}
-            <p className="mt-3 text-xs text-slate-400">
-              El contacto por WhatsApp no confirma la reserva. El complejo tiene que aceptarla.
-            </p>
-            <div className="mt-4 flex flex-col gap-2">
+            <dl className="mt-4 space-y-2 text-sm text-slate-200">
+              <div className="flex items-center gap-2">
+                <CalendarDaysIcon className="h-4 w-4 text-lime-300" />
+                <dd className="capitalize">{longDate(date)}</dd>
+              </div>
+              <div className="flex items-center gap-2">
+                <ClockIcon className="h-4 w-4 text-lime-300" />
+                <dd>{selected.durationMinutes} minutos</dd>
+              </div>
+              {club.showPrices && selected.pricePerPlayer != null ? (
+                <div className="flex items-center gap-2 font-medium">
+                  <span className="text-lime-300">$</span>
+                  <dd>{money(selected.pricePerPlayer)} por jugador</dd>
+                </div>
+              ) : null}
+            </dl>
+            <p className="mt-4 text-sm text-slate-400">La reserva queda confirmada cuando el complejo te responde y acepta el turno.</p>
+            <div className="mt-4">
               {club.publicWhatsapp ? (
                 <button
                   type="button"
-                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-lime-400 px-4 py-2 text-sm font-semibold text-slate-950"
+                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-lime-400 px-4 text-sm font-semibold text-slate-950"
                   onClick={() => void openWhatsApp(selected)}
                 >
-                  Reservar por WhatsApp
+                  <WhatsAppIcon className="h-5 w-5" />
+                  Solicitar turno por WhatsApp
                 </button>
               ) : (
                 <p className="text-sm text-slate-300">Este complejo todavía no publicó un WhatsApp para reservar.</p>
@@ -424,6 +602,64 @@ export function AvailabilityBoard({
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function emptyTitle(status: string, date: string, today: string): string {
+  if (status === "FULLY_BOOKED") return "No quedan turnos disponibles";
+  if (status === "SCHEDULE_NOT_GENERATED") return "La agenda todavía no está habilitada";
+  if (status === "CLOSED") return "El complejo permanecerá cerrado";
+  if (status === "NO_ELIGIBLE_SLOTS" && date === today) return "Por hoy ya no quedan turnos disponibles";
+  if (status === "NO_ELIGIBLE_SLOTS") return "No quedan horarios disponibles";
+  return "No pudimos consultar los horarios";
+}
+
+function emptyDescription(status: string): string {
+  if (status === "FULLY_BOOKED") return "Todos los horarios de este día están ocupados.";
+  if (status === "SCHEDULE_NOT_GENERATED") return "Si querés consultar por esta fecha, comunicate directamente con el complejo.";
+  if (status === "CLOSED") return "El complejo permanecerá cerrado durante esta fecha.";
+  if (status === "NO_ELIGIBLE_SLOTS") return "Ya no hay horarios para reservar en esta fecha.";
+  return "Probá de nuevo en un momento.";
+}
+
+function emptyAction(status: string, date: string, today: string, nextAvailable: string | null): string {
+  if (status === "NO_ELIGIBLE_SLOTS" && date === today) return "Ver turnos de mañana";
+  if (nextAvailable) return "Ver próximo día disponible";
+  return "Elegir otra fecha";
+}
+
+function EmptyState({
+  icon,
+  title,
+  description,
+  actionLabel,
+  onAction,
+  secondaryHref,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  actionLabel: string;
+  onAction: () => void;
+  secondaryHref?: string | null;
+}) {
+  return (
+    <div className="space-y-3 rounded-3xl border border-white/10 bg-white/[0.04] px-4 py-8 text-center">
+      <div className="flex justify-center">{icon}</div>
+      <h3 className="text-lg font-semibold">{title}</h3>
+      <p className="text-sm text-slate-300">{description}</p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <button type="button" className="inline-flex min-h-11 items-center rounded-xl bg-lime-400 px-4 text-sm font-semibold text-slate-950" onClick={onAction}>
+          {actionLabel}
+        </button>
+        {secondaryHref ? (
+          <a href={secondaryHref} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm">
+            <WhatsAppIcon className="h-4 w-4" />
+            Consultar por WhatsApp
+          </a>
+        ) : null}
+      </div>
     </div>
   );
 }

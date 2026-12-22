@@ -34,14 +34,21 @@ export default async function ClubPublicHomePage({
   searchParams,
 }: {
   params: { slug: string };
-  searchParams: { preview?: string; fecha?: string };
+  searchParams: { preview?: string; fecha?: string; cancha?: string; vista?: string };
 }) {
   const preview = searchParams.preview === "1";
   const club = await loadPublishedClub(params.slug, preview);
   return (
     <>
       <ClubJsonLd club={club} />
-      <ClubPublicView club={club} section="home" initialDate={searchParams.fecha ?? null} preview={preview} />
+      <ClubPublicView
+        club={club}
+        section="home"
+        initialDate={searchParams.fecha ?? null}
+        initialCourt={searchParams.cancha ?? null}
+        initialVista={searchParams.vista ?? null}
+        preview={preview}
+      />
     </>
   );
 }
