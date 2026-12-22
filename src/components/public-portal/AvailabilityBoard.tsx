@@ -29,7 +29,7 @@ import {
 } from "@/lib/public-portal/dates";
 import { emptyAvailabilityActionLabel, nextAvailabilityDate, shiftVisibleWindow } from "@/lib/public-portal/board";
 import { clubNavQuery, type ClubNavState } from "@/lib/public-portal/nav";
-import { readPlayerPrefs, writePlayerPrefs } from "@/lib/public-portal/prefs";
+import { writePlayerPrefs } from "@/lib/public-portal/prefs";
 import { dayAvailabilityLabel, dayAvailabilityShortLabel, type PublicAvailabilityDaySummary } from "@/lib/public-portal/summary";
 import type { PublicAvailabilityResult, PublicAvailabilitySlot, PublicClubProfile } from "@/lib/public-portal/types";
 import { publicWhatsAppUrl, reservationRequestMessage } from "@/lib/public-portal/whatsapp";
@@ -55,7 +55,7 @@ async function fetchSummary(slug: string, start: string, end: string, courtId: n
   if (preview) params.set("preview", "1");
   const response = await fetch(`/api/public/clubs/${slug}/availability-summary?${params.toString()}`, { cache: "no-store" });
   const body = await response.json().catch(() => null);
-  if (!response.ok) return [] as PublicAvailabilityDaySummary[];
+  if (!response.ok) throw new Error(body?.error ?? "No pudimos consultar la disponibilidad de los próximos días.");
   return (body.days ?? []) as PublicAvailabilityDaySummary[];
 }
 
@@ -97,35 +97,24 @@ export function AvailabilityBoard({
   onNavChangeRef.current = onNavChange;
 
   useEffect(() => {
-    if (isUsablePublicDate(initialDate, today)) setDate(initialDate);
-    if (initialCourt && club.courts.some((court) => court.id === initialCourt)) setCourtId(initialCourt);
-    else if (initialCourt == null) setCourtId(null);
-    if (initialVista) setViewMode(initialVista);
-    else setViewMode(readPlayerPrefs().viewMode);
+    const nextDate = isUsablePublicDate(initialDate, today) ? initialDate : today;
+    setDate((current) => (current === nextDate ? current : nextDate));
+    const nextCourt = initialCourt && club.courts.some((court) => court.id === initialCourt) ? initialCourt : null;
+    setCourtId((current) => (current === nextCourt ? current : nextCourt));
+    const nextVista = initialVista ?? "available";
+    setViewMode((current) => (current === nextVista ? current : nextVista));
   }, [club.courts, initialCourt, initialDate, initialVista, today]);
 
   useEffect(() => {
     if (date < windowStart || date > addDaysIso(windowStart, 6)) {
-      setWindowStart(date < today ? today : date);
+      const nextStart = date < today ? today : date;
+      setWindowStart((current) => (current === nextStart ? current : nextStart));
     }
   }, [date, today, windowStart]);
 
   useEffect(() => {
     selectedDayRef.current?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
   }, [date, windowStart]);
-
-  useEffect(() => {
-    const state: ClubNavState = { fecha: date, cancha: courtId, vista: viewMode };
-    onNavChangeRef.current?.(state);
-    const url = new URL(window.location.href);
-    const clubHome = `/${club.slug}`;
-    const clubTurnos = `/${club.slug}/turnos`;
-    if (url.pathname !== clubHome && url.pathname !== clubTurnos) return;
-    const query = clubNavQuery(state);
-    const next = `${url.pathname}${query}${preview ? `${query ? "&" : "?"}preview=1` : ""}`;
-    const current = `${url.pathname}${url.search}`;
-    if (current !== next) window.history.replaceState(null, "", next);
-  }, [club.slug, courtId, date, preview, viewMode]);
 
   useEffect(() => {
     if (!selected) return;
@@ -160,19 +149,22 @@ export function AvailabilityBoard({
     queryKey: ["public-availability-summary", club.slug, days[0], summaryEnd, courtId, preview],
     queryFn: () => fetchSummary(club.slug, days[0], summaryEnd, courtId, preview),
     staleTime: 30_000,
+    retry: 2,
   });
   const summaryByDate = useMemo(() => new Map((summary.data ?? []).map((item) => [item.date, item])), [summary.data]);
+  const refetchAvailability = query.refetch;
+  const refetchSummary = summary.refetch;
 
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible") {
-        void query.refetch();
-        void summary.refetch();
+        void refetchAvailability();
+        void refetchSummary();
       }
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [query, summary]);
+  }, [refetchAvailability, refetchSummary]);
 
   const data = query.data?.date === date ? query.data : undefined;
   const loading = query.isLoading || (query.isFetching && !data);
@@ -230,10 +222,26 @@ export function AvailabilityBoard({
     if (href) window.open(href, "_blank", "noopener,noreferrer");
   }
 
+  function emitNav(next: ClubNavState) {
+    onNavChangeRef.current?.(next);
+  }
+
   function chooseDate(next: string) {
     if (!isUsablePublicDate(next, today)) return;
     setSelected(null);
-    setDate(next);
+    setDate((current) => (current === next ? current : next));
+    emitNav({ fecha: next, cancha: courtId, vista: viewMode });
+  }
+
+  function chooseCourt(next: number | null) {
+    setCourtId((current) => (current === next ? current : next));
+    emitNav({ fecha: date, cancha: next, vista: viewMode });
+  }
+
+  function chooseView(next: "available" | "grid") {
+    setViewMode((current) => (current === next ? current : next));
+    writePlayerPrefs({ viewMode: next });
+    emitNav({ fecha: date, cancha: courtId, vista: next });
   }
 
   function shiftWindow(direction: -1 | 1) {
@@ -389,7 +397,7 @@ export function AvailabilityBoard({
             <button
               type="button"
                 className={cn("min-h-10 shrink-0 rounded-lg px-2.5 text-sm sm:px-3", courtId == null ? "bg-white/15 text-white" : "text-slate-300")}
-              onClick={() => setCourtId(null)}
+              onClick={() => chooseCourt(null)}
             >
               Todas
             </button>
@@ -398,7 +406,7 @@ export function AvailabilityBoard({
                 key={court.id}
                 type="button"
                 className={cn("min-h-10 shrink-0 rounded-lg px-2.5 text-sm sm:px-3", courtId === court.id ? "bg-white/15 text-white" : "text-slate-300")}
-                onClick={() => setCourtId(court.id)}
+                onClick={() => chooseCourt(court.id)}
               >
                 {court.name}
               </button>
@@ -408,7 +416,7 @@ export function AvailabilityBoard({
         {club.courts.length > 4 ? (
           <select
             value={courtId ?? ""}
-            onChange={(event) => setCourtId(event.target.value ? Number(event.target.value) : null)}
+            onChange={(event) => chooseCourt(event.target.value ? Number(event.target.value) : null)}
             className="h-11 w-full rounded-xl border border-white/10 bg-white/5 px-3 text-sm sm:w-auto"
             aria-label="Filtrar por cancha"
           >
@@ -425,10 +433,7 @@ export function AvailabilityBoard({
             <button
               type="button"
               className={cn("inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3", viewMode === "available" && "bg-white/15")}
-              onClick={() => {
-                setViewMode("available");
-                writePlayerPrefs({ viewMode: "available" });
-              }}
+              onClick={() => chooseView("available")}
             >
               <ListIcon className="hidden h-4 w-4 sm:block" />
               Disponibles
@@ -436,10 +441,7 @@ export function AvailabilityBoard({
             <button
               type="button"
               className={cn("inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3", viewMode === "grid" && "bg-white/15")}
-              onClick={() => {
-                setViewMode("grid");
-                writePlayerPrefs({ viewMode: "grid" });
-              }}
+              onClick={() => chooseView("grid")}
             >
               <LayoutGridIcon className="hidden h-4 w-4 sm:block" />
               Grilla
