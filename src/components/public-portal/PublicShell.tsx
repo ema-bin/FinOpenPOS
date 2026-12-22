@@ -1,34 +1,71 @@
-import Link from "next/link";
+"use client";
+
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { HeartIcon, SearchIcon } from "lucide-react";
 
 export function PublicShell({
   children,
-  clubName,
 }: {
   children: ReactNode;
   clubName?: string | null;
 }) {
   return (
     <div className="min-h-dvh w-full overflow-x-clip bg-[#0b1220] text-slate-50">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b1220]/90 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 px-4">
-          <Link href="/jugar" className="shrink-0 text-sm font-semibold tracking-wide">
-            PadelCentral
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b1220]/92 pt-[env(safe-area-inset-top)] backdrop-blur">
+        <div className="mx-auto flex h-12 w-full max-w-6xl items-center justify-between gap-3 px-4">
+          <Link href="/jugar" className="flex min-w-0 items-center gap-2" aria-label="PadelCentral, buscar complejos">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/meta/padelcentral-app-icon.svg" alt="" className="h-7 w-7 rounded-lg" />
+            <span className="truncate text-sm font-semibold tracking-wide">PadelCentral</span>
           </Link>
-          <nav className="flex min-w-0 items-center gap-3 text-sm text-slate-300">
-            {clubName ? <span className="hidden max-w-[10rem] truncate sm:inline">{clubName}</span> : null}
-            <Link href="/jugar" className="hover:text-white">
-              Buscar
+          <nav className="flex items-center gap-1">
+            <Link
+              href="/jugar"
+              aria-label="Buscar complejo"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-200 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400 sm:w-auto sm:gap-2 sm:px-3"
+            >
+              <SearchIcon className="h-5 w-5" />
+              <span className="hidden text-sm sm:inline">Buscar</span>
             </Link>
-            <Link href="/home" className="hover:text-white">
-              Clubes
+            <Link
+              href="/jugar#favoritos"
+              aria-label="Mis favoritos"
+              onClick={(event) => {
+                if (window.location.pathname !== "/jugar") return;
+                event.preventDefault();
+                document.getElementById("favoritos")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                window.history.replaceState(null, "", "/jugar#favoritos");
+              }}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-200 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400 sm:w-auto sm:gap-2 sm:px-3"
+            >
+              <HeartIcon className="h-5 w-5" />
+              <span className="hidden text-sm sm:inline">Favoritos</span>
+            </Link>
+            <Link
+              href="/home"
+              className="hidden h-11 items-center rounded-xl px-3 text-sm text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400 sm:inline-flex"
+            >
+              Para clubes
             </Link>
           </nav>
         </div>
       </header>
-      <div className="mx-auto w-full min-w-0 max-w-5xl px-4 py-5">{children}</div>
-      <footer className="mx-auto w-full max-w-5xl px-4 pb-[max(2rem,env(safe-area-inset-bottom))] text-xs text-slate-400">
-        Gestionado con PadelCentral
+      <div className="mx-auto w-full min-w-0 max-w-6xl px-4 py-4 sm:py-5">{children}</div>
+      <footer className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+        <Link href="/home" className="inline-flex items-center gap-2 hover:text-slate-200">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/meta/padelcentral-app-icon.svg" alt="" className="h-5 w-5 rounded-md" />
+          Gestionado con PadelCentral
+        </Link>
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <Link href="/jugar" className="hover:text-slate-200">
+            Buscar otros complejos
+          </Link>
+          <Link href="/home" className="hover:text-slate-200">
+            ¿Tenés un complejo? Conocé PadelCentral
+          </Link>
+        </div>
       </footer>
     </div>
   );

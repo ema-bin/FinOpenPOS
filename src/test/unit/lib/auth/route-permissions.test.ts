@@ -350,6 +350,7 @@ describe("APIs por rol", () => {
     expect(resolveApiRequirement("/api/public/clubs", "GET")?.kind).toBe("public");
     expect(resolveApiRequirement("/api/public/clubs/pcp", "GET")?.kind).toBe("public");
     expect(resolveApiRequirement("/api/public/clubs/pcp/availability", "GET")?.kind).toBe("public");
+    expect(resolveApiRequirement("/api/public/clubs/pcp/availability-summary", "GET")?.kind).toBe("public");
     expect(canApi([], "/api/club/public-page", "GET")).toBe(false);
     expect(canApi([], "/api/court-reservations", "POST")).toBe(false);
   });

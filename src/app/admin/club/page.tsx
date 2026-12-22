@@ -338,7 +338,7 @@ export default function ClubSettingsPage() {
           <div className="space-y-2">
             <Label htmlFor="club-share-bg">Fondo</Label>
             <p className="text-sm text-muted-foreground">
-              Se usa en el flier de turnos y en la página pública. Si no hay imagen, el flier usa un fondo con los colores de arriba.
+              Se usa en el flier de turnos y como portada de la página pública. Recomendado: 1600×900 px o más, horizontal, JPG o WebP, con el motivo principal cerca del centro. No uses el logo ampliado como portada.
             </p>
             {draft.share_background_url ? (
               <img src={draft.share_background_url} alt="" className="h-28 w-full rounded-md object-cover" />

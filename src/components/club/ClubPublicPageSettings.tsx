@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { PUBLIC_AMENITIES } from "@/lib/public-portal/amenities";
+import { PUBLIC_GALLERY_MAX } from "@/lib/public-portal/gallery";
 import { normalizePublicSlug, publicSlugError, suggestPublicSlug } from "@/lib/public-portal/slug";
 import type { ClubPublicAdminView } from "@/lib/public-portal/store";
 import { ARGENTINE_PROVINCES } from "@/lib/whatsapp-cloud/club-settings";
@@ -255,12 +256,27 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
       <Card>
         <CardHeader>
           <CardTitle>Identidad visual</CardTitle>
-          <CardDescription>Si dejás el nombre vacío, se usa el de la ficha. El logo y el fondo se toman de la configuración del complejo.</CardDescription>
+          <CardDescription>
+            Si dejás el nombre vacío, se usa el de la ficha. El nombre interno del complejo no cambia. El logo y la portada se toman de la configuración del complejo. Portada recomendada: 1600×900 px, horizontal, con el motivo principal visible al recortar.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="grid gap-2">
             <Label>Nombre público</Label>
             <Input value={draft.public_name ?? ""} disabled={!canWrite} onChange={(event) => set("public_name", event.target.value)} placeholder={draft.clubName} />
+          </div>
+          <div className="grid gap-2">
+            <Label>Punto de la portada</Label>
+            <select
+              className="h-10 rounded-md border bg-background px-3 text-sm"
+              value={draft.cover_position ?? "center"}
+              disabled={!canWrite}
+              onChange={(event) => set("cover_position", event.target.value as ClubPublicAdminView["cover_position"])}
+            >
+              <option value="center">Centro</option>
+              <option value="top">Superior</option>
+              <option value="bottom">Inferior</option>
+            </select>
           </div>
           <div className="grid gap-2">
             <Label>Descripción breve</Label>
@@ -323,6 +339,10 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
             <Input value={draft.instagram_url ?? ""} disabled={!canWrite} onChange={(event) => set("instagram_url", event.target.value)} placeholder="@usuario o instagram.com/usuario" />
           </div>
           <div className="grid gap-2">
+            <Label>Facebook</Label>
+            <Input value={draft.facebook_url ?? ""} disabled={!canWrite} onChange={(event) => set("facebook_url", event.target.value)} placeholder="facebook.com/pagina" />
+          </div>
+          <div className="grid gap-2">
             <Label>Sitio web</Label>
             <Input value={draft.website_url ?? ""} disabled={!canWrite} onChange={(event) => set("website_url", event.target.value)} placeholder="https://..." />
           </div>
@@ -379,23 +399,126 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
             {draft.courts.map((court) => {
               const checked = draft.courtIds.includes(court.id);
               return (
-                <label key={court.id} className="flex items-center gap-2 text-sm">
-                  <Checkbox
-                    checked={checked}
-                    disabled={!canWrite || !court.isActive}
-                    onCheckedChange={(value) => {
-                      const next = new Set(draft.courtIds);
-                      if (value) next.add(court.id);
-                      else next.delete(court.id);
-                      set("courtIds", Array.from(next));
-                    }}
+                <div key={court.id} className="grid gap-2 rounded-md border p-2 sm:grid-cols-[auto_1fr_1fr] sm:items-center">
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={checked}
+                      disabled={!canWrite || !court.isActive}
+                      onCheckedChange={(value) => {
+                        const next = new Set(draft.courtIds);
+                        if (value) next.add(court.id);
+                        else next.delete(court.id);
+                        set("courtIds", Array.from(next));
+                      }}
+                    />
+                    {court.name}
+                    {!court.isActive ? " (inactiva)" : ""}
+                  </label>
+                  <Input
+                    value={court.publicName ?? ""}
+                    disabled={!canWrite}
+                    placeholder="Nombre público, ej. Cancha 1"
+                    onChange={(event) =>
+                      set(
+                        "courts",
+                        draft.courts.map((item) => (item.id === court.id ? { ...item, publicName: event.target.value } : item))
+                      )
+                    }
                   />
-                  {court.name}
-                  {!court.isActive ? " (inactiva)" : ""}
-                </label>
+                </div>
               );
             })}
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Galería</CardTitle>
+          <CardDescription>
+            Hasta {PUBLIC_GALLERY_MAX} fotos del complejo. Recomendado: 1200 px de ancho o más, JPG o WebP. Si no hay fotos, la sección no se muestra.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {(draft.gallery ?? []).map((image, index) => (
+            <div key={`${image.imageUrl}-${index}`} className="grid gap-2 rounded-md border p-3 sm:grid-cols-[6rem_1fr_auto] sm:items-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={image.imageUrl} alt="" className="h-16 w-24 rounded object-cover" />
+              <div className="space-y-2">
+                <Input
+                  value={image.caption ?? ""}
+                  disabled={!canWrite}
+                  placeholder="Descripción opcional"
+                  onChange={(event) =>
+                    set(
+                      "gallery",
+                      draft.gallery.map((item, itemIndex) => (itemIndex === index ? { ...item, caption: event.target.value } : item))
+                    )
+                  }
+                />
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={image.enabled}
+                    disabled={!canWrite}
+                    onCheckedChange={(value) =>
+                      set(
+                        "gallery",
+                        draft.gallery.map((item, itemIndex) => (itemIndex === index ? { ...item, enabled: value === true } : item))
+                      )
+                    }
+                  />
+                  Visible en la página pública
+                </label>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!canWrite || index === 0}
+                  onClick={() => {
+                    const next = [...draft.gallery];
+                    [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                    set("gallery", next);
+                  }}
+                >
+                  Subir
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!canWrite}
+                  onClick={() => set("gallery", draft.gallery.filter((_, itemIndex) => itemIndex !== index))}
+                >
+                  Quitar
+                </Button>
+              </div>
+            </div>
+          ))}
+          {canWrite && (draft.gallery ?? []).length < PUBLIC_GALLERY_MAX ? (
+            <Input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (!file) return;
+                const body = new FormData();
+                body.set("file", file);
+                void fetch("/api/club/public-gallery", { method: "POST", body })
+                  .then(async (response) => {
+                    const payload = await response.json().catch(() => null);
+                    if (!response.ok) throw new Error(payload?.error ?? "No se pudo subir la imagen");
+                    set("gallery", [
+                      ...(draft.gallery ?? []),
+                      { id: Date.now(), imageUrl: payload.url, caption: null, enabled: true, sortOrder: (draft.gallery ?? []).length },
+                    ]);
+                  })
+                  .catch((uploadError) => toast.error(uploadError instanceof Error ? uploadError.message : "No se pudo subir la imagen"));
+              }}
+            />
+          ) : null}
         </CardContent>
       </Card>
 
@@ -423,19 +546,35 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
           ) : null}
           {draft.ads.length === 0 ? <p className="text-sm text-muted-foreground">No hay publicidades cargadas.</p> : null}
           {draft.ads.map((ad) => (
-            <label key={ad.id} className="flex items-center gap-2 text-sm">
-              <Checkbox
-                checked={ad.showOnPublicPage}
+            <div key={ad.id} className="flex flex-wrap items-center gap-3 text-sm">
+              <label className="flex items-center gap-2">
+                <Checkbox
+                  checked={ad.showOnPublicPage}
+                  disabled={!canWrite}
+                  onCheckedChange={(value) =>
+                    set(
+                      "ads",
+                      draft.ads.map((item) => (item.id === ad.id ? { ...item, showOnPublicPage: value === true } : item))
+                    )
+                  }
+                />
+                {ad.name}: {ad.isActive ? "activa" : "inactiva"}
+              </label>
+              <select
+                className="h-9 rounded-md border bg-background px-2 text-sm"
+                value={ad.cardTone ?? "light"}
                 disabled={!canWrite}
-                onCheckedChange={(value) =>
+                onChange={(event) =>
                   set(
                     "ads",
-                    draft.ads.map((item) => (item.id === ad.id ? { ...item, showOnPublicPage: value === true } : item))
+                    draft.ads.map((item) => (item.id === ad.id ? { ...item, cardTone: event.target.value === "dark" ? "dark" : "light" } : item))
                   )
                 }
-              />
-              {ad.name}: {ad.isActive ? "activa" : "inactiva"}
-            </label>
+              >
+                <option value="light">Fondo claro</option>
+                <option value="dark">Fondo oscuro</option>
+              </select>
+            </div>
           ))}
         </CardContent>
       </Card>

@@ -8,6 +8,9 @@ export const PUBLIC_AMENITIES = [
   { id: "espectadores", label: "Espacio para espectadores" },
   { id: "paletas", label: "Alquiler de paletas" },
   { id: "accesorios", label: "Venta de accesorios" },
+  { id: "clases", label: "Clases de pádel" },
+  { id: "streaming", label: "Streaming" },
+  { id: "maquina", label: "Máquina de entrenamiento" },
 ] as const;
 
 export type PublicAmenityId = (typeof PUBLIC_AMENITIES)[number]["id"];

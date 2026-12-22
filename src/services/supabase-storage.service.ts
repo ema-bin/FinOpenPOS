@@ -84,6 +84,18 @@ class SupabaseStorageService {
     return publicData.publicUrl;
   }
 
+  async uploadClubGalleryImage(file: File): Promise<string> {
+    const rawExt = (file.name.split(".").pop() ?? "jpg").toLowerCase();
+    const ext = ["png", "jpg", "jpeg", "webp"].includes(rawExt) ? rawExt : "jpg";
+    const key = `club-gallery/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+    const { data, error } = await this.client.storage
+      .from("advertisements")
+      .upload(key, file, { cacheControl: "3600" });
+    if (error || !data) throw error ?? new Error("Upload failed");
+    const { data: publicData } = this.client.storage.from("advertisements").getPublicUrl(data.path);
+    return publicData.publicUrl;
+  }
+
   async uploadClubShareBackground(file: File): Promise<string> {
     const rawExt = (file.name.split(".").pop() ?? "jpg").toLowerCase();
     const ext = ["png", "jpg", "jpeg", "webp"].includes(rawExt) ? rawExt : "jpg";

@@ -1,158 +1,192 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { HeartIcon } from "lucide-react";
+import { CalendarDaysIcon, HeartIcon, InfoIcon, MapPinIcon } from "lucide-react";
 import { AvailabilityBoard } from "@/components/public-portal/AvailabilityBoard";
+import { ClubInfoView } from "@/components/public-portal/ClubInfoView";
 import { ShareButton } from "@/components/public-portal/ShareButton";
 import { SponsorsMarquee } from "@/components/public-portal/SponsorsMarquee";
 import { amenityLabel } from "@/lib/public-portal/amenities";
+import { AMENITY_ICONS } from "@/lib/public-portal/amenity-icons";
+import { todayInZone } from "@/lib/public-portal/dates";
+import {
+  clubInfoHref,
+  clubTurnosHref,
+  parseVistaParam,
+  readClubNav,
+  writeClubNav,
+  type ClubNavState,
+} from "@/lib/public-portal/nav";
 import { readPlayerPrefs, rememberClubVisit, toggleFavorite } from "@/lib/public-portal/prefs";
 import type { PublicClubProfile } from "@/lib/public-portal/types";
-import { publicWhatsAppUrl } from "@/lib/public-portal/whatsapp";
 import { cn } from "@/lib/utils";
+
+function coverObjectPosition(position: PublicClubProfile["coverPosition"]): string {
+  if (position === "top") return "object-top";
+  if (position === "bottom") return "object-bottom";
+  return "object-center";
+}
 
 export function ClubPublicView({
   club,
   section,
   initialDate,
+  initialCourt,
+  initialVista,
   preview,
 }: {
   club: PublicClubProfile;
   section: "home" | "turnos" | "informacion";
   initialDate?: string | null;
+  initialCourt?: string | null;
+  initialVista?: string | null;
   preview?: boolean;
 }) {
+  const today = todayInZone(club.timeZone);
   const [favorite, setFavorite] = useState(false);
+  const [nav, setNav] = useState<ClubNavState>({
+    fecha: initialDate && initialDate >= today ? initialDate : null,
+    cancha: initialCourt && club.courts.some((court) => String(court.id) === initialCourt) ? Number(initialCourt) : null,
+    vista: parseVistaParam(initialVista),
+  });
 
   useEffect(() => {
     rememberClubVisit(club.slug, club.city);
     setFavorite(readPlayerPrefs().favorites.includes(club.slug));
-  }, [club.slug, club.city]);
+    const stored = readClubNav(club.slug);
+    const next: ClubNavState = {
+      fecha: initialDate && initialDate >= today ? initialDate : stored.fecha && stored.fecha >= today ? stored.fecha : null,
+      cancha:
+        initialCourt && club.courts.some((court) => String(court.id) === initialCourt)
+          ? Number(initialCourt)
+          : stored.cancha && club.courts.some((court) => court.id === stored.cancha)
+            ? stored.cancha
+            : null,
+      vista: parseVistaParam(initialVista) ?? stored.vista,
+    };
+    setNav(next);
+    writeClubNav(club.slug, next);
+  }, [club.slug, club.city, club.courts, initialCourt, initialDate, initialVista, today]);
 
   const showAvailability = club.availabilityEnabled && section !== "informacion";
+  const compactHero = section !== "informacion";
   const place = [club.city, club.province].filter(Boolean).join(", ");
+  const feature = club.amenities[0] ? amenityLabel(club.amenities[0]) : null;
+  const FeatureIcon = club.amenities[0] ? AMENITY_ICONS[club.amenities[0]] : null;
+  const shareUrl = useMemo(() => {
+    if (typeof window === "undefined") return `/${club.slug}`;
+    return window.location.href;
+  }, [club.slug]);
 
   return (
-    <div className="min-w-0 max-w-full space-y-5">
-      <section className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04]">
-        <div className="relative h-28 bg-gradient-to-br from-lime-400/25 to-sky-500/20 sm:h-36">
+    <div className="min-w-0 max-w-full space-y-4">
+      <section className="overflow-hidden rounded-3xl border border-white/10 bg-[#111827]">
+        <div className={cn("relative bg-gradient-to-br from-lime-400/20 via-slate-800 to-sky-900/40", compactHero ? "h-28 sm:h-40" : "h-40 sm:h-56")}>
           {club.coverUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={club.coverUrl} alt="" className="h-full w-full object-cover" />
-          ) : null}
-        </div>
-        <div className="space-y-3 p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              {club.logoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={club.logoUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
-              ) : null}
-              <div className="min-w-0">
-                <h1 className="break-words text-2xl font-semibold">{club.name}</h1>
-                {place ? <p className="text-sm text-slate-300">{place}</p> : null}
-              </div>
-            </div>
+            <img src={club.coverUrl} alt="" className={cn("h-full w-full object-cover", coverObjectPosition(club.coverPosition))} />
+          ) : (
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(185,246,74,0.18),transparent_42%),linear-gradient(135deg,#132033,#0b1220)]" />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0b1220]/80 via-transparent to-black/20" />
+          <div className="absolute right-3 top-3 flex gap-1">
             <button
               type="button"
               aria-label={favorite ? "Quitar de favoritos" : "Marcar como favorito"}
               onClick={() => setFavorite(toggleFavorite(club.slug).favorites.includes(club.slug))}
-              className="rounded-full p-2 hover:bg-white/10"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-black/35 text-white backdrop-blur hover:bg-black/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400"
             >
               <HeartIcon className={cn("h-5 w-5", favorite && "fill-rose-400 text-rose-400")} />
             </button>
+            <ShareButton
+              iconOnly
+              title={club.name}
+              text={`Mirá ${club.name} en PadelCentral.`}
+              url={shareUrl}
+              label="Compartir complejo"
+              className="bg-black/35 text-white backdrop-blur hover:bg-black/50"
+            />
           </div>
-          {club.shortDescription ? <p className="text-sm text-slate-300">{club.shortDescription}</p> : null}
-          <div className="flex flex-wrap gap-2">
-            <ShareButton title={club.name} text={`Mirá ${club.name} en PadelCentral.`} url={typeof window === "undefined" ? `/${club.slug}` : window.location.href} />
-            <Link href="/jugar" className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm">
-              Cambiar complejo
-            </Link>
-            {club.instagramUrl ? (
-              <a href={club.instagramUrl} className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
-                Instagram
-              </a>
-            ) : null}
-            {club.websiteUrl ? (
-              <a href={club.websiteUrl} className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
-                Sitio web
-              </a>
-            ) : null}
+        </div>
+        <div className="relative px-4 pb-4">
+          <div className="-mt-8 flex items-end gap-3">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#0b1220] bg-[#1b2436] sm:h-[4.5rem] sm:w-[4.5rem]">
+              {club.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={club.logoUrl} alt="" className="h-full w-full object-contain p-1.5" />
+              ) : (
+                <span className="text-lg font-semibold text-lime-300">{club.name.slice(0, 1)}</span>
+              )}
+            </div>
+            <div className="min-w-0 pb-1">
+              <h1 className="break-words text-2xl font-semibold leading-tight sm:text-3xl">{club.name}</h1>
+              {place ? (
+                <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-300">
+                  <MapPinIcon className="h-3.5 w-3.5 shrink-0" />
+                  {place}
+                </p>
+              ) : null}
+            </div>
           </div>
+          <p className="mt-3 flex flex-wrap items-center gap-1.5 text-sm text-slate-300">
+            <span>
+              {club.courtCount} {club.courtCount === 1 ? "cancha" : "canchas"}
+            </span>
+            {feature && FeatureIcon ? (
+              <span className="inline-flex items-center gap-1">
+                <span aria-hidden="true">·</span>
+                <FeatureIcon className="h-3.5 w-3.5 shrink-0" />
+                {feature}
+              </span>
+            ) : null}
+          </p>
+          {club.shortDescription && !compactHero ? <p className="mt-2 text-sm leading-6 text-slate-300">{club.shortDescription}</p> : null}
         </div>
       </section>
 
-      <nav className="flex flex-wrap gap-2">
-        {club.availabilityEnabled ? (
+      <nav className="sticky top-[calc(3rem+env(safe-area-inset-top))] z-30 -mx-4 overflow-x-auto border-b border-white/10 bg-[#0b1220]/95 px-4 backdrop-blur">
+        <div className="flex min-w-max gap-1">
+          {club.availabilityEnabled ? (
+            <Link
+              href={clubTurnosHref(club.slug, nav)}
+              className={cn(
+                "inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm",
+                section !== "informacion" ? "border-lime-400 text-white" : "border-transparent text-slate-400 hover:text-white"
+              )}
+            >
+              <CalendarDaysIcon className="h-4 w-4" />
+              Turnos
+            </Link>
+          ) : null}
           <Link
-            href={`/${club.slug}/turnos`}
-            className={cn("inline-flex min-h-10 items-center rounded-full px-3 py-1.5 text-sm", section !== "informacion" ? "bg-lime-400 text-slate-950" : "border border-white/15")}
+            href={clubInfoHref(club.slug, nav)}
+            className={cn(
+              "inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm",
+              section === "informacion" ? "border-lime-400 text-white" : "border-transparent text-slate-400 hover:text-white"
+            )}
           >
-            Turnos
+            <InfoIcon className="h-4 w-4" />
+            Información
           </Link>
-        ) : null}
-        <Link
-          href={`/${club.slug}/informacion`}
-          className={cn("inline-flex min-h-10 items-center rounded-full px-3 py-1.5 text-sm", section === "informacion" ? "bg-lime-400 text-slate-950" : "border border-white/15")}
-        >
-          Información
-        </Link>
+        </div>
       </nav>
 
-      {showAvailability ? <AvailabilityBoard club={club} initialDate={initialDate} preview={preview} /> : null}
-
-      {section === "informacion" || !club.availabilityEnabled ? (
-        <section className="space-y-3 rounded-3xl border border-white/10 bg-white/[0.04] p-4">
-          {club.description ? <p className="text-sm text-slate-200">{club.description}</p> : null}
-          {club.address ? <p className="text-sm">{club.address}</p> : null}
-          {club.openingHours ? <p className="text-sm text-slate-300">{club.openingHours}</p> : null}
-          {club.amenities.length > 0 ? (
-            <ul className="flex flex-wrap gap-2 text-sm">
-              {club.amenities.map((item) => (
-                <li key={item} className="rounded-full border border-white/10 px-3 py-1">
-                  {amenityLabel(item)}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            {club.mapsUrl ? (
-              <a href={club.mapsUrl} className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
-                Cómo llegar
-              </a>
-            ) : null}
-            {club.publicWhatsapp ? (
-              <a
-                href={publicWhatsAppUrl({ phone: club.publicWhatsapp, message: `Hola, quisiera consultar por ${club.name}.` }) ?? "#"}
-                className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm"
-              >
-                WhatsApp
-              </a>
-            ) : null}
-            {club.publicPhone ? (
-              <a href={`tel:${club.publicPhone}`} className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm">
-                {club.publicPhone}
-              </a>
-            ) : null}
-            {club.instagramUrl ? (
-              <a href={club.instagramUrl} className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
-                Instagram
-              </a>
-            ) : null}
-            {club.websiteUrl ? (
-              <a href={club.websiteUrl} className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
-                Sitio web
-              </a>
-            ) : null}
-            {club.availabilityEnabled ? (
-              <Link href={`/${club.slug}/turnos`} className="inline-flex min-h-10 items-center rounded-full bg-lime-400 px-3 py-1.5 text-sm font-semibold text-slate-950">
-                Consultar disponibilidad
-              </Link>
-            ) : null}
-          </div>
-        </section>
+      {showAvailability ? (
+        <AvailabilityBoard
+          club={club}
+          initialDate={nav.fecha}
+          initialCourt={nav.cancha}
+          initialVista={nav.vista}
+          preview={preview}
+          onNavChange={(next) => {
+            setNav(next);
+            writeClubNav(club.slug, next);
+          }}
+        />
       ) : null}
+
+      {section === "informacion" || !club.availabilityEnabled ? <ClubInfoView club={club} nav={nav} /> : null}
 
       <SponsorsMarquee ads={club.ads} />
     </div>
