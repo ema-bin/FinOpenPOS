@@ -91,6 +91,8 @@ export function AvailabilityBoard({
   const selectedDayRef = useRef<HTMLButtonElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const dateInputRef = useRef<HTMLInputElement | null>(null);
+  const onNavChangeRef = useRef(onNavChange);
+  onNavChangeRef.current = onNavChange;
 
   useEffect(() => {
     if (isUsablePublicDate(initialDate, today)) setDate(initialDate);
@@ -112,11 +114,16 @@ export function AvailabilityBoard({
 
   useEffect(() => {
     const state: ClubNavState = { fecha: date, cancha: courtId, vista: viewMode };
-    onNavChange?.(state);
+    onNavChangeRef.current?.(state);
     const url = new URL(window.location.href);
-    const next = `${url.pathname}${clubNavQuery(state)}${preview ? `${clubNavQuery(state) ? "&" : "?"}preview=1` : ""}`;
-    window.history.replaceState(null, "", next);
-  }, [courtId, date, onNavChange, preview, viewMode]);
+    const clubHome = `/${club.slug}`;
+    const clubTurnos = `/${club.slug}/turnos`;
+    if (url.pathname !== clubHome && url.pathname !== clubTurnos) return;
+    const query = clubNavQuery(state);
+    const next = `${url.pathname}${query}${preview ? `${query ? "&" : "?"}preview=1` : ""}`;
+    const current = `${url.pathname}${url.search}`;
+    if (current !== next) window.history.replaceState(null, "", next);
+  }, [club.slug, courtId, date, preview, viewMode]);
 
   useEffect(() => {
     if (!selected) return;

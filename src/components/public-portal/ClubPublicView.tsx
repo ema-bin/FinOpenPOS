@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarDaysIcon, HeartIcon, InfoIcon, MapPinIcon } from "lucide-react";
 import { AvailabilityBoard } from "@/components/public-portal/AvailabilityBoard";
@@ -68,6 +68,16 @@ export function ClubPublicView({
     setNav(next);
     writeClubNav(club.slug, next);
   }, [club.slug, club.city, club.courts, initialCourt, initialDate, initialVista, today]);
+
+  const handleNavChange = useCallback(
+    (next: ClubNavState) => {
+      setNav((current) =>
+        current.fecha === next.fecha && current.cancha === next.cancha && current.vista === next.vista ? current : next
+      );
+      writeClubNav(club.slug, next);
+    },
+    [club.slug]
+  );
 
   const showAvailability = club.availabilityEnabled && section !== "informacion";
   const compactHero = section !== "informacion";
@@ -179,10 +189,7 @@ export function ClubPublicView({
           initialCourt={nav.cancha}
           initialVista={nav.vista}
           preview={preview}
-          onNavChange={(next) => {
-            setNav(next);
-            writeClubNav(club.slug, next);
-          }}
+          onNavChange={handleNavChange}
         />
       ) : null}
 
