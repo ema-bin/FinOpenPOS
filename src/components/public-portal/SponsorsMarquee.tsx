@@ -7,6 +7,10 @@ import { cn } from "@/lib/utils";
 
 type Sponsor = PublicClubProfile["ads"][number];
 
+const CARD_SCROLL = 180;
+const RESUME_MS = 3500;
+const AUTO_SCROLL_PX_PER_MS = 0.035;
+
 function SponsorCard({
   ad,
   decorative = false,
@@ -49,7 +53,28 @@ export function SponsorsMarquee({ ads }: { ads: PublicClubProfile["ads"] }) {
   const [paused, setPaused] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const resumeTimer = useRef<number | null>(null);
+  const hovering = useRef(false);
   const showAll = ads.length > 3;
+
+  function clearResumeTimer() {
+    if (resumeTimer.current != null) {
+      window.clearTimeout(resumeTimer.current);
+      resumeTimer.current = null;
+    }
+  }
+
+  function pause() {
+    clearResumeTimer();
+    setPaused(true);
+  }
+
+  function scheduleResume() {
+    clearResumeTimer();
+    resumeTimer.current = window.setTimeout(() => {
+      if (!hovering.current) setPaused(false);
+    }, RESUME_MS);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -61,12 +86,42 @@ export function SponsorsMarquee({ ads }: { ads: PublicClubProfile["ads"] }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  useEffect(() => {
+    return () => clearResumeTimer();
+  }, []);
+
+  useEffect(() => {
+    if (paused || ads.length <= 1) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const track = trackRef.current;
+    if (!track) return;
+
+    let frame = 0;
+    let last = performance.now();
+    const step = (now: number) => {
+      const half = track.scrollWidth / 2;
+      track.scrollLeft += (now - last) * AUTO_SCROLL_PX_PER_MS;
+      if (half > 0 && track.scrollLeft >= half) track.scrollLeft -= half;
+      last = now;
+      frame = window.requestAnimationFrame(step);
+    };
+    frame = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(frame);
+  }, [ads.length, paused]);
+
   if (ads.length === 0) return null;
   const loop = ads.length === 1 ? ads : [...ads, ...ads];
 
   function scrollByCard(direction: -1 | 1) {
-    setPaused(true);
-    trackRef.current?.scrollBy({ left: direction * 180, behavior: "smooth" });
+    const track = trackRef.current;
+    if (!track) return;
+    pause();
+    const half = track.scrollWidth / 2;
+    if (direction < 0 && track.scrollLeft < CARD_SCROLL && half > 0) {
+      track.scrollLeft += half;
+    }
+    track.scrollBy({ left: direction * CARD_SCROLL, behavior: "smooth" });
+    scheduleResume();
   }
 
   return (
@@ -110,15 +165,22 @@ export function SponsorsMarquee({ ads }: { ads: PublicClubProfile["ads"] }) {
       <div
         ref={trackRef}
         className={cn(
-          "w-full max-w-full",
-          ads.length === 1 ? "overflow-x-clip" : "public-sponsors-marquee-wrap",
-          paused && "is-paused"
+          "public-sponsors-marquee-wrap w-full max-w-full",
+          ads.length === 1 ? "overflow-x-clip" : "overflow-x-auto"
         )}
-        onPointerDown={() => setPaused(true)}
-        onPointerUp={() => setPaused(false)}
-        onPointerCancel={() => setPaused(false)}
+        onMouseEnter={() => {
+          hovering.current = true;
+          pause();
+        }}
+        onMouseLeave={() => {
+          hovering.current = false;
+          scheduleResume();
+        }}
+        onPointerDown={() => pause()}
+        onPointerUp={() => scheduleResume()}
+        onPointerCancel={() => scheduleResume()}
       >
-        <div className={cn(ads.length === 1 ? "flex gap-3" : "public-sponsors-marquee flex w-max gap-3", paused && "is-paused")}>
+        <div className="flex w-max gap-3">
           {loop.map((ad, index) => (
             <SponsorCard key={`${ad.id}-${index}`} ad={ad} decorative={index >= ads.length} />
           ))}
