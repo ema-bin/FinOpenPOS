@@ -79,7 +79,7 @@ export default function PlayPortalPage() {
     <PublicShell>
       <div className="space-y-6">
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold">¿Dónde querés jugar?</h1>
+          <h1 className="text-2xl font-semibold sm:text-3xl">¿Dónde querés jugar?</h1>
           <p className="text-slate-300">Encontrá tu complejo y consultá los turnos disponibles.</p>
         </div>
 

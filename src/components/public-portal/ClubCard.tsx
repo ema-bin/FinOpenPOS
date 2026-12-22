@@ -45,7 +45,7 @@ export function ClubCard({
       <div className="flex items-center justify-between gap-2 px-3 pb-3">
         <Link
           href={`/${club.slug}/turnos`}
-          className="rounded-full bg-lime-400 px-3 py-1.5 text-sm font-semibold text-slate-950"
+          className="inline-flex min-h-10 items-center rounded-full bg-lime-400 px-3 py-1.5 text-sm font-semibold text-slate-950"
         >
           Ver disponibilidad
         </Link>

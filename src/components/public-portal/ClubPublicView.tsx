@@ -34,7 +34,7 @@ export function ClubPublicView({
   const place = [club.city, club.province].filter(Boolean).join(", ");
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 max-w-full space-y-5">
       <section className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04]">
         <div className="relative h-28 bg-gradient-to-br from-lime-400/25 to-sky-500/20 sm:h-36">
           {club.coverUrl ? (
@@ -44,13 +44,13 @@ export function ClubPublicView({
         </div>
         <div className="space-y-3 p-4">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               {club.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={club.logoUrl} alt="" className="h-12 w-12 rounded-full object-cover" />
+                <img src={club.logoUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
               ) : null}
-              <div>
-                <h1 className="text-2xl font-semibold">{club.name}</h1>
+              <div className="min-w-0">
+                <h1 className="break-words text-2xl font-semibold">{club.name}</h1>
                 {place ? <p className="text-sm text-slate-300">{place}</p> : null}
               </div>
             </div>
@@ -66,16 +66,16 @@ export function ClubPublicView({
           {club.shortDescription ? <p className="text-sm text-slate-300">{club.shortDescription}</p> : null}
           <div className="flex flex-wrap gap-2">
             <ShareButton title={club.name} text={`Mirá ${club.name} en PadelCentral.`} url={typeof window === "undefined" ? `/${club.slug}` : window.location.href} />
-            <Link href="/jugar" className="rounded-full border border-white/15 px-3 py-1.5 text-sm">
+            <Link href="/jugar" className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm">
               Cambiar complejo
             </Link>
             {club.instagramUrl ? (
-              <a href={club.instagramUrl} className="rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
+              <a href={club.instagramUrl} className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
                 Instagram
               </a>
             ) : null}
             {club.websiteUrl ? (
-              <a href={club.websiteUrl} className="rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
+              <a href={club.websiteUrl} className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
                 Sitio web
               </a>
             ) : null}
@@ -83,18 +83,18 @@ export function ClubPublicView({
         </div>
       </section>
 
-      <nav className="flex gap-2">
+      <nav className="flex flex-wrap gap-2">
         {club.availabilityEnabled ? (
           <Link
             href={`/${club.slug}/turnos`}
-            className={cn("rounded-full px-3 py-1.5 text-sm", section !== "informacion" ? "bg-lime-400 text-slate-950" : "border border-white/15")}
+            className={cn("inline-flex min-h-10 items-center rounded-full px-3 py-1.5 text-sm", section !== "informacion" ? "bg-lime-400 text-slate-950" : "border border-white/15")}
           >
             Turnos
           </Link>
         ) : null}
         <Link
           href={`/${club.slug}/informacion`}
-          className={cn("rounded-full px-3 py-1.5 text-sm", section === "informacion" ? "bg-lime-400 text-slate-950" : "border border-white/15")}
+          className={cn("inline-flex min-h-10 items-center rounded-full px-3 py-1.5 text-sm", section === "informacion" ? "bg-lime-400 text-slate-950" : "border border-white/15")}
         >
           Información
         </Link>
@@ -118,35 +118,35 @@ export function ClubPublicView({
           ) : null}
           <div className="flex flex-wrap gap-2">
             {club.mapsUrl ? (
-              <a href={club.mapsUrl} className="rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
+              <a href={club.mapsUrl} className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
                 Cómo llegar
               </a>
             ) : null}
             {club.publicWhatsapp ? (
               <a
                 href={publicWhatsAppUrl({ phone: club.publicWhatsapp, message: `Hola, quisiera consultar por ${club.name}.` }) ?? "#"}
-                className="rounded-full border border-white/15 px-3 py-1.5 text-sm"
+                className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm"
               >
                 WhatsApp
               </a>
             ) : null}
             {club.publicPhone ? (
-              <a href={`tel:${club.publicPhone}`} className="rounded-full border border-white/15 px-3 py-1.5 text-sm">
+              <a href={`tel:${club.publicPhone}`} className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm">
                 {club.publicPhone}
               </a>
             ) : null}
             {club.instagramUrl ? (
-              <a href={club.instagramUrl} className="rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
+              <a href={club.instagramUrl} className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
                 Instagram
               </a>
             ) : null}
             {club.websiteUrl ? (
-              <a href={club.websiteUrl} className="rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
+              <a href={club.websiteUrl} className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 py-1.5 text-sm" target="_blank" rel="noreferrer">
                 Sitio web
               </a>
             ) : null}
             {club.availabilityEnabled ? (
-              <Link href={`/${club.slug}/turnos`} className="rounded-full bg-lime-400 px-3 py-1.5 text-sm font-semibold text-slate-950">
+              <Link href={`/${club.slug}/turnos`} className="inline-flex min-h-10 items-center rounded-full bg-lime-400 px-3 py-1.5 text-sm font-semibold text-slate-950">
                 Consultar disponibilidad
               </Link>
             ) : null}
