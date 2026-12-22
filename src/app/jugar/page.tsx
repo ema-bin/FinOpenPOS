@@ -143,16 +143,18 @@ export default function PlayPortalPage() {
           </section>
         ) : null}
 
-        {favorites.length > 0 ? (
-          <section id="favoritos" className="space-y-3">
-            <h2 className="text-lg font-semibold">Favoritos</h2>
+        <section id="favoritos" className="scroll-mt-20 space-y-3">
+          <h2 className="text-lg font-semibold">Favoritos</h2>
+          {favorites.length > 0 ? (
             <div className="grid gap-3 sm:grid-cols-2">
               {favorites.map((club) => (
                 <ClubCard key={club.slug} club={club} favorite onToggleFavorite={onFavorite} />
               ))}
             </div>
-          </section>
-        ) : null}
+          ) : (
+            <p className="text-sm text-slate-300">Todavía no marcaste complejos como favoritos.</p>
+          )}
+        </section>
 
         {recent.length > 0 ? (
           <section className="space-y-3">

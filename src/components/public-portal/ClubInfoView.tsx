@@ -90,7 +90,7 @@ export function ClubInfoView({
                 href={mapsHref}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-11 items-center rounded-xl bg-lime-400 px-4 text-sm font-semibold text-slate-950"
+                className="inline-flex min-h-11 items-center rounded-xl border border-white/10 px-4 text-sm text-slate-100 hover:bg-white/10"
               >
                 Cómo llegar
               </a>

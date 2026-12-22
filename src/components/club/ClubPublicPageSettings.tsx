@@ -512,7 +512,7 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
                     if (!response.ok) throw new Error(payload?.error ?? "No se pudo subir la imagen");
                     set("gallery", [
                       ...(draft.gallery ?? []),
-                      { id: Date.now(), imageUrl: payload.url, caption: null, enabled: true, sortOrder: draft.gallery.length },
+                      { id: Date.now(), imageUrl: payload.url, caption: null, enabled: true, sortOrder: (draft.gallery ?? []).length },
                     ]);
                   })
                   .catch((uploadError) => toast.error(uploadError instanceof Error ? uploadError.message : "No se pudo subir la imagen"));

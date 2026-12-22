@@ -21,21 +21,40 @@ export function ClubGallery({ images }: { images: PublicGalleryImage[] }) {
   if (images.length === 0) return null;
   const featured = images[0];
   const rest = images.slice(1, 5);
+  const extraCount = Math.max(0, images.length - 5);
 
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Galería</h2>
+      <div className="flex items-end justify-between gap-3">
+        <h2 className="text-lg font-semibold">Galería</h2>
+        <p className="text-xs text-slate-400">
+          {images.length} {images.length === 1 ? "foto" : "fotos"}
+        </p>
+      </div>
       <div className="hidden gap-2 md:grid md:grid-cols-4 md:grid-rows-2">
         <button type="button" className="relative col-span-2 row-span-2 overflow-hidden rounded-2xl" onClick={() => setActive(0)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={featured.imageUrl} alt={featured.caption || "Foto del complejo"} className="h-full min-h-[16rem] w-full object-cover" />
         </button>
-        {rest.map((image, index) => (
-          <button key={image.id} type="button" className="relative overflow-hidden rounded-2xl" onClick={() => setActive(index + 1)}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={image.imageUrl} alt={image.caption || "Foto del complejo"} loading="lazy" className="h-32 w-full object-cover" />
-          </button>
-        ))}
+        {rest.map((image, index) => {
+          const lastVisible = index === rest.length - 1 && extraCount > 0;
+          return (
+            <button
+              key={image.id}
+              type="button"
+              className="relative overflow-hidden rounded-2xl"
+              onClick={() => setActive(lastVisible ? 5 : index + 1)}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={image.imageUrl} alt={image.caption || "Foto del complejo"} loading="lazy" className="h-32 w-full object-cover" />
+              {lastVisible ? (
+                <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-lg font-semibold text-white">
+                  +{extraCount}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
       </div>
       <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:hidden">
         {images.map((image, index) => (
@@ -45,9 +64,6 @@ export function ClubGallery({ images }: { images: PublicGalleryImage[] }) {
           </button>
         ))}
       </div>
-      <p className="text-xs text-slate-400 md:hidden">
-        {images.length} {images.length === 1 ? "foto" : "fotos"}
-      </p>
 
       {active != null ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" onClick={() => setActive(null)}>
@@ -80,13 +96,17 @@ export function ClubGallery({ images }: { images: PublicGalleryImage[] }) {
               </button>
             </>
           ) : null}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={images[active].imageUrl}
-            alt={images[active].caption || "Foto del complejo"}
-            className="max-h-[85dvh] max-w-full object-contain"
-            onClick={(event) => event.stopPropagation()}
-          />
+          <figure className="max-w-full" onClick={(event) => event.stopPropagation()}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={images[active].imageUrl}
+              alt={images[active].caption || "Foto del complejo"}
+              className="max-h-[80dvh] max-w-full object-contain"
+            />
+            {images[active].caption ? (
+              <figcaption className="mt-3 text-center text-sm text-slate-200">{images[active].caption}</figcaption>
+            ) : null}
+          </figure>
         </div>
       ) : null}
     </section>

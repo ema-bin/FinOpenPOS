@@ -5,6 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import {
   CalendarDaysIcon,
   CalendarIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ClockIcon,
   LayoutGridIcon,
   ListIcon,
@@ -23,6 +25,7 @@ import {
   updatedAtLabel,
   weekdayShort,
 } from "@/lib/public-portal/dates";
+import { emptyAvailabilityActionLabel, nextAvailabilityDate, shiftVisibleWindow } from "@/lib/public-portal/board";
 import { clubNavQuery, type ClubNavState } from "@/lib/public-portal/nav";
 import { readPlayerPrefs, writePlayerPrefs } from "@/lib/public-portal/prefs";
 import { dayAvailabilityLabel, type PublicAvailabilityDaySummary } from "@/lib/public-portal/summary";
@@ -87,6 +90,7 @@ export function AvailabilityBoard({
   const [updatedTick, setUpdatedTick] = useState(0);
   const selectedDayRef = useRef<HTMLButtonElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
+  const dateInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (isUsablePublicDate(initialDate, today)) setDate(initialDate);
@@ -137,9 +141,10 @@ export function AvailabilityBoard({
   });
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDaysIso(windowStart, index)), [windowStart]);
+  const summaryEnd = addDaysIso(days[0], 13);
   const summary = useQuery({
-    queryKey: ["public-availability-summary", club.slug, days[0], days[6], courtId, preview],
-    queryFn: () => fetchSummary(club.slug, days[0], days[6], courtId, preview),
+    queryKey: ["public-availability-summary", club.slug, days[0], summaryEnd, courtId, preview],
+    queryFn: () => fetchSummary(club.slug, days[0], summaryEnd, courtId, preview),
     staleTime: 30_000,
   });
   const summaryByDate = useMemo(() => new Map((summary.data ?? []).map((item) => [item.date, item])), [summary.data]);
@@ -217,6 +222,12 @@ export function AvailabilityBoard({
     setDate(next);
   }
 
+  function shiftWindow(direction: -1 | 1) {
+    const next = shiftVisibleWindow({ windowStart, selectedDate: date, today, direction });
+    setWindowStart(next.windowStart);
+    if (next.selectedDate !== date) chooseDate(next.selectedDate);
+  }
+
   return (
     <div className="min-w-0 max-w-full space-y-4">
       <div className="flex items-start justify-between gap-3">
@@ -262,12 +273,9 @@ export function AvailabilityBoard({
           aria-label="Días anteriores"
           className="inline-flex min-h-[4.75rem] min-w-11 shrink-0 items-center justify-center rounded-2xl bg-white/5 text-lg disabled:opacity-40"
           disabled={windowStart <= today}
-          onClick={() => setWindowStart((current) => {
-            const next = addDaysIso(current, -7);
-            return next < today ? today : next;
-          })}
+          onClick={() => shiftWindow(-1)}
         >
-          ‹
+          <ChevronLeftIcon className="h-5 w-5" />
         </button>
         {days.map((item) => {
           const selectedDay = item === date;
@@ -312,10 +320,20 @@ export function AvailabilityBoard({
             </button>
           );
         })}
+        {date !== today ? (
+          <button
+            type="button"
+            className="inline-flex min-h-[4.75rem] min-w-[4.35rem] shrink-0 items-center justify-center rounded-2xl bg-white/5 px-3 text-sm text-slate-100 hover:bg-white/10"
+            onClick={() => chooseDate(today)}
+          >
+            Hoy
+          </button>
+        ) : null}
         <label className="relative flex min-h-[4.75rem] min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-white/5">
           <CalendarIcon className="h-5 w-5" />
           <span className="sr-only">Elegir fecha</span>
           <input
+            ref={dateInputRef}
             type="date"
             aria-label="Elegir fecha"
             min={today}
@@ -328,9 +346,9 @@ export function AvailabilityBoard({
           type="button"
           aria-label="Días siguientes"
           className="inline-flex min-h-[4.75rem] min-w-11 shrink-0 items-center justify-center rounded-2xl bg-white/5 text-lg"
-          onClick={() => setWindowStart((current) => addDaysIso(current, 7))}
+          onClick={() => shiftWindow(1)}
         >
-          ›
+          <ChevronRightIcon className="h-5 w-5" />
         </button>
       </div>
 
@@ -425,12 +443,16 @@ export function AvailabilityBoard({
           icon={<CalendarDaysIcon className="h-8 w-8 text-slate-300" />}
           title={emptyTitle(data.status, date, today)}
           description={emptyDescription(data.status)}
-          actionLabel={emptyAction(data.status, date, today, nextAvailable)}
-          onAction={() => {
-            if (data.status === "NO_ELIGIBLE_SLOTS" || date === today) chooseDate(addDaysIso(today, 1));
-            else if (nextAvailable) chooseDate(nextAvailable);
-            else chooseDate(addDaysIso(date, 1));
-          }}
+          actionLabel={emptyAvailabilityActionLabel({ status: data.status, date, today, nextAvailable })}
+          onAction={() => chooseDate(nextAvailabilityDate({ status: data.status, date, today, nextAvailable }))}
+          secondaryLabel={
+            data.status === "NO_ELIGIBLE_SLOTS" && date === today
+              ? null
+              : nextAvailable
+                ? "Elegir otra fecha"
+                : null
+          }
+          onSecondary={() => dateInputRef.current?.showPicker?.() ?? dateInputRef.current?.click()}
           secondaryHref={
             club.publicWhatsapp && data.status === "SCHEDULE_NOT_GENERATED"
               ? publicWhatsAppUrl({ phone: club.publicWhatsapp, message: `Hola, quisiera consultar turnos en ${club.name} para el ${longDate(date)}.` })
@@ -454,8 +476,17 @@ export function AvailabilityBoard({
                         {sameDuration == null ? ` · ${slots[0].durationMinutes} min` : ""}
                       </p>
                     </div>
-                    {club.showPrices && samePrice == null && slots[0].pricePerPlayer != null ? (
-                      <p className="text-sm text-slate-300">{money(slots[0].pricePerPlayer)}</p>
+                    {club.showPrices && samePrice == null ? (
+                      <p className="text-sm text-slate-300">
+                        {(() => {
+                          const groupPrices = slots
+                            .map((slot) => slot.pricePerPlayer)
+                            .filter((value): value is number => value != null);
+                          if (groupPrices.length === 0) return null;
+                          const groupSame = groupPrices.every((value) => value === groupPrices[0]);
+                          return groupSame ? money(groupPrices[0]) : `Desde ${money(Math.min(...groupPrices))}`;
+                        })()}
+                      </p>
                     ) : null}
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -467,6 +498,9 @@ export function AvailabilityBoard({
                         className="inline-flex min-h-11 items-center rounded-xl border border-lime-400/40 bg-lime-400/15 px-3 text-sm font-medium text-lime-200 hover:bg-lime-400/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400"
                       >
                         {slot.courtName}
+                        {club.showPrices && samePrice == null && slot.pricePerPlayer != null ? (
+                          <span className="ml-2 text-xs text-lime-100/80">{money(slot.pricePerPlayer)}</span>
+                        ) : null}
                       </button>
                     ))}
                   </div>
@@ -623,18 +657,14 @@ function emptyDescription(status: string): string {
   return "Probá de nuevo en un momento.";
 }
 
-function emptyAction(status: string, date: string, today: string, nextAvailable: string | null): string {
-  if (status === "NO_ELIGIBLE_SLOTS" && date === today) return "Ver turnos de mañana";
-  if (nextAvailable) return "Ver próximo día disponible";
-  return "Elegir otra fecha";
-}
-
 function EmptyState({
   icon,
   title,
   description,
   actionLabel,
   onAction,
+  secondaryLabel,
+  onSecondary,
   secondaryHref,
 }: {
   icon: React.ReactNode;
@@ -642,6 +672,8 @@ function EmptyState({
   description: string;
   actionLabel: string;
   onAction: () => void;
+  secondaryLabel?: string | null;
+  onSecondary?: () => void;
   secondaryHref?: string | null;
 }) {
   return (
@@ -653,6 +685,11 @@ function EmptyState({
         <button type="button" className="inline-flex min-h-11 items-center rounded-xl bg-lime-400 px-4 text-sm font-semibold text-slate-950" onClick={onAction}>
           {actionLabel}
         </button>
+        {secondaryLabel && onSecondary ? (
+          <button type="button" className="inline-flex min-h-11 items-center rounded-xl border border-white/10 px-4 text-sm" onClick={onSecondary}>
+            {secondaryLabel}
+          </button>
+        ) : null}
         {secondaryHref ? (
           <a href={secondaryHref} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm">
             <WhatsAppIcon className="h-4 w-4" />

@@ -8,6 +8,7 @@ import { ClubInfoView } from "@/components/public-portal/ClubInfoView";
 import { ShareButton } from "@/components/public-portal/ShareButton";
 import { SponsorsMarquee } from "@/components/public-portal/SponsorsMarquee";
 import { amenityLabel } from "@/lib/public-portal/amenities";
+import { AMENITY_ICONS } from "@/lib/public-portal/amenity-icons";
 import { todayInZone } from "@/lib/public-portal/dates";
 import {
   clubInfoHref,
@@ -72,6 +73,7 @@ export function ClubPublicView({
   const compactHero = section !== "informacion";
   const place = [club.city, club.province].filter(Boolean).join(", ");
   const feature = club.amenities[0] ? amenityLabel(club.amenities[0]) : null;
+  const FeatureIcon = club.amenities[0] ? AMENITY_ICONS[club.amenities[0]] : null;
   const shareUrl = useMemo(() => {
     if (typeof window === "undefined") return `/${club.slug}`;
     return window.location.href;
@@ -127,9 +129,17 @@ export function ClubPublicView({
               ) : null}
             </div>
           </div>
-          <p className="mt-3 text-sm text-slate-300">
-            {club.courtCount} {club.courtCount === 1 ? "cancha" : "canchas"}
-            {feature ? ` · ${feature}` : ""}
+          <p className="mt-3 flex flex-wrap items-center gap-1.5 text-sm text-slate-300">
+            <span>
+              {club.courtCount} {club.courtCount === 1 ? "cancha" : "canchas"}
+            </span>
+            {feature && FeatureIcon ? (
+              <span className="inline-flex items-center gap-1">
+                <span aria-hidden="true">·</span>
+                <FeatureIcon className="h-3.5 w-3.5 shrink-0" />
+                {feature}
+              </span>
+            ) : null}
           </p>
           {club.shortDescription && !compactHero ? <p className="mt-2 text-sm leading-6 text-slate-300">{club.shortDescription}</p> : null}
         </div>

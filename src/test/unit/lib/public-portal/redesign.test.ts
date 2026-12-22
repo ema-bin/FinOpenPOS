@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { emptyAvailabilityActionLabel, nextAvailabilityDate, shiftVisibleWindow } from "@/lib/public-portal/board";
 import { addDaysIso, formatClubTime, isUsablePublicDate, relativeDayLabel, todayInZone, updatedAtLabel } from "@/lib/public-portal/dates";
 import { normalizeFacebookUrl } from "@/lib/public-portal/links";
 import { clubInfoHref, clubTurnosHref, parseVistaParam } from "@/lib/public-portal/nav";
@@ -54,5 +55,51 @@ describe("public portal redesign helpers", () => {
   it("normaliza Facebook igual que otros enlaces públicos", () => {
     expect(normalizeFacebookUrl("padelcenterpuan")).toBe("https://facebook.com/padelcenterpuan");
     expect(normalizeFacebookUrl("facebook.com/padelcenterpuan")).toBe("https://facebook.com/padelcenterpuan");
+  });
+
+  it("avanza la semana visible y mueve la fecha si queda afuera", () => {
+    expect(
+      shiftVisibleWindow({
+        windowStart: "2026-12-22",
+        selectedDate: "2026-12-22",
+        today: "2026-12-22",
+        direction: 1,
+      })
+    ).toEqual({ windowStart: "2026-12-29", selectedDate: "2026-12-29" });
+    expect(
+      shiftVisibleWindow({
+        windowStart: "2026-12-29",
+        selectedDate: "2026-12-29",
+        today: "2026-12-22",
+        direction: -1,
+      })
+    ).toEqual({ windowStart: "2026-12-22", selectedDate: "2026-12-22" });
+  });
+
+  it("elige el próximo día disponible sin forzar mañana", () => {
+    expect(
+      nextAvailabilityDate({
+        status: "FULLY_BOOKED",
+        date: "2026-12-22",
+        today: "2026-12-22",
+        nextAvailable: "2026-12-24",
+      })
+    ).toBe("2026-12-24");
+    expect(
+      emptyAvailabilityActionLabel({
+        status: "FULLY_BOOKED",
+        date: "2026-12-22",
+        today: "2026-12-22",
+        nextAvailable: "2026-12-24",
+      })
+    ).toBe("Ver próximo día disponible");
+    expect(
+      nextAvailabilityDate({
+        status: "NO_ELIGIBLE_SLOTS",
+        date: "2026-12-22",
+        today: "2026-12-22",
+        nextAvailable: "2026-12-24",
+      })
+    ).toBe("2026-12-23");
   });
 });

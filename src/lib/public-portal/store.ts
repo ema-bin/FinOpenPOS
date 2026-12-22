@@ -275,10 +275,14 @@ async function publicCourtCounts(service: SupabaseClient, clubIds: number[]): Pr
     .in("club_id", clubIds)
     .eq("is_active", true);
   if (courts.error) throw new Error(courts.error.message);
-  const selected = await service.from("club_public_courts").select("club_id, court_id").in("club_id", clubIds);
+  const selectedFirst = await service.from("club_public_courts").select("club_id, court_id, selected").in("club_id", clubIds);
+  const selected = selectedFirst.error && missingColumn(selectedFirst.error)
+    ? await service.from("club_public_courts").select("club_id, court_id").in("club_id", clubIds)
+    : selectedFirst;
   if (selected.error && !missingRelation(selected.error)) throw new Error(selected.error.message);
   const selectedByClub = new Map<number, Set<number>>();
   for (const row of selected.data ?? []) {
+    if ((row as { selected?: unknown }).selected === false) continue;
     const clubId = Number(row.club_id);
     const set = selectedByClub.get(clubId) ?? new Set<number>();
     set.add(Number(row.court_id));

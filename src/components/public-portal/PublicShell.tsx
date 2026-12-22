@@ -31,6 +31,12 @@ export function PublicShell({
             <Link
               href="/jugar#favoritos"
               aria-label="Mis favoritos"
+              onClick={(event) => {
+                if (window.location.pathname !== "/jugar") return;
+                event.preventDefault();
+                document.getElementById("favoritos")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                window.history.replaceState(null, "", "/jugar#favoritos");
+              }}
               className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-200 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400 sm:w-auto sm:gap-2 sm:px-3"
             >
               <HeartIcon className="h-5 w-5" />

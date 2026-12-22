@@ -6,16 +6,12 @@ export const runtime = "nodejs";
 import { NextResponse } from "next/server";
 import { isIsoDate } from "@/lib/class-time";
 import { createServiceClient } from "@/lib/supabase/service";
-import { getPublicClubAvailability } from "@/lib/public-portal/availability";
+import { getPublicAvailabilitySummary } from "@/lib/public-portal/availability";
 import { addDaysIso, todayInZone } from "@/lib/public-portal/dates";
 import { previewClubIdFromSession } from "@/lib/public-portal/preview";
 import { allowPublicRequest, publicClientKey } from "@/lib/public-portal/rate-limit";
 import { loadPublicClubProfile, resolvePublicClub } from "@/lib/public-portal/store";
-import {
-  AVAILABILITY_SUMMARY_MAX_DAYS,
-  dayAvailabilityLevel,
-  type PublicAvailabilityDaySummary,
-} from "@/lib/public-portal/summary";
+import { AVAILABILITY_SUMMARY_MAX_DAYS } from "@/lib/public-portal/summary";
 
 export async function GET(request: Request, { params }: { params: { slug: string } }) {
   if (!allowPublicRequest(`availability-summary:${publicClientKey(request)}`, 20)) {
@@ -56,21 +52,12 @@ export async function GET(request: Request, { params }: { params: { slug: string
     const from = start < today ? today : start;
     const maxEnd = addDaysIso(from, AVAILABILITY_SUMMARY_MAX_DAYS - 1);
     const to = end > maxEnd ? maxEnd : end;
-    const days: PublicAvailabilityDaySummary[] = [];
-    for (let date = from; date <= to; date = addDaysIso(date, 1)) {
-      const availability = await getPublicClubAvailability(service, {
-        clubId: resolved.clubId,
-        date,
-        courtId,
-      });
-      const availableSlots = availability.slots.filter((slot) => slot.state === "available").length;
-      days.push({
-        date,
-        availableSlots,
-        status: availability.status,
-        level: dayAvailabilityLevel(availability.status, availableSlots),
-      });
-    }
+    const days = await getPublicAvailabilitySummary(service, {
+      clubId: resolved.clubId,
+      from,
+      to,
+      courtId,
+    });
 
     return NextResponse.json(
       { days, timeZone: profile.timeZone },

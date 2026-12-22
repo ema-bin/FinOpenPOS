@@ -96,6 +96,10 @@
   max-width: 100%;
 }
 
+.public-sponsors-marquee-wrap.is-paused {
+  overflow-x: auto;
+}
+
 .public-sponsors-marquee:hover,
 .public-sponsors-marquee:focus-within,
 .public-sponsors-marquee-wrap:active .public-sponsors-marquee {

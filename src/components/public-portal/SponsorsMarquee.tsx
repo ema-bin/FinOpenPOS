@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { XIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "lucide-react";
 import type { PublicClubProfile } from "@/lib/public-portal/types";
 import { cn } from "@/lib/utils";
 
@@ -48,6 +48,7 @@ export function SponsorsMarquee({ ads }: { ads: PublicClubProfile["ads"] }) {
   const [open, setOpen] = useState(false);
   const [paused, setPaused] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
   const showAll = ads.length > 3;
 
   useEffect(() => {
@@ -63,24 +64,56 @@ export function SponsorsMarquee({ ads }: { ads: PublicClubProfile["ads"] }) {
   if (ads.length === 0) return null;
   const loop = ads.length === 1 ? ads : [...ads, ...ads];
 
+  function scrollByCard(direction: -1 | 1) {
+    setPaused(true);
+    trackRef.current?.scrollBy({ left: direction * 180, behavior: "smooth" });
+  }
+
   return (
     <section className="min-w-0 max-w-full space-y-3" aria-labelledby={titleId}>
       <div className="flex items-center justify-between gap-3">
         <h2 id={titleId} className="text-base font-semibold text-slate-100">
           Nos acompañan
         </h2>
-        {showAll ? (
-          <button
-            type="button"
-            className="text-sm text-slate-300 underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400"
-            onClick={() => setOpen(true)}
-          >
-            Ver todos
-          </button>
-        ) : null}
+        <div className="flex items-center gap-1">
+          {ads.length > 1 ? (
+            <>
+              <button
+                type="button"
+                aria-label="Sponsors anteriores"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-300 hover:bg-white/10"
+                onClick={() => scrollByCard(-1)}
+              >
+                <ChevronLeftIcon className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Sponsors siguientes"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-300 hover:bg-white/10"
+                onClick={() => scrollByCard(1)}
+              >
+                <ChevronRightIcon className="h-5 w-5" />
+              </button>
+            </>
+          ) : null}
+          {showAll ? (
+            <button
+              type="button"
+              className="text-sm text-slate-300 underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400"
+              onClick={() => setOpen(true)}
+            >
+              Ver todos
+            </button>
+          ) : null}
+        </div>
       </div>
       <div
-        className={ads.length === 1 ? "w-full max-w-full overflow-x-clip" : "public-sponsors-marquee-wrap w-full max-w-full overflow-x-clip"}
+        ref={trackRef}
+        className={cn(
+          "w-full max-w-full",
+          ads.length === 1 ? "overflow-x-clip" : "public-sponsors-marquee-wrap",
+          paused && "is-paused"
+        )}
         onPointerDown={() => setPaused(true)}
         onPointerUp={() => setPaused(false)}
         onPointerCancel={() => setPaused(false)}
