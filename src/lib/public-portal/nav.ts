@@ -1,7 +1,15 @@
+import { isUsablePublicDate } from "@/lib/public-portal/dates";
+
 export type ClubNavState = {
   fecha: string | null;
   cancha: number | null;
   vista: "available" | "grid" | null;
+};
+
+export type ClubNavUrlParams = {
+  fecha: string | null;
+  cancha: string | null;
+  vista: string | null;
 };
 
 const PREFIX = "pc-club-nav:";
@@ -52,4 +60,88 @@ export function parseVistaParam(value: string | null | undefined): "available" |
   if (value === "grilla" || value === "grid") return "grid";
   if (value === "disponibles" || value === "available") return "available";
   return null;
+}
+
+export function sameClubNav(a: ClubNavState, b: ClubNavState): boolean {
+  return a.fecha === b.fecha && a.cancha === b.cancha && a.vista === b.vista;
+}
+
+export function readClubNavFromSearch(search: string): ClubNavUrlParams {
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  return {
+    fecha: params.get("fecha"),
+    cancha: params.get("cancha"),
+    vista: params.get("vista"),
+  };
+}
+
+function parseCourtId(value: string | number | null | undefined, courtIds: number[]): number | null {
+  const id = typeof value === "number" ? value : value ? Number(value) : NaN;
+  return Number.isInteger(id) && courtIds.includes(id) ? id : null;
+}
+
+export function navFromUrlParams(
+  params: ClubNavUrlParams,
+  today: string,
+  courtIds: number[]
+): ClubNavState {
+  return {
+    fecha: isUsablePublicDate(params.fecha, today) ? params.fecha : null,
+    cancha: parseCourtId(params.cancha, courtIds),
+    vista: parseVistaParam(params.vista),
+  };
+}
+
+export function resolveClubNav(input: {
+  url: ClubNavUrlParams;
+  stored: ClubNavState;
+  prefVista: "available" | "grid";
+  today: string;
+  courtIds: number[];
+}): ClubNavState {
+  const urlFecha = isUsablePublicDate(input.url.fecha, input.today) ? input.url.fecha : null;
+  const storedFecha = isUsablePublicDate(input.stored.fecha, input.today) ? input.stored.fecha : null;
+  const urlCourt = parseCourtId(input.url.cancha, input.courtIds);
+  const storedCourt = parseCourtId(input.stored.cancha, input.courtIds);
+  return {
+    fecha: urlFecha ?? storedFecha,
+    cancha: urlCourt ?? storedCourt,
+    vista: parseVistaParam(input.url.vista) ?? input.stored.vista ?? input.prefVista,
+  };
+}
+
+export function clubNavForUrl(state: ClubNavState, today: string): ClubNavState {
+  return {
+    fecha: isUsablePublicDate(state.fecha, today) ? state.fecha : today,
+    cancha: state.cancha,
+    vista: state.vista ?? "available",
+  };
+}
+
+export function clubNavLocation(
+  pathname: string,
+  state: ClubNavState,
+  today: string,
+  preview?: boolean
+): string {
+  const query = clubNavQuery(clubNavForUrl(state, today));
+  return `${pathname}${query}${preview ? `${query ? "&" : "?"}preview=1` : ""}`;
+}
+
+export function clubNavLocationMatches(
+  pathname: string,
+  search: string,
+  state: ClubNavState,
+  today: string,
+  preview?: boolean
+): boolean {
+  const current = readClubNavFromSearch(search);
+  const expected = clubNavForUrl(state, today);
+  const currentPreview = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search).get("preview") === "1";
+  return (
+    current.fecha === expected.fecha &&
+    (current.cancha ? Number(current.cancha) : null) === expected.cancha &&
+    parseVistaParam(current.vista) === expected.vista &&
+    currentPreview === Boolean(preview)
+  );
 }

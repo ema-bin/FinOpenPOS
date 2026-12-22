@@ -12,9 +12,14 @@ import { AMENITY_ICONS } from "@/lib/public-portal/amenity-icons";
 import { todayInZone } from "@/lib/public-portal/dates";
 import {
   clubInfoHref,
+  clubNavLocation,
+  clubNavLocationMatches,
   clubTurnosHref,
-  parseVistaParam,
+  navFromUrlParams,
   readClubNav,
+  readClubNavFromSearch,
+  resolveClubNav,
+  sameClubNav,
   writeClubNav,
   type ClubNavState,
 } from "@/lib/public-portal/nav";
@@ -44,37 +49,51 @@ export function ClubPublicView({
   preview?: boolean;
 }) {
   const today = todayInZone(club.timeZone);
+  const courtKey = club.courts.map((court) => court.id).join(",");
+  const courtIds = useMemo(() => (courtKey ? courtKey.split(",").map(Number) : []), [courtKey]);
   const [favorite, setFavorite] = useState(false);
-  const [nav, setNav] = useState<ClubNavState>({
-    fecha: initialDate && initialDate >= today ? initialDate : null,
-    cancha: initialCourt && club.courts.some((court) => String(court.id) === initialCourt) ? Number(initialCourt) : null,
-    vista: parseVistaParam(initialVista),
-  });
+  const [navReady, setNavReady] = useState(false);
+  const [nav, setNav] = useState<ClubNavState>(() =>
+    navFromUrlParams({ fecha: initialDate ?? null, cancha: initialCourt ?? null, vista: initialVista ?? null }, today, courtIds)
+  );
 
   useEffect(() => {
     rememberClubVisit(club.slug, club.city);
     setFavorite(readPlayerPrefs().favorites.includes(club.slug));
-    const stored = readClubNav(club.slug);
-    const next: ClubNavState = {
-      fecha: initialDate && initialDate >= today ? initialDate : stored.fecha && stored.fecha >= today ? stored.fecha : null,
-      cancha:
-        initialCourt && club.courts.some((court) => String(court.id) === initialCourt)
-          ? Number(initialCourt)
-          : stored.cancha && club.courts.some((court) => court.id === stored.cancha)
-            ? stored.cancha
-            : null,
-      vista: parseVistaParam(initialVista) ?? stored.vista,
-    };
-    setNav(next);
-    writeClubNav(club.slug, next);
-  }, [club.slug, club.city, club.courts, initialCourt, initialDate, initialVista, today]);
+  }, [club.slug, club.city]);
+
+  useEffect(() => {
+    function applyResolvedNav() {
+      const url = readClubNavFromSearch(window.location.search);
+      const next = resolveClubNav({
+        url,
+        stored: readClubNav(club.slug),
+        prefVista: readPlayerPrefs().viewMode,
+        today,
+        courtIds,
+      });
+      setNav((current) => (sameClubNav(current, next) ? current : next));
+      if (!sameClubNav(readClubNav(club.slug), next)) writeClubNav(club.slug, next);
+      setNavReady(true);
+    }
+
+    applyResolvedNav();
+    window.addEventListener("popstate", applyResolvedNav);
+    return () => window.removeEventListener("popstate", applyResolvedNav);
+  }, [club.slug, courtIds, initialCourt, initialDate, initialVista, today]);
+
+  useEffect(() => {
+    if (!navReady || section === "informacion") return;
+    const pathname = window.location.pathname;
+    if (pathname !== `/${club.slug}` && pathname !== `/${club.slug}/turnos`) return;
+    if (clubNavLocationMatches(pathname, window.location.search, nav, today, preview)) return;
+    window.history.replaceState(window.history.state, "", clubNavLocation(pathname, nav, today, preview));
+  }, [club.slug, nav, navReady, preview, section, today]);
 
   const handleNavChange = useCallback(
     (next: ClubNavState) => {
-      setNav((current) =>
-        current.fecha === next.fecha && current.cancha === next.cancha && current.vista === next.vista ? current : next
-      );
-      writeClubNav(club.slug, next);
+      setNav((current) => (sameClubNav(current, next) ? current : next));
+      if (!sameClubNav(readClubNav(club.slug), next)) writeClubNav(club.slug, next);
     },
     [club.slug]
   );
