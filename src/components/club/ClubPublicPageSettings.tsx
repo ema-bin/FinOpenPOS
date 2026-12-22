@@ -277,6 +277,23 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
               <option value="top">Superior</option>
               <option value="bottom">Inferior</option>
             </select>
+            <p className="text-sm text-muted-foreground">
+              Usá una foto horizontal de 1600×900 px o similar, proporción 16:9. El recorte respeta el punto elegido. Evitá imágenes muy verticales o con texto pegado a los bordes.
+            </p>
+            {draft.shareBackgroundUrl ? (
+              <div className="overflow-hidden rounded-xl border">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={draft.shareBackgroundUrl}
+                  alt="Vista previa de la portada"
+                  className={`h-36 w-full object-cover ${
+                    draft.cover_position === "top" ? "object-top" : draft.cover_position === "bottom" ? "object-bottom" : "object-center"
+                  }`}
+                />
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">Todavía no hay una imagen de portada cargada en la ficha del complejo.</p>
+            )}
           </div>
           <div className="grid gap-2">
             <Label>Descripción breve</Label>

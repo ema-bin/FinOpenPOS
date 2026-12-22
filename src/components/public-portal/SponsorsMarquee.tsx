@@ -25,11 +25,11 @@ function SponsorCard({
       src={ad.imageUrl}
       alt={decorative ? "" : ad.name}
       loading="lazy"
-      className="h-full w-full object-contain p-3"
+      className="h-full w-full object-contain p-1.5"
     />
   );
   const className = cn(
-    "flex h-[4.75rem] w-[9.5rem] shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 sm:h-[5.25rem] sm:w-[10.5rem]",
+    "flex h-[5.25rem] w-[10.25rem] shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 sm:h-[5.75rem] sm:w-[11.25rem]",
     tone,
     ad.targetUrl && !decorative ? "transition hover:border-lime-400/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400" : ""
   );
@@ -162,6 +162,13 @@ export function SponsorsMarquee({ ads }: { ads: PublicClubProfile["ads"] }) {
           ) : null}
         </div>
       </div>
+      <div className="relative">
+        {ads.length > 1 ? (
+          <>
+            <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-[#0b1220] to-transparent" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[#0b1220] to-transparent" />
+          </>
+        ) : null}
       <div
         ref={trackRef}
         className={cn(
@@ -185,6 +192,7 @@ export function SponsorsMarquee({ ads }: { ads: PublicClubProfile["ads"] }) {
             <SponsorCard key={`${ad.id}-${index}`} ad={ad} decorative={index >= ads.length} />
           ))}
         </div>
+      </div>
       </div>
 
       {open ? (

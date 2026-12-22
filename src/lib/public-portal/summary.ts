@@ -29,3 +29,13 @@ export function dayAvailabilityLabel(level: DayAvailabilityLevel, availableSlots
   if (level === "closed") return "Complejo cerrado";
   return "Sin datos de disponibilidad";
 }
+
+export function dayAvailabilityShortLabel(level: DayAvailabilityLevel, availableSlots: number): string {
+  if (level === "available" || level === "low") {
+    return `${availableSlots} ${availableSlots === 1 ? "libre" : "libres"}`;
+  }
+  if (level === "full") return "Completo";
+  if (level === "pending") return "Sin agenda";
+  if (level === "closed") return "Cerrado";
+  return "";
+}

@@ -90,3 +90,9 @@
 .public-sponsors-marquee-wrap::-webkit-scrollbar {
   display: none;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .public-sponsors-marquee-wrap {
+    scroll-behavior: auto;
+  }
+}

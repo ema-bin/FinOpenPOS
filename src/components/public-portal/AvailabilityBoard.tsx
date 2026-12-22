@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   CalendarDaysIcon,
+  BanknoteIcon,
   CalendarIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -17,10 +18,11 @@ import { ShareButton } from "@/components/public-portal/ShareButton";
 import { WhatsAppIcon } from "@/components/public-portal/WhatsAppIcon";
 import {
   addDaysIso,
+  calendarDayHeading,
   dayNumber,
+  formatPublicMoney,
   isUsablePublicDate,
   longDate,
-  relativeDayLabel,
   todayInZone,
   updatedAtLabel,
   weekdayShort,
@@ -28,13 +30,13 @@ import {
 import { emptyAvailabilityActionLabel, nextAvailabilityDate, shiftVisibleWindow } from "@/lib/public-portal/board";
 import { clubNavQuery, type ClubNavState } from "@/lib/public-portal/nav";
 import { readPlayerPrefs, writePlayerPrefs } from "@/lib/public-portal/prefs";
-import { dayAvailabilityLabel, type PublicAvailabilityDaySummary } from "@/lib/public-portal/summary";
+import { dayAvailabilityLabel, dayAvailabilityShortLabel, type PublicAvailabilityDaySummary } from "@/lib/public-portal/summary";
 import type { PublicAvailabilityResult, PublicAvailabilitySlot, PublicClubProfile } from "@/lib/public-portal/types";
 import { publicWhatsAppUrl, reservationRequestMessage } from "@/lib/public-portal/whatsapp";
 import { cn } from "@/lib/utils";
 
 function money(value: number): string {
-  return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(value);
+  return formatPublicMoney(value);
 }
 
 async function fetchAvailability(slug: string, date: string, courtId: number | null, preview?: boolean) {
@@ -127,12 +129,17 @@ export function AvailabilityBoard({
 
   useEffect(() => {
     if (!selected) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     closeRef.current?.focus();
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") setSelected(null);
     }
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [selected]);
 
   useEffect(() => {
@@ -236,27 +243,48 @@ export function AvailabilityBoard({
   }
 
   return (
-    <div className="min-w-0 max-w-full space-y-4">
+    <div className="min-w-0 max-w-full space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold capitalize">{longDate(date)}</h2>
-          {data && data.status === "AVAILABLE" ? (
-            <p className="mt-1 text-sm text-slate-300">
-              {available.length} {available.length === 1 ? "turno disponible" : "turnos disponibles"}
-              {grouped.length !== available.length ? ` en ${grouped.length} horarios` : ""}
-              {sameDuration ? ` · ${sameDuration} minutos` : ""}
-              {club.showPrices && samePrice != null ? ` · ${money(samePrice)} por jugador` : ""}
-              {club.showPrices && samePrice == null && minPrice != null ? ` · Desde ${money(minPrice)} por jugador` : ""}
-            </p>
-          ) : (
-            <p className="mt-1 text-sm text-slate-400">Elegí un día para ver los horarios.</p>
-          )}
+          <h2 className="text-base font-semibold leading-tight tracking-tight sm:text-xl">{longDate(date)}</h2>
+          <div className="mt-1 min-h-5">
+            {data && data.status === "AVAILABLE" ? (
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-300">
+                <span className="inline-flex items-center gap-1.5 font-medium text-lime-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-lime-400" aria-hidden="true" />
+                  {available.length} {available.length === 1 ? "turno disponible" : "turnos disponibles"}
+                </span>
+                {grouped.length !== available.length ? <span className="text-slate-400">en {grouped.length} horarios</span> : null}
+                {sameDuration ? (
+                  <span className="inline-flex items-center gap-1 text-slate-400">
+                    <ClockIcon className="h-3.5 w-3.5" />
+                    {sameDuration} min
+                  </span>
+                ) : null}
+                {club.showPrices && samePrice != null ? (
+                  <span className="inline-flex items-center gap-1 text-slate-400">
+                    <BanknoteIcon className="h-3.5 w-3.5" />
+                    {money(samePrice)} por jugador
+                  </span>
+                ) : null}
+                {club.showPrices && samePrice == null && minPrice != null ? (
+                  <span className="inline-flex items-center gap-1 text-slate-400">
+                    <BanknoteIcon className="h-3.5 w-3.5" />
+                    Desde {money(minPrice)} por jugador
+                  </span>
+                ) : null}
+              </p>
+            ) : (
+              <p className="text-sm text-slate-400">{summaryFallback(data?.status, loading)}</p>
+            )}
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            aria-label="Actualizar horarios"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-200 hover:bg-white/10"
+            <button
+              type="button"
+              aria-label="Actualizar horarios"
+              title="Actualizar horarios"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-200 hover:bg-white/10"
             onClick={() => {
               void query.refetch();
               void summary.refetch();
@@ -274,11 +302,11 @@ export function AvailabilityBoard({
         </div>
       </div>
 
-      <div className="-mx-4 flex max-w-[100vw] items-stretch gap-2 overflow-x-auto overscroll-x-contain px-4 pb-1 sm:mx-0 sm:max-w-full sm:px-0">
+      <div className="-mx-4 flex max-w-[100vw] items-stretch gap-1.5 overflow-x-auto overscroll-x-contain px-4 pb-1 sm:mx-0 sm:max-w-full sm:gap-2 sm:overflow-visible sm:px-0">
         <button
           type="button"
           aria-label="Días anteriores"
-          className="inline-flex min-h-[4.75rem] min-w-11 shrink-0 items-center justify-center rounded-2xl bg-white/5 text-lg disabled:opacity-40"
+          className="inline-flex min-h-[4.25rem] w-9 shrink-0 items-center justify-center rounded-2xl bg-white/5 text-lg disabled:opacity-40 sm:min-h-[4.5rem] sm:w-10"
           disabled={windowStart <= today}
           onClick={() => shiftWindow(-1)}
         >
@@ -287,7 +315,7 @@ export function AvailabilityBoard({
         {days.map((item) => {
           const selectedDay = item === date;
           const info = summaryByDate.get(item);
-          const relative = relativeDayLabel(item, today);
+          const shortLabel = info ? dayAvailabilityShortLabel(info.level, info.availableSlots) : "";
           return (
             <button
               key={item}
@@ -295,48 +323,44 @@ export function AvailabilityBoard({
               type="button"
               onClick={() => chooseDate(item)}
               aria-pressed={selectedDay}
-              aria-label={`${weekdayShort(item)} ${dayNumber(item)}${relative ? `, ${relative}` : ""}${info ? `, ${dayAvailabilityLabel(info.level, info.availableSlots)}` : ""}`}
+              aria-label={`${weekdayShort(item)} ${dayNumber(item)}${info ? `, ${dayAvailabilityLabel(info.level, info.availableSlots)}` : ""}`}
               className={cn(
-                "flex min-h-[4.75rem] min-w-[4.35rem] shrink-0 flex-col items-center justify-center rounded-2xl px-2 py-2 text-center",
-                selectedDay ? "bg-lime-400 text-slate-950" : "bg-white/5 text-slate-100 hover:bg-white/10"
+                "flex min-h-[4.25rem] min-w-[4.15rem] shrink-0 flex-col items-center justify-center rounded-2xl px-1.5 py-1.5 text-center transition sm:min-h-[4.5rem] sm:min-w-0 sm:flex-1 sm:py-2",
+                selectedDay
+                  ? "border-2 border-lime-400 bg-lime-400/10 text-white"
+                  : "border-2 border-transparent bg-white/5 text-slate-100 hover:bg-white/10"
               )}
             >
-              <span className={cn("text-[11px] font-medium tracking-wide", selectedDay ? "text-slate-800" : "text-slate-400")}>
-                {weekdayShort(item)}
+              <span className={cn("text-[10px] font-semibold tracking-wide", selectedDay ? "text-lime-300" : "text-slate-400")}>
+                {calendarDayHeading(item, today)}
               </span>
               <span className="text-lg font-semibold leading-none">{dayNumber(item)}</span>
-              <span className={cn("mt-1 text-[11px]", selectedDay ? "text-slate-800" : "text-slate-400")}>
-                {relative ?? "\u00a0"}
+              <span
+                className={cn(
+                  "mt-1 max-w-full truncate text-[10px] font-medium",
+                  !info && "text-slate-500",
+                  info?.level === "available" && "text-lime-300",
+                  info?.level === "low" && "text-amber-300",
+                  info?.level === "full" && "text-rose-300",
+                  info?.level === "pending" && "text-slate-400",
+                  info?.level === "closed" && "text-slate-300"
+                )}
+              >
+                {shortLabel || "\u00a0"}
               </span>
-              {info ? (
-                <span
-                  className={cn(
-                    "mt-1 h-1.5 w-1.5 rounded-full",
-                    info.level === "available" && "bg-lime-400",
-                    info.level === "low" && "bg-amber-400",
-                    info.level === "full" && "bg-rose-400",
-                    info.level === "pending" && "bg-slate-500",
-                    info.level === "closed" && "bg-slate-300",
-                    selectedDay && info.level === "available" && "bg-slate-950"
-                  )}
-                  aria-hidden="true"
-                />
-              ) : (
-                <span className="mt-1 h-1.5 w-1.5" />
-              )}
             </button>
           );
         })}
         {date !== today ? (
           <button
             type="button"
-            className="inline-flex min-h-[4.75rem] min-w-[4.35rem] shrink-0 items-center justify-center rounded-2xl bg-white/5 px-3 text-sm text-slate-100 hover:bg-white/10"
+            className="inline-flex min-h-[4.25rem] min-w-[4.15rem] shrink-0 items-center justify-center rounded-2xl bg-white/5 px-3 text-sm text-slate-100 hover:bg-white/10 sm:hidden"
             onClick={() => chooseDate(today)}
           >
             Hoy
           </button>
         ) : null}
-        <label className="relative flex min-h-[4.75rem] min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-white/5">
+        <label className="relative flex min-h-[4.25rem] w-9 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-white/5 sm:min-h-[4.5rem] sm:w-10">
           <CalendarIcon className="h-5 w-5" />
           <span className="sr-only">Elegir fecha</span>
           <input
@@ -352,19 +376,19 @@ export function AvailabilityBoard({
         <button
           type="button"
           aria-label="Días siguientes"
-          className="inline-flex min-h-[4.75rem] min-w-11 shrink-0 items-center justify-center rounded-2xl bg-white/5 text-lg"
+          className="inline-flex min-h-[4.25rem] w-9 shrink-0 items-center justify-center rounded-2xl bg-white/5 text-lg sm:min-h-[4.5rem] sm:w-10"
           onClick={() => shiftWindow(1)}
         >
           <ChevronRightIcon className="h-5 w-5" />
         </button>
       </div>
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center gap-2 sm:justify-between sm:gap-3">
         {club.courts.length > 1 && club.courts.length <= 4 ? (
-          <div className="flex max-w-full gap-1 overflow-x-auto rounded-xl bg-white/5 p-1">
+          <div className="flex min-w-0 max-w-full gap-1 overflow-x-auto rounded-xl bg-white/5 p-1">
             <button
               type="button"
-              className={cn("min-h-10 shrink-0 rounded-lg px-3 text-sm", courtId == null ? "bg-white/15 text-white" : "text-slate-300")}
+                className={cn("min-h-10 shrink-0 rounded-lg px-2.5 text-sm sm:px-3", courtId == null ? "bg-white/15 text-white" : "text-slate-300")}
               onClick={() => setCourtId(null)}
             >
               Todas
@@ -373,7 +397,7 @@ export function AvailabilityBoard({
               <button
                 key={court.id}
                 type="button"
-                className={cn("min-h-10 shrink-0 rounded-lg px-3 text-sm", courtId === court.id ? "bg-white/15 text-white" : "text-slate-300")}
+                className={cn("min-h-10 shrink-0 rounded-lg px-2.5 text-sm sm:px-3", courtId === court.id ? "bg-white/15 text-white" : "text-slate-300")}
                 onClick={() => setCourtId(court.id)}
               >
                 {court.name}
@@ -397,27 +421,27 @@ export function AvailabilityBoard({
           </select>
         ) : null}
         {club.showOccupied ? (
-          <div className="grid grid-cols-2 rounded-xl bg-white/5 p-1 text-sm sm:ml-auto sm:flex">
+          <div className="ml-auto grid shrink-0 grid-cols-2 rounded-xl bg-white/5 p-1 text-sm sm:flex">
             <button
               type="button"
-              className={cn("inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3", viewMode === "available" && "bg-white/15")}
+              className={cn("inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3", viewMode === "available" && "bg-white/15")}
               onClick={() => {
                 setViewMode("available");
                 writePlayerPrefs({ viewMode: "available" });
               }}
             >
-              <ListIcon className="h-4 w-4" />
+              <ListIcon className="hidden h-4 w-4 sm:block" />
               Disponibles
             </button>
             <button
               type="button"
-              className={cn("inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3", viewMode === "grid" && "bg-white/15")}
+              className={cn("inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3", viewMode === "grid" && "bg-white/15")}
               onClick={() => {
                 setViewMode("grid");
                 writePlayerPrefs({ viewMode: "grid" });
               }}
             >
-              <LayoutGridIcon className="h-4 w-4" />
+              <LayoutGridIcon className="hidden h-4 w-4 sm:block" />
               Grilla
             </button>
           </div>
@@ -474,17 +498,15 @@ export function AvailabilityBoard({
             <div key={period || "all"} className="space-y-2">
               {period ? <h3 className="text-sm font-medium text-slate-400">{period}</h3> : null}
               {entries.map(([key, slots]) => (
-                <article key={key} className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
-                  <div className="mb-2 flex items-end justify-between gap-3">
-                    <div>
-                      <p className="text-xl font-semibold leading-none">{slots[0].startTime}</p>
-                      <p className="mt-1 text-sm text-slate-400">
-                        hasta {slots[0].endTime}
-                        {sameDuration == null ? ` · ${slots[0].durationMinutes} min` : ""}
-                      </p>
-                    </div>
+                <article key={key} className="flex flex-wrap items-center gap-3 rounded-2xl bg-white/[0.05] px-3 py-2">
+                  <div className="flex min-w-[8.75rem] shrink-0 items-baseline gap-3">
+                    <p className="text-lg font-semibold tracking-tight">
+                      {slots[0].startTime}
+                      <span className="font-medium text-slate-400"> – {slots[0].endTime}</span>
+                    </p>
+                    {sameDuration == null ? <span className="text-xs text-slate-400">{slots[0].durationMinutes} min</span> : null}
                     {club.showPrices && samePrice == null ? (
-                      <p className="text-sm text-slate-300">
+                      <span className="text-xs text-slate-300">
                         {(() => {
                           const groupPrices = slots
                             .map((slot) => slot.pricePerPlayer)
@@ -493,16 +515,16 @@ export function AvailabilityBoard({
                           const groupSame = groupPrices.every((value) => value === groupPrices[0]);
                           return groupSame ? money(groupPrices[0]) : `Desde ${money(Math.min(...groupPrices))}`;
                         })()}
-                      </p>
+                      </span>
                     ) : null}
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex min-w-0 flex-1 flex-wrap justify-end gap-2 sm:justify-start">
                     {slots.map((slot) => (
                       <button
                         key={`${slot.courtId}-${slot.startTime}`}
                         type="button"
                         onClick={() => setSelected(slot)}
-                        className="inline-flex min-h-11 items-center rounded-xl border border-lime-400/40 bg-lime-400/15 px-3 text-sm font-medium text-lime-200 hover:bg-lime-400/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400"
+                        className="inline-flex min-h-11 items-center rounded-xl border border-lime-400/35 bg-lime-400/10 px-3 text-sm font-medium text-lime-200 transition hover:border-lime-400/60 hover:bg-lime-400/20 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400"
                       >
                         {slot.courtName}
                         {club.showPrices && samePrice == null && slot.pricePerPlayer != null ? (
@@ -555,7 +577,7 @@ export function AvailabilityBoard({
                           <td key={court.id} className="px-2 py-2">
                             <button
                               type="button"
-                              className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-lime-400/15 px-2 text-lime-200 hover:bg-lime-400/25"
+                              className="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-lime-400/30 bg-lime-400/15 px-2 font-medium text-lime-200 hover:bg-lime-400/25"
                               onClick={() => setSelected(slot)}
                             >
                               Libre
@@ -564,7 +586,7 @@ export function AvailabilityBoard({
                         );
                       }
                       return (
-                        <td key={court.id} className="px-3 py-2 text-slate-400">
+                        <td key={court.id} className={cn("px-3 py-2", slot.state === "occupied" ? "text-slate-300" : "text-slate-500")}>
                           {slot.state === "occupied" ? "Ocupado" : "No disponible"}
                         </td>
                       );
@@ -601,18 +623,18 @@ export function AvailabilityBoard({
             >
               <XIcon className="h-5 w-5" />
             </button>
-            <p className="pr-12 text-sm text-slate-400">{club.name}</p>
             <h3 id="public-slot-title" className="pr-12 text-xl font-semibold">
               {selected.courtName}
             </h3>
-            <p className="mt-3 text-3xl font-semibold tracking-tight">
+            <p className="mt-1 text-sm text-slate-400">{club.name}</p>
+            <p className="mt-4 text-3xl font-semibold tracking-tight">
               {selected.startTime}
               <span className="text-lg font-medium text-slate-400"> – {selected.endTime}</span>
             </p>
             <dl className="mt-4 space-y-2 text-sm text-slate-200">
               <div className="flex items-center gap-2">
                 <CalendarDaysIcon className="h-4 w-4 text-lime-300" />
-                <dd className="capitalize">{longDate(date)}</dd>
+                <dd>{longDate(date)}</dd>
               </div>
               <div className="flex items-center gap-2">
                 <ClockIcon className="h-4 w-4 text-lime-300" />
@@ -620,12 +642,12 @@ export function AvailabilityBoard({
               </div>
               {club.showPrices && selected.pricePerPlayer != null ? (
                 <div className="flex items-center gap-2 font-medium">
-                  <span className="text-lime-300">$</span>
+                  <BanknoteIcon className="h-4 w-4 text-lime-300" />
                   <dd>{money(selected.pricePerPlayer)} por jugador</dd>
                 </div>
               ) : null}
             </dl>
-            <p className="mt-4 text-sm text-slate-400">La reserva queda confirmada cuando el complejo te responde y acepta el turno.</p>
+            <p className="mt-4 text-sm text-slate-400">La reserva requiere confirmación del complejo.</p>
             <div className="mt-4">
               {club.publicWhatsapp ? (
                 <button
@@ -645,6 +667,15 @@ export function AvailabilityBoard({
       ) : null}
     </div>
   );
+}
+
+function summaryFallback(status: string | undefined, loading: boolean): string {
+  if (loading || !status) return "Consultando horarios…";
+  if (status === "FULLY_BOOKED") return "Completo";
+  if (status === "SCHEDULE_NOT_GENERATED") return "Sin agenda";
+  if (status === "CLOSED") return "Cerrado";
+  if (status === "NO_ELIGIBLE_SLOTS") return "Sin turnos disponibles";
+  return "Elegí un día para ver los horarios.";
 }
 
 function emptyTitle(status: string, date: string, today: string): string {

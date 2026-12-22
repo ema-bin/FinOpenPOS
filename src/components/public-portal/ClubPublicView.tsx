@@ -7,7 +7,7 @@ import { AvailabilityBoard } from "@/components/public-portal/AvailabilityBoard"
 import { ClubInfoView } from "@/components/public-portal/ClubInfoView";
 import { ShareButton } from "@/components/public-portal/ShareButton";
 import { SponsorsMarquee } from "@/components/public-portal/SponsorsMarquee";
-import { amenityLabel } from "@/lib/public-portal/amenities";
+import { publicCourtCountLabel } from "@/lib/public-portal/amenities";
 import { AMENITY_ICONS } from "@/lib/public-portal/amenity-icons";
 import { todayInZone } from "@/lib/public-portal/dates";
 import {
@@ -82,17 +82,18 @@ export function ClubPublicView({
   const showAvailability = club.availabilityEnabled && section !== "informacion";
   const compactHero = section !== "informacion";
   const place = [club.city, club.province].filter(Boolean).join(", ");
-  const feature = club.amenities[0] ? amenityLabel(club.amenities[0]) : null;
-  const FeatureIcon = club.amenities[0] ? AMENITY_ICONS[club.amenities[0]] : null;
+  const indoor = club.amenities.includes("techada");
+  const outdoor = club.amenities.includes("descubierta");
+  const CourtIcon = indoor && !outdoor ? AMENITY_ICONS.techada : outdoor && !indoor ? AMENITY_ICONS.descubierta : null;
   const shareUrl = useMemo(() => {
     if (typeof window === "undefined") return `/${club.slug}`;
     return window.location.href;
   }, [club.slug]);
 
   return (
-    <div className="min-w-0 max-w-full space-y-4">
+    <div className={cn("min-w-0 max-w-full", compactHero ? "space-y-3" : "space-y-4")}>
       <section className="overflow-hidden rounded-3xl border border-white/10 bg-[#111827]">
-        <div className={cn("relative bg-gradient-to-br from-lime-400/20 via-slate-800 to-sky-900/40", compactHero ? "h-28 sm:h-40" : "h-40 sm:h-56")}>
+        <div className={cn("relative bg-gradient-to-br from-lime-400/20 via-slate-800 to-sky-900/40", compactHero ? "h-20 sm:h-28" : "h-36 sm:h-52")}>
           {club.coverUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={club.coverUrl} alt="" className={cn("h-full w-full object-cover", coverObjectPosition(club.coverPosition))} />
@@ -119,9 +120,9 @@ export function ClubPublicView({
             />
           </div>
         </div>
-        <div className="relative px-4 pb-4">
-          <div className="-mt-8 flex items-end gap-3">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#0b1220] bg-[#1b2436] sm:h-[4.5rem] sm:w-[4.5rem]">
+        <div className={cn("relative px-4", compactHero ? "pb-3" : "pb-4")}>
+          <div className={cn("flex items-end gap-3", compactHero ? "-mt-6" : "-mt-8")}>
+            <div className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#0b1220] bg-[#1b2436]", compactHero ? "h-12 w-12 sm:h-14 sm:w-14" : "h-16 w-16 sm:h-[4.5rem] sm:w-[4.5rem]")}>
               {club.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={club.logoUrl} alt="" className="h-full w-full object-contain p-1.5" />
@@ -130,7 +131,7 @@ export function ClubPublicView({
               )}
             </div>
             <div className="min-w-0 pb-1">
-              <h1 className="break-words text-2xl font-semibold leading-tight sm:text-3xl">{club.name}</h1>
+              <h1 className={cn("break-words font-semibold leading-tight", compactHero ? "text-lg sm:text-2xl" : "text-2xl sm:text-3xl")}>{club.name}</h1>
               {place ? (
                 <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-300">
                   <MapPinIcon className="h-3.5 w-3.5 shrink-0" />
@@ -139,17 +140,9 @@ export function ClubPublicView({
               ) : null}
             </div>
           </div>
-          <p className="mt-3 flex flex-wrap items-center gap-1.5 text-sm text-slate-300">
-            <span>
-              {club.courtCount} {club.courtCount === 1 ? "cancha" : "canchas"}
-            </span>
-            {feature && FeatureIcon ? (
-              <span className="inline-flex items-center gap-1">
-                <span aria-hidden="true">·</span>
-                <FeatureIcon className="h-3.5 w-3.5 shrink-0" />
-                {feature}
-              </span>
-            ) : null}
+          <p className={cn("flex flex-wrap items-center gap-1.5 text-sm text-slate-300", compactHero ? "mt-2" : "mt-3")}>
+            {CourtIcon ? <CourtIcon className="h-3.5 w-3.5 shrink-0 text-lime-300" /> : null}
+            <span>{publicCourtCountLabel(club.courtCount)}</span>
           </p>
           {club.shortDescription && !compactHero ? <p className="mt-2 text-sm leading-6 text-slate-300">{club.shortDescription}</p> : null}
         </div>

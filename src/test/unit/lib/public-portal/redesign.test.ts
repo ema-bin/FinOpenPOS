@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { emptyAvailabilityActionLabel, nextAvailabilityDate, shiftVisibleWindow } from "@/lib/public-portal/board";
-import { addDaysIso, formatClubTime, isUsablePublicDate, relativeDayLabel, todayInZone, updatedAtLabel } from "@/lib/public-portal/dates";
+import { addDaysIso, calendarDayHeading, formatClubTime, formatPublicMoney, isUsablePublicDate, longDate, relativeDayLabel, todayInZone, updatedAtLabel } from "@/lib/public-portal/dates";
 import { normalizeFacebookUrl } from "@/lib/public-portal/links";
 import { clubInfoHref, clubTurnosHref, parseVistaParam } from "@/lib/public-portal/nav";
 import { formatPublicPhone, mapsSearchUrl } from "@/lib/public-portal/phone";
-import { dayAvailabilityLevel, dayAvailabilityLabel } from "@/lib/public-portal/summary";
+import { dayAvailabilityLevel, dayAvailabilityLabel, dayAvailabilityShortLabel } from "@/lib/public-portal/summary";
+import { amenityGridClass, parseAmenities, publicCourtCountLabel } from "@/lib/public-portal/amenities";
 
 describe("public portal redesign helpers", () => {
   it("calcula hoy en la zona del complejo", () => {
@@ -18,6 +19,10 @@ describe("public portal redesign helpers", () => {
     expect(isUsablePublicDate("2026-12-22", "2026-12-21")).toBe(true);
     expect(relativeDayLabel("2026-12-21", "2026-12-21")).toBe("Hoy");
     expect(relativeDayLabel(addDaysIso("2026-12-21", 1), "2026-12-21")).toBe("Mañana");
+    expect(longDate("2026-12-23")).toBe("Miércoles 23 de diciembre");
+    expect(calendarDayHeading("2026-12-22", "2026-12-22")).toBe("HOY");
+    expect(calendarDayHeading("2026-12-23", "2026-12-22")).toBe("MAÑANA");
+    expect(formatPublicMoney(10000)).toBe("$10.000");
   });
 
   it("muestra la hora de actualización en 24 horas", () => {
@@ -50,6 +55,13 @@ describe("public portal redesign helpers", () => {
     expect(dayAvailabilityLevel("FULLY_BOOKED", 0)).toBe("full");
     expect(dayAvailabilityLevel("SCHEDULE_NOT_GENERATED", 0)).toBe("pending");
     expect(dayAvailabilityLabel("low", 1)).toBe("Quedan 1 turno");
+    expect(dayAvailabilityShortLabel("available", 1)).toBe("1 libre");
+    expect(dayAvailabilityShortLabel("low", 2)).toBe("2 libres");
+    expect(dayAvailabilityShortLabel("full", 0)).toBe("Completo");
+    expect(dayAvailabilityShortLabel("pending", 0)).toBe("Sin agenda");
+    expect(publicCourtCountLabel(2)).toBe("2 canchas");
+    expect(amenityGridClass(4)).toContain("lg:grid-cols-4");
+    expect(parseAmenities(["torneos", "clases"])).toEqual(["clases", "torneos"]);
   });
 
   it("normaliza Facebook igual que otros enlaces públicos", () => {
