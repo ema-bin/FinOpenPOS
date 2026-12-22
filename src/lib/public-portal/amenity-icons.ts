@@ -9,6 +9,7 @@ import {
   ShoppingBagIcon,
   ShowerHeadIcon,
   SunIcon,
+  TrophyIcon,
   TvIcon,
   WarehouseIcon,
 } from "lucide-react";
@@ -25,6 +26,7 @@ export const AMENITY_ICONS: Record<PublicAmenityId, LucideIcon> = {
   paletas: ShoppingBagIcon,
   accesorios: ShoppingBagIcon,
   clases: GraduationCapIcon,
+  torneos: TrophyIcon,
   streaming: TvIcon,
   maquina: DumbbellIcon,
 };

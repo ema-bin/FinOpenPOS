@@ -31,12 +31,28 @@ export function dayNumber(date: string): string {
   return String(Number(date.slice(8, 10)));
 }
 
+function capitalizeEs(value: string): string {
+  if (!value) return value;
+  return value.charAt(0).toLocaleUpperCase("es-AR") + value.slice(1);
+}
+
 export function longDate(date: string): string {
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString("es-AR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+  const value = new Date(`${date}T12:00:00Z`);
+  const weekday = capitalizeEs(value.toLocaleDateString("es-AR", { weekday: "long", timeZone: "UTC" }));
+  const day = String(Number(date.slice(8, 10)));
+  const month = value.toLocaleDateString("es-AR", { month: "long", timeZone: "UTC" });
+  return `${weekday} ${day} de ${month}`;
+}
+
+export function formatPublicMoney(value: number): string {
+  return `$${new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 }).format(value)}`;
+}
+
+export function calendarDayHeading(date: string, today: string): string {
+  const relative = relativeDayLabel(date, today);
+  if (relative === "Hoy") return "HOY";
+  if (relative === "Mañana") return "MAÑANA";
+  return weekdayShort(date);
 }
 
 export function relativeDayLabel(date: string, today: string): string | null {

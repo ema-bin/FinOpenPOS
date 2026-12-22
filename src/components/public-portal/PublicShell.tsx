@@ -51,7 +51,7 @@ export function PublicShell({
           </nav>
         </div>
       </header>
-      <div className="mx-auto w-full min-w-0 max-w-6xl px-4 py-4 sm:py-5">{children}</div>
+      <div className="mx-auto w-full min-w-0 max-w-6xl px-4 py-3 sm:py-5">{children}</div>
       <footer className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
         <Link href="/home" className="inline-flex items-center gap-2 hover:text-slate-200">
           {/* eslint-disable-next-line @next/next/no-img-element */}

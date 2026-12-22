@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { HeartIcon } from "lucide-react";
-import { amenityLabel } from "@/lib/public-portal/amenities";
+import { publicCourtCountLabel } from "@/lib/public-portal/amenities";
 import type { PublicClubCard } from "@/lib/public-portal/types";
 import { cn } from "@/lib/utils";
 
@@ -37,8 +37,7 @@ export function ClubCard({
           <h2 className="text-base font-semibold leading-tight">{club.name}</h2>
           {place ? <p className="text-sm text-slate-300">{place}</p> : null}
           <p className="text-xs text-slate-400">
-            {club.courtCount} {club.courtCount === 1 ? "cancha" : "canchas"}
-            {club.amenities[0] ? ` · ${amenityLabel(club.amenities[0])}` : ""}
+            {publicCourtCountLabel(club.courtCount)}
           </p>
         </div>
       </Link>
