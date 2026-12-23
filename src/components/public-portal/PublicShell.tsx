@@ -12,9 +12,9 @@ export function PublicShell({
 }) {
   return (
     <div className="min-h-dvh w-full overflow-x-clip bg-[#0b1220] text-slate-50 [color-scheme:dark]">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b1220]/92 pt-[env(safe-area-inset-top)] backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b1220] pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-12 w-full max-w-6xl items-center justify-between gap-3 px-4">
-          <Link href="/jugar" className="flex min-w-0 items-center gap-2" aria-label="PadelCentral, buscar complejos">
+          <Link href="/jugar" className="flex min-h-11 min-w-0 items-center gap-2" aria-label="PadelCentral, buscar complejos">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/meta/padelcentral-app-icon.svg" alt="" className="h-7 w-7 rounded-lg" />
             <span className="truncate text-sm font-semibold tracking-wide">PadelCentral</span>
@@ -53,16 +53,16 @@ export function PublicShell({
       </header>
       <div className="mx-auto w-full min-w-0 max-w-6xl px-4 py-3 sm:py-5">{children}</div>
       <footer className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-        <Link href="/home" className="inline-flex items-center gap-2 hover:text-slate-200">
+        <Link href="/home" className="inline-flex min-h-11 items-center gap-2 hover:text-slate-200">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/meta/padelcentral-app-icon.svg" alt="" className="h-5 w-5 rounded-md" />
           Gestionado con PadelCentral
         </Link>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <Link href="/jugar" className="hover:text-slate-200">
+          <Link href="/jugar" className="inline-flex min-h-11 items-center hover:text-slate-200">
             Buscar otros complejos
           </Link>
-          <Link href="/home" className="hover:text-slate-200">
+          <Link href="/home" className="inline-flex min-h-11 items-center hover:text-slate-200">
             ¿Tenés un complejo? Conocé PadelCentral
           </Link>
         </div>

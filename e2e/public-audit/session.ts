@@ -73,7 +73,7 @@ export async function waitForFontsAndImages(page: Page) {
 }
 
 export async function waitForSearchReady(page: Page) {
-  await page.getByPlaceholder("Buscar por nombre, localidad o provincia").waitFor({ state: "visible" });
+  await page.getByRole("textbox", { name: "Buscar por nombre, localidad o provincia" }).waitFor({ state: "visible" });
   await page.getByRole("heading", { name: "Complejos" }).waitFor({ state: "visible" });
   await page.locator("svg.animate-spin").first().waitFor({ state: "hidden", timeout: 10_000 }).catch(() => undefined);
   await waitForFontsAndImages(page);
@@ -83,6 +83,21 @@ export async function waitForTurnosReady(page: Page) {
   await page.getByRole("link", { name: "Turnos" }).waitFor({ state: "visible" });
   await page.getByText("Cargando horarios").waitFor({ state: "hidden", timeout: 12_000 }).catch(() => undefined);
   await page.getByText("Consultando horarios…").waitFor({ state: "hidden", timeout: 12_000 }).catch(() => undefined);
+  await page
+    .locator("button[aria-pressed]")
+    .first()
+    .waitFor({ state: "visible", timeout: 12_000 })
+    .catch(() => undefined);
+  await page
+    .waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll("button[aria-pressed]")).some((button) =>
+          /libre|Completo|Sin agenda|Cerrado/i.test(button.textContent ?? "")
+        ),
+      undefined,
+      { timeout: 12_000 }
+    )
+    .catch(() => undefined);
   await waitForFontsAndImages(page);
 }
 

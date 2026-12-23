@@ -70,7 +70,9 @@ test.describe("calendario mobile", () => {
 
     if (!metrics.selectedVisible) record("El día seleccionado no queda completamente visible en el viewport.", "P1", "button[aria-pressed='true']");
     if (metrics.pageOverflow) record("El desplazamiento del calendario genera overflow horizontal en la página.", "P1", "html");
-    if (!metrics.scrollerOverflow) record("El calendario no muestra desplazamiento horizontal aunque hay más días.", "P2", "button[aria-pressed]");
+    if (!metrics.scrollerOverflow && metrics.visibleDays < metrics.totalDays) {
+      record("El calendario no muestra desplazamiento horizontal aunque hay más días.", "P2", "button[aria-pressed]");
+    }
     if (!metrics.pickerVisible) record("El selector de fecha no queda visible sin desplazar el calendario.", "P2", 'input[aria-label="Elegir fecha"]');
     if (!metrics.nextVisible) record("El botón de días siguientes no queda completamente visible.", "P2", 'button[aria-label="Días siguientes"]');
     if (metrics.truncated.length) record("Hay textos del calendario recortados en días visibles o parcialmente visibles.", "P2", "button[aria-pressed] span");
