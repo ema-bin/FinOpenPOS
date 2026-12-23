@@ -25,7 +25,6 @@ import {
   longDate,
   todayInZone,
   updatedAtLabel,
-  weekdayShort,
 } from "@/lib/public-portal/dates";
 import { emptyAvailabilityActionLabel, nextAvailabilityDate, shiftVisibleWindow } from "@/lib/public-portal/board";
 import { clubNavQuery, type ClubNavState } from "@/lib/public-portal/nav";
@@ -331,7 +330,7 @@ export function AvailabilityBoard({
               type="button"
               onClick={() => chooseDate(item)}
               aria-pressed={selectedDay}
-              aria-label={`${weekdayShort(item)} ${dayNumber(item)}${info ? `, ${dayAvailabilityLabel(info.level, info.availableSlots)}` : ""}`}
+              aria-label={`${calendarDayHeading(item, today)} ${dayNumber(item)}${shortLabel ? ` ${shortLabel}` : info ? `, ${dayAvailabilityLabel(info.level, info.availableSlots)}` : ""}`}
               className={cn(
                 "flex min-h-[4.25rem] min-w-[4.15rem] shrink-0 flex-col items-center justify-center rounded-2xl px-1.5 py-1.5 text-center transition sm:min-h-[4.5rem] sm:min-w-0 sm:flex-1 sm:py-2",
                 selectedDay
@@ -346,7 +345,7 @@ export function AvailabilityBoard({
               <span
                 className={cn(
                   "mt-1 max-w-full truncate text-[10px] font-medium",
-                  !info && "text-slate-500",
+                  !info && "text-slate-400",
                   info?.level === "available" && "text-lime-300",
                   info?.level === "low" && "text-amber-300",
                   info?.level === "full" && "text-rose-300",
@@ -588,7 +587,7 @@ export function AvailabilityBoard({
                         );
                       }
                       return (
-                        <td key={court.id} className={cn("px-3 py-2", slot.state === "occupied" ? "text-slate-300" : "text-slate-500")}>
+                        <td key={court.id} className={cn("px-3 py-2", slot.state === "occupied" ? "text-slate-300" : "text-slate-400")}>
                           {slot.state === "occupied" ? "Ocupado" : "No disponible"}
                         </td>
                       );
@@ -602,7 +601,7 @@ export function AvailabilityBoard({
       ) : null}
 
       {data?.updatedAt ? (
-        <p className="text-xs text-slate-500" data-tick={updatedTick}>
+        <p className="text-xs text-slate-400" data-tick={updatedTick}>
           {updatedAtLabel(data.updatedAt, club.timeZone)}
         </p>
       ) : null}

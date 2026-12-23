@@ -171,8 +171,11 @@ export function SponsorsMarquee({ ads }: { ads: PublicClubProfile["ads"] }) {
         ) : null}
       <div
         ref={trackRef}
+        role={ads.length > 1 ? "region" : undefined}
+        tabIndex={ads.length > 1 ? 0 : undefined}
+        aria-label={ads.length > 1 ? "Carrusel de sponsors" : undefined}
         className={cn(
-          "public-sponsors-marquee-wrap w-full max-w-full",
+          "public-sponsors-marquee-wrap w-full max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400",
           ads.length === 1 ? "overflow-x-clip" : "overflow-x-auto"
         )}
         onMouseEnter={() => {
@@ -186,6 +189,17 @@ export function SponsorsMarquee({ ads }: { ads: PublicClubProfile["ads"] }) {
         onPointerDown={() => pause()}
         onPointerUp={() => scheduleResume()}
         onPointerCancel={() => scheduleResume()}
+        onKeyDown={(event) => {
+          if (ads.length <= 1) return;
+          if (event.key === "ArrowRight") {
+            event.preventDefault();
+            scrollByCard(1);
+          }
+          if (event.key === "ArrowLeft") {
+            event.preventDefault();
+            scrollByCard(-1);
+          }
+        }}
       >
         <div className="flex w-max gap-3">
           {loop.map((ad, index) => (

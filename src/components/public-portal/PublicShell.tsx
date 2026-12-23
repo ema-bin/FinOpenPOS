@@ -11,7 +11,7 @@ export function PublicShell({
   clubName?: string | null;
 }) {
   return (
-    <div className="min-h-dvh w-full overflow-x-clip bg-[#0b1220] text-slate-50">
+    <div className="min-h-dvh w-full overflow-x-clip bg-[#0b1220] text-slate-50 [color-scheme:dark]">
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b1220]/92 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="mx-auto flex h-12 w-full max-w-6xl items-center justify-between gap-3 px-4">
           <Link href="/jugar" className="flex min-w-0 items-center gap-2" aria-label="PadelCentral, buscar complejos">

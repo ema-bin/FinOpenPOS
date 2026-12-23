@@ -88,17 +88,19 @@ export default function PlayPortalPage() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Buscar por nombre, localidad o provincia"
+            aria-label="Buscar por nombre, localidad o provincia"
             className="h-12 w-full rounded-2xl border border-white/10 bg-white/5 px-4 text-base outline-none focus:border-lime-400"
           />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <select
               value={province}
+              aria-label="Provincia"
               onChange={(event) => {
                 setProvince(event.target.value);
                 writePlayerPrefs({ lastLocality: city || event.target.value || null });
                 setPrefs(readPlayerPrefs());
               }}
-              className="h-11 rounded-xl border border-white/10 bg-white/5 px-3 text-sm"
+              className="h-11 rounded-xl border border-white/10 bg-[#111827] px-3 text-sm text-slate-100"
             >
               <option value="">Provincia</option>
               {ARGENTINE_PROVINCES.map((item) => (
@@ -111,12 +113,14 @@ export default function PlayPortalPage() {
               value={city}
               onChange={(event) => setCity(event.target.value)}
               placeholder="Localidad"
+              aria-label="Localidad"
               className="h-11 rounded-xl border border-white/10 bg-white/5 px-3 text-sm"
             />
             <select
               value={amenity}
+              aria-label="Servicios"
               onChange={(event) => setAmenity(event.target.value)}
-              className="col-span-2 h-11 rounded-xl border border-white/10 bg-white/5 px-3 text-sm sm:col-span-1"
+              className="col-span-2 h-11 rounded-xl border border-white/10 bg-[#111827] px-3 text-sm text-slate-100 sm:col-span-1"
             >
               <option value="">Servicios</option>
               {PUBLIC_AMENITIES.map((item) => (
