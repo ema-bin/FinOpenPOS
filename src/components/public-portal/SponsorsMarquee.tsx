@@ -154,7 +154,7 @@ export function SponsorsMarquee({ ads }: { ads: PublicClubProfile["ads"] }) {
           {showAll ? (
             <button
               type="button"
-              className="text-sm text-slate-300 underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400"
+              className="inline-flex min-h-11 items-center px-1 text-sm text-slate-300 underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400"
               onClick={() => setOpen(true)}
             >
               Ver todos

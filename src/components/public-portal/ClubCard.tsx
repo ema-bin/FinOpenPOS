@@ -44,7 +44,7 @@ export function ClubCard({
       <div className="flex items-center justify-between gap-2 px-3 pb-3">
         <Link
           href={`/${club.slug}/turnos`}
-          className="inline-flex min-h-10 items-center rounded-full bg-lime-400 px-3 py-1.5 text-sm font-semibold text-slate-950"
+          className="inline-flex min-h-11 items-center rounded-full bg-lime-400 px-3 text-sm font-semibold text-slate-950"
         >
           Ver disponibilidad
         </Link>
@@ -52,7 +52,7 @@ export function ClubCard({
           type="button"
           aria-label={favorite ? "Quitar de favoritos" : "Marcar como favorito"}
           onClick={() => onToggleFavorite(club.slug)}
-          className="rounded-full p-2 text-slate-300 hover:bg-white/10"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-300 hover:bg-white/10"
         >
           <HeartIcon className={cn("h-5 w-5", favorite && "fill-rose-400 text-rose-400")} />
         </button>

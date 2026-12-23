@@ -72,7 +72,7 @@ export function ClubGallery({ images }: { images: PublicGalleryImage[] }) {
             {images.length} {images.length === 1 ? "foto" : "fotos"}
           </p>
           {images.length > 1 ? (
-            <button type="button" className="text-sm text-slate-300 underline-offset-4 hover:text-white hover:underline" onClick={() => openAt(0)}>
+            <button type="button" className="inline-flex min-h-11 items-center px-1 text-sm text-slate-300 underline-offset-4 hover:text-white hover:underline" onClick={() => openAt(0)}>
               Ver todas las fotos
             </button>
           ) : null}

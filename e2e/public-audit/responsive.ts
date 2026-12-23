@@ -39,6 +39,13 @@ export async function auditResponsive(page: Page, testInfo: TestInfo, pageName: 
       return rect.width === 0 || rect.height === 0;
     };
 
+    const isTopmost = (el: Element, rect: DOMRect) => {
+      const x = Math.min(Math.max(rect.left + rect.width / 2, 0), viewportWidth - 1);
+      const y = Math.min(Math.max(rect.top + rect.height / 2, 0), viewportHeight - 1);
+      const top = document.elementFromPoint(x, y);
+      return Boolean(top && (top === el || el.contains(top) || top.contains(el)));
+    };
+
     const inIntentionalScroller = (el: Element) => {
       let current: Element | null = el.parentElement;
       while (current && current !== document.body) {
@@ -103,6 +110,7 @@ export async function auditResponsive(page: Page, testInfo: TestInfo, pageName: 
       if (isHidden(el) || inIntentionalScroller(el)) continue;
       const rect = el.getBoundingClientRect();
       if (rect.bottom < 0 || rect.top > viewportHeight || rect.right < 0 || rect.left > viewportWidth) continue;
+      if (!isTopmost(el, rect)) continue;
       boxes.push({ el, rect });
       const style = window.getComputedStyle(el);
       if (rect.width + 0.5 < 44 || rect.height + 0.5 < 44) {

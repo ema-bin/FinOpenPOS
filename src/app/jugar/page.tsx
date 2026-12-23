@@ -87,7 +87,7 @@ export default function PlayPortalPage() {
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar por nombre, localidad o provincia"
+            placeholder="Buscar complejo"
             aria-label="Buscar por nombre, localidad o provincia"
             className="h-12 w-full rounded-2xl border border-white/10 bg-white/5 px-4 text-base outline-none focus:border-lime-400"
           />
@@ -140,7 +140,7 @@ export default function PlayPortalPage() {
                 <p className="font-semibold">{last.name}</p>
                 <p className="text-sm text-slate-300">{[last.city, last.province].filter(Boolean).join(", ")}</p>
               </div>
-              <Link href={`/${last.slug}`} className="rounded-full bg-lime-400 px-3 py-1.5 text-sm font-semibold text-slate-950">
+              <Link href={`/${last.slug}`} className="inline-flex min-h-11 items-center rounded-full bg-lime-400 px-3 text-sm font-semibold text-slate-950">
                 Entrar
               </Link>
             </div>

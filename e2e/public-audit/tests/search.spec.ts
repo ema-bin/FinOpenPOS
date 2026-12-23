@@ -28,7 +28,7 @@ test.describe("auditoría del buscador", () => {
     await expect(page.getByText("Todavía no marcaste complejos como favoritos.")).toBeVisible();
 
     const layout = await page.evaluate(() => {
-      const search = document.querySelector('input[placeholder="Buscar por nombre, localidad o provincia"]') as HTMLInputElement | null;
+      const search = document.querySelector('input[aria-label="Buscar por nombre, localidad o provincia"]') as HTMLInputElement | null;
       const cards = Array.from(document.querySelectorAll("article, a")).filter((el) => (el.textContent ?? "").includes("Ver disponibilidad"));
       const header = document.querySelector("header");
       return {
@@ -49,7 +49,7 @@ test.describe("auditoría del buscador", () => {
         resolution: "",
         scenario: "buscador-primera-visita",
         element: "buscador principal",
-        selector: 'input[placeholder="Buscar por nombre, localidad o provincia"]',
+        selector: 'input[aria-label="Buscar por nombre, localidad o provincia"]',
         description: "El placeholder del buscador principal queda cortado en el ancho disponible.",
         severity: "P2",
         kind: "comprobado",
@@ -64,7 +64,7 @@ test.describe("auditoría del buscador", () => {
       detail: JSON.stringify(layout),
     });
 
-    const search = page.getByPlaceholder("Buscar por nombre, localidad o provincia");
+    const search = page.getByRole("textbox", { name: "Buscar por nombre, localidad o provincia" });
     await searchAndWait(page, () => search.fill("PCP"));
     await captureShot(page, testInfo, "02-buscador-pcp", { scenario: "busqueda-pcp", pageName: "buscador" });
 

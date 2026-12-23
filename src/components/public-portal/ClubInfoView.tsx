@@ -51,7 +51,7 @@ export function ClubInfoView({
             {shortDescription && !description ? <p className="text-[0.95rem] leading-7 text-slate-200">{shortDescription}</p> : null}
             {description ? <p className="text-[0.95rem] leading-7 text-slate-200">{visibleDescription}</p> : null}
             {longDescription ? (
-              <button type="button" className="text-sm text-lime-300 hover:underline" onClick={() => setExpanded((value) => !value)}>
+              <button type="button" className="inline-flex min-h-11 items-center text-sm text-lime-300 hover:underline" onClick={() => setExpanded((value) => !value)}>
                 {expanded ? "Ver menos" : "Ver más"}
               </button>
             ) : null}

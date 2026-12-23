@@ -309,65 +309,67 @@ export function AvailabilityBoard({
         </div>
       </div>
 
-      <div className="-mx-4 flex max-w-[100vw] items-stretch gap-1.5 overflow-x-auto overscroll-x-contain px-4 pb-1 sm:mx-0 sm:max-w-full sm:gap-2 sm:overflow-visible sm:px-0">
+      <div className="flex items-stretch gap-1.5 sm:gap-2">
         <button
           type="button"
           aria-label="Días anteriores"
-          className="inline-flex min-h-[4.25rem] w-9 shrink-0 items-center justify-center rounded-2xl bg-white/5 text-lg disabled:opacity-40 sm:min-h-[4.5rem] sm:w-10"
+          className="inline-flex min-h-[4.25rem] w-11 shrink-0 items-center justify-center rounded-2xl bg-white/5 text-lg disabled:opacity-40 sm:min-h-[4.5rem]"
           disabled={windowStart <= today}
           onClick={() => shiftWindow(-1)}
         >
           <ChevronLeftIcon className="h-5 w-5" />
         </button>
-        {days.map((item) => {
-          const selectedDay = item === date;
-          const info = summaryByDate.get(item);
-          const shortLabel = info ? dayAvailabilityShortLabel(info.level, info.availableSlots) : "";
-          return (
-            <button
-              key={item}
-              ref={selectedDay ? selectedDayRef : undefined}
-              type="button"
-              onClick={() => chooseDate(item)}
-              aria-pressed={selectedDay}
-              aria-label={`${calendarDayHeading(item, today)} ${dayNumber(item)}${shortLabel ? ` ${shortLabel}` : info ? `, ${dayAvailabilityLabel(info.level, info.availableSlots)}` : ""}`}
-              className={cn(
-                "flex min-h-[4.25rem] min-w-[4.15rem] shrink-0 flex-col items-center justify-center rounded-2xl px-1.5 py-1.5 text-center transition sm:min-h-[4.5rem] sm:min-w-0 sm:flex-1 sm:py-2",
-                selectedDay
-                  ? "border-2 border-lime-400 bg-lime-400/10 text-white"
-                  : "border-2 border-transparent bg-white/5 text-slate-100 hover:bg-white/10"
-              )}
-            >
-              <span className={cn("text-[10px] font-semibold tracking-wide", selectedDay ? "text-lime-300" : "text-slate-400")}>
-                {calendarDayHeading(item, today)}
-              </span>
-              <span className="text-lg font-semibold leading-none">{dayNumber(item)}</span>
-              <span
+        <div className="flex min-w-0 flex-1 items-stretch gap-1.5 overflow-x-auto overscroll-x-contain pb-1 sm:gap-2 sm:overflow-visible sm:pb-0">
+          {days.map((item) => {
+            const selectedDay = item === date;
+            const info = summaryByDate.get(item);
+            const shortLabel = info ? dayAvailabilityShortLabel(info.level, info.availableSlots) : "";
+            return (
+              <button
+                key={item}
+                ref={selectedDay ? selectedDayRef : undefined}
+                type="button"
+                onClick={() => chooseDate(item)}
+                aria-pressed={selectedDay}
+                aria-label={`${calendarDayHeading(item, today)} ${dayNumber(item)}${shortLabel ? ` ${shortLabel}` : info ? `, ${dayAvailabilityLabel(info.level, info.availableSlots)}` : ""}`}
                 className={cn(
-                  "mt-1 max-w-full truncate text-[10px] font-medium",
-                  !info && "text-slate-400",
-                  info?.level === "available" && "text-lime-300",
-                  info?.level === "low" && "text-amber-300",
-                  info?.level === "full" && "text-rose-300",
-                  info?.level === "pending" && "text-slate-400",
-                  info?.level === "closed" && "text-slate-300"
+                  "flex min-h-[4.25rem] min-w-[4.35rem] shrink-0 flex-col items-center justify-center rounded-2xl px-1 py-1.5 text-center transition sm:min-h-[4.5rem] sm:min-w-0 sm:flex-1 sm:py-2",
+                  selectedDay
+                    ? "border-2 border-lime-400 bg-lime-400/10 text-white"
+                    : "border-2 border-transparent bg-white/5 text-slate-100 hover:bg-white/10"
                 )}
               >
-                {shortLabel || "\u00a0"}
-              </span>
+                <span className={cn("text-[11px] font-semibold tracking-wide", selectedDay ? "text-lime-300" : "text-slate-400")}>
+                  {calendarDayHeading(item, today)}
+                </span>
+                <span className="text-lg font-semibold leading-none">{dayNumber(item)}</span>
+                <span
+                  className={cn(
+                    "mt-1 max-w-full truncate text-[11px] font-medium",
+                    !info && "text-slate-400",
+                    info?.level === "available" && "text-lime-300",
+                    info?.level === "low" && "text-amber-300",
+                    info?.level === "full" && "text-rose-300",
+                    info?.level === "pending" && "text-slate-400",
+                    info?.level === "closed" && "text-slate-300"
+                  )}
+                >
+                  {shortLabel || "\u00a0"}
+                </span>
+              </button>
+            );
+          })}
+          {date !== today ? (
+            <button
+              type="button"
+              className="inline-flex min-h-[4.25rem] min-w-[4.35rem] shrink-0 items-center justify-center rounded-2xl bg-white/5 px-3 text-sm text-slate-100 hover:bg-white/10 sm:hidden"
+              onClick={() => chooseDate(today)}
+            >
+              Hoy
             </button>
-          );
-        })}
-        {date !== today ? (
-          <button
-            type="button"
-            className="inline-flex min-h-[4.25rem] min-w-[4.15rem] shrink-0 items-center justify-center rounded-2xl bg-white/5 px-3 text-sm text-slate-100 hover:bg-white/10 sm:hidden"
-            onClick={() => chooseDate(today)}
-          >
-            Hoy
-          </button>
-        ) : null}
-        <label className="relative flex min-h-[4.25rem] w-9 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-white/5 sm:min-h-[4.5rem] sm:w-10">
+          ) : null}
+        </div>
+        <label className="relative flex min-h-[4.25rem] w-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-white/5 sm:min-h-[4.5rem]">
           <CalendarIcon className="h-5 w-5" />
           <span className="sr-only">Elegir fecha</span>
           <input
@@ -383,7 +385,7 @@ export function AvailabilityBoard({
         <button
           type="button"
           aria-label="Días siguientes"
-          className="inline-flex min-h-[4.25rem] w-9 shrink-0 items-center justify-center rounded-2xl bg-white/5 text-lg sm:min-h-[4.5rem] sm:w-10"
+          className="inline-flex min-h-[4.25rem] w-11 shrink-0 items-center justify-center rounded-2xl bg-white/5 text-lg sm:min-h-[4.5rem]"
           onClick={() => shiftWindow(1)}
         >
           <ChevronRightIcon className="h-5 w-5" />
@@ -395,7 +397,7 @@ export function AvailabilityBoard({
           <div className="flex min-w-0 max-w-full gap-1 overflow-x-auto rounded-xl bg-white/5 p-1">
             <button
               type="button"
-                className={cn("min-h-10 shrink-0 rounded-lg px-2.5 text-sm sm:px-3", courtId == null ? "bg-white/15 text-white" : "text-slate-300")}
+                className={cn("min-h-11 shrink-0 rounded-lg px-2.5 text-sm sm:px-3", courtId == null ? "bg-white/15 text-white" : "text-slate-300")}
               onClick={() => chooseCourt(null)}
             >
               Todas
@@ -404,7 +406,7 @@ export function AvailabilityBoard({
               <button
                 key={court.id}
                 type="button"
-                className={cn("min-h-10 shrink-0 rounded-lg px-2.5 text-sm sm:px-3", courtId === court.id ? "bg-white/15 text-white" : "text-slate-300")}
+                className={cn("min-h-11 shrink-0 rounded-lg px-2.5 text-sm sm:px-3", courtId === court.id ? "bg-white/15 text-white" : "text-slate-300")}
                 onClick={() => chooseCourt(court.id)}
               >
                 {court.name}
@@ -431,7 +433,7 @@ export function AvailabilityBoard({
           <div className="ml-auto grid shrink-0 grid-cols-2 rounded-xl bg-white/5 p-1 text-sm sm:flex">
             <button
               type="button"
-              className={cn("inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3", viewMode === "available" && "bg-white/15")}
+              className={cn("inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3", viewMode === "available" && "bg-white/15")}
               onClick={() => chooseView("available")}
             >
               <ListIcon className="hidden h-4 w-4 sm:block" />
@@ -439,7 +441,7 @@ export function AvailabilityBoard({
             </button>
             <button
               type="button"
-              className={cn("inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3", viewMode === "grid" && "bg-white/15")}
+              className={cn("inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3", viewMode === "grid" && "bg-white/15")}
               onClick={() => chooseView("grid")}
             >
               <LayoutGridIcon className="hidden h-4 w-4 sm:block" />
@@ -578,7 +580,7 @@ export function AvailabilityBoard({
                           <td key={court.id} className="px-2 py-2">
                             <button
                               type="button"
-                              className="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-lime-400/30 bg-lime-400/15 px-2 font-medium text-lime-200 hover:bg-lime-400/25"
+                              className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-lime-400/30 bg-lime-400/15 px-2 font-medium text-lime-200 hover:bg-lime-400/25"
                               onClick={() => setSelected(slot)}
                             >
                               Libre

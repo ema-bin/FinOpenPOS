@@ -111,7 +111,7 @@ test.describe("auditoría de turnos", () => {
     await mark(testInfo, "03", "Recarga completa del navegador", "passed", { date: validDate });
 
     await openPath(page, paths().search);
-    await page.getByPlaceholder("Buscar por nombre, localidad o provincia").fill(auditClubSlug().toUpperCase());
+    await page.getByRole("textbox", { name: "Buscar por nombre, localidad o provincia" }).fill(auditClubSlug().toUpperCase());
     await waitForPublicApi(page, "/api/public/clubs");
     const availabilityLink = page.getByRole("link", { name: "Ver disponibilidad" }).first();
     if (await availabilityLink.count()) {
