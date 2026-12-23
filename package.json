@@ -18,6 +18,13 @@
     "check-env": "node scripts/check-env.js",
     "check-env:local": "node scripts/check-env.js local",
     "check-env:prod": "node scripts/check-env.js production",
+    "audit:quick": "node scripts/audit-run.mjs quick",
+    "audit:mobile": "node scripts/audit-run.mjs mobile",
+    "audit:tablet": "node scripts/audit-run.mjs tablet",
+    "audit:desktop": "node scripts/audit-run.mjs desktop",
+    "audit:all": "node scripts/audit-run.mjs all",
+    "audit:report": "node scripts/audit-report.mjs",
+    "audit:zip": "node scripts/audit-zip.mjs",
     "postinstall": "node scripts/patch-next-font-loader.js"
   },
   "dependencies": {
@@ -37,8 +44,8 @@
     "@supabase/supabase-js": "^2.44.4",
     "@tanstack/react-query": "^5.90.11",
     "@types/node": "^20.19.27",
-    "@types/react": "^18.3.27",
     "@types/qrcode": "^1.5.6",
+    "@types/react": "^18.3.27",
     "@types/react-dom": "^18.3.7",
     "autoprefixer": "^10.4.23",
     "class-variance-authority": "^0.7.0",
@@ -66,6 +73,8 @@
     "typescript": "^5.9.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.0.1",
