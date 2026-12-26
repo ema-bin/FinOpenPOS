@@ -250,6 +250,14 @@ describe("decideApiAccess", () => {
     expect(decideApiAccess("/api/account/password", "POST", true, [])).toBe("allow");
     expect(decideApiAccess("/api/account/password", "POST", false, ADMIN)).toBe("unauthorized");
   });
+
+  it("las reservas online del jugador piden sesión, el estado del club es público", () => {
+    expect(decideApiAccess("/api/player/clubs/pcp/booking-status", "GET", false, [])).toBe("allow");
+    expect(decideApiAccess("/api/player/clubs/pcp/bookings", "POST", false, [])).toBe("unauthorized");
+    expect(decideApiAccess("/api/player/clubs/pcp/bookings", "POST", true, [])).toBe("allow");
+    expect(decideApiAccess("/api/player/bookings", "GET", false, [])).toBe("unauthorized");
+    expect(decideApiAccess("/api/player/bookings", "GET", true, [])).toBe("allow");
+  });
 });
 
 describe("APIs por rol", () => {

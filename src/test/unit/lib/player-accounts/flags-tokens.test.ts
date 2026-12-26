@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { resolvePlayerAccountFlags, playerAccountsTestAuthEnabled, playerAccountsMockMessaging } from "@/lib/player-accounts/flags";
+import { resolvePlayerAccountFlags, playerAccountsTestAuthEnabled, playerAccountsMockMessaging, onlineBookingEnabled } from "@/lib/player-accounts/flags";
+import { bookingPublicMessage } from "@/lib/player-accounts/booking-messages";
 import { generateOpaqueToken, hashToken, hashOtp, safeEqualHex } from "@/lib/player-accounts/tokens";
 import { safePlayerReturnPath } from "@/lib/player-accounts/redirects";
 import { namesCompatible } from "@/lib/player-accounts/names";
@@ -24,6 +25,16 @@ describe("flags", () => {
     expect(resolvePlayerAccountFlags("otro", { accounts_enabled: true, link_requests_enabled: true }).accounts).toBe(false);
   });
 
+  it("deja las reservas online apagadas hasta activarlas", () => {
+    process.env.PLAYER_ACCOUNTS_ENABLED = "true";
+    process.env.PLAYER_ACCOUNTS_CLUB_SLUGS = "pcp";
+    process.env.PLAYER_ONLINE_BOOKING_ENABLED = "false";
+    expect(onlineBookingEnabled("pcp", { accounts_enabled: true, online_booking_enabled: true })).toBe(false);
+    process.env.PLAYER_ONLINE_BOOKING_ENABLED = "true";
+    expect(onlineBookingEnabled("pcp", { accounts_enabled: true, online_booking_enabled: false })).toBe(false);
+    expect(onlineBookingEnabled("pcp", { accounts_enabled: true, online_booking_enabled: true })).toBe(true);
+  });
+
   it("nunca habilita auth de prueba ni mock en producción", () => {
     process.env.NODE_ENV = "production";
     process.env.PLAYER_ACCOUNTS_TEST_AUTH = "1";
@@ -46,6 +57,12 @@ describe("tokens y redirects", () => {
     expect(safePlayerReturnPath("//evil.test")).toBe("/jugar");
     expect(safePlayerReturnPath("/pcp")).toBe("/pcp");
     expect(safePlayerReturnPath("/perfil")).toBe("/perfil");
+    expect(safePlayerReturnPath("/mis-turnos")).toBe("/mis-turnos");
+  });
+
+  it("traduce los códigos de reserva online", () => {
+    expect(bookingPublicMessage("TAKEN")).toMatch(/disponible/);
+    expect(bookingPublicMessage("RESERVATION:LIMIT")).toMatch(/máximo/);
   });
 
   it("compara nombres sin acentos ni mayúsculas", () => {

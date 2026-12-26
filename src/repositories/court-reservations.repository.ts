@@ -14,7 +14,7 @@ export type CourtReservationSlot = {
   fixed_booking_id: number | null;
   reserved_player_id: number | null;
   reserved_player_name: string | null;
-  reservation_channel: "admin" | "whatsapp" | null;
+  reservation_channel: "admin" | "whatsapp" | "web" | null;
   reserved_at: string | null;
 };
 
@@ -99,7 +99,7 @@ export class CourtReservationsRepository extends BaseRepository {
         fixed_booking_id: row.fixed_booking_id == null ? null : Number(row.fixed_booking_id),
         reserved_player_id: row.reserved_player_id == null ? null : Number(row.reserved_player_id),
         reserved_player_name: player ? `${player.first_name} ${player.last_name}`.trim() : null,
-        reservation_channel: row.reservation_channel === "whatsapp" || row.reservation_channel === "admin" ? row.reservation_channel : null,
+        reservation_channel: row.reservation_channel === "whatsapp" || row.reservation_channel === "admin" || row.reservation_channel === "web" ? row.reservation_channel : null,
         reserved_at: row.reserved_at == null ? null : String(row.reserved_at),
       };
     });

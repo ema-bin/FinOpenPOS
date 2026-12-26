@@ -16,7 +16,7 @@ Tres conceptos separados:
 
 El registro público **no crea Players** y **no otorga permisos administrativos**.
 
-`getCurrentPlayerForClub(userId, clubId)` es el punto central para resolver la ficha vinculada. Las funciones futuras (reservas, torneos, clases, packs) deben usarlo.
+`getCurrentPlayerForClub(userId, clubId)` es el punto central para resolver la ficha vinculada. Las reservas online usan esa ficha y no crean Players. Ver `docs/online-booking.md`.
 
 ## 2. Modelo de datos
 
@@ -138,6 +138,7 @@ PLAYER_ACCOUNTS_TEST_AUTH=0
 PLAYER_ACCOUNTS_MOCK_MESSAGING=0
 PLAYER_ACCOUNTS_TEST_PASSWORD=
 NEXT_PUBLIC_PLAYER_ACCOUNTS_TEST_AUTH=0
+PLAYER_ONLINE_BOOKING_ENABLED=false
 ```
 
 `PLAYER_ACCOUNTS_CLUB_SLUGS` vacío = ningún club. `pcp` = solo PCP. `*` = todos, siempre combinado con la fila del club.

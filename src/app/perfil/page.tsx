@@ -108,6 +108,9 @@ export default function PlayerProfilePage() {
                   <Link href={`/${club.slug}/turnos`} className="text-lime-300">
                     Ver turnos
                   </Link>
+                  <Link href="/mis-turnos" className="text-lime-300">
+                    Mis turnos
+                  </Link>
                   <Link href={`/${club.slug}`} className="text-lime-300">
                     Ver complejo
                   </Link>

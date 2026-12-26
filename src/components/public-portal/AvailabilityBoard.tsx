@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
   CalendarDaysIcon,
@@ -87,6 +88,10 @@ export function AvailabilityBoard({
   );
   const [viewMode, setViewMode] = useState<"available" | "grid">(initialVista ?? "available");
   const [selected, setSelected] = useState<PublicAvailabilitySlot | null>(null);
+  const [bookingBusy, setBookingBusy] = useState(false);
+  const [bookingMessage, setBookingMessage] = useState("");
+  const [bookingDone, setBookingDone] = useState(false);
+  const [confirmationKey, setConfirmationKey] = useState("");
   const [windowStart, setWindowStart] = useState(today);
   const [updatedTick, setUpdatedTick] = useState(0);
   const selectedDayRef = useRef<HTMLButtonElement | null>(null);
@@ -140,6 +145,20 @@ export function AvailabilityBoard({
     queryFn: () => fetchAvailability(club.slug, date, courtId, preview),
     refetchOnWindowFocus: true,
     staleTime: 0,
+  });
+  const bookingStatus = useQuery({
+    queryKey: ["player-booking-status", club.slug],
+    queryFn: async () => {
+      const response = await fetch(`/api/player/clubs/${club.slug}/booking-status`, { cache: "no-store" });
+      const body = await response.json().catch(() => null);
+      return {
+        enabled: Boolean(body?.enabled),
+        authenticated: Boolean(body?.authenticated),
+        linked: Boolean(body?.linked),
+      };
+    },
+    enabled: !preview,
+    staleTime: 15_000,
   });
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDaysIso(windowStart, index)), [windowStart]);
@@ -219,6 +238,44 @@ export function AvailabilityBoard({
       }),
     });
     if (href) window.open(href, "_blank", "noopener,noreferrer");
+  }
+
+  function openSlot(slot: PublicAvailabilitySlot) {
+    setSelected(slot);
+    setBookingMessage("");
+    setBookingDone(false);
+    setConfirmationKey(typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${slot.slotId ?? slot.courtId}`);
+  }
+
+  async function confirmOnlineBooking(slot: PublicAvailabilitySlot) {
+    if (!slot.slotId) {
+      setBookingMessage("No pudimos identificar ese turno. Actualizá los horarios.");
+      return;
+    }
+    setBookingBusy(true);
+    setBookingMessage("");
+    const response = await fetch(`/api/player/clubs/${club.slug}/bookings`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slotId: slot.slotId,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        pricePerPlayer: club.showPrices ? slot.pricePerPlayer ?? null : null,
+        confirmationKey,
+      }),
+    });
+    const body = await response.json().catch(() => ({}));
+    setBookingBusy(false);
+    if (!response.ok) {
+      setBookingMessage(body.error || "No pudimos reservar el turno.");
+      await query.refetch();
+      return;
+    }
+    setBookingDone(true);
+    setBookingMessage(body.message || "Tu turno quedó reservado.");
+    await query.refetch();
+    await summary.refetch();
   }
 
   function emitNav(next: ClubNavState) {
@@ -526,7 +583,7 @@ export function AvailabilityBoard({
                       <button
                         key={`${slot.courtId}-${slot.startTime}`}
                         type="button"
-                        onClick={() => setSelected(slot)}
+                        onClick={() => openSlot(slot)}
                         className="inline-flex min-h-11 items-center rounded-xl border border-lime-400/35 bg-lime-400/10 px-3 text-sm font-medium text-lime-200 transition hover:border-lime-400/60 hover:bg-lime-400/20 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400"
                       >
                         {slot.courtName}
@@ -581,7 +638,7 @@ export function AvailabilityBoard({
                             <button
                               type="button"
                               className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-lime-400/30 bg-lime-400/15 px-2 font-medium text-lime-200 hover:bg-lime-400/25"
-                              onClick={() => setSelected(slot)}
+                              onClick={() => openSlot(slot)}
                             >
                               Libre
                             </button>
@@ -650,18 +707,66 @@ export function AvailabilityBoard({
                 </div>
               ) : null}
             </dl>
-            <p className="mt-4 text-sm text-slate-400">La reserva requiere confirmación del complejo.</p>
-            <div className="mt-4">
+            {bookingStatus.data?.enabled ? (
+              <p className="mt-4 text-sm text-slate-400">
+                {bookingDone ? "La reserva quedó confirmada en la agenda del complejo." : "Si tu ficha está vinculada, podés reservar este turno ahora."}
+              </p>
+            ) : (
+              <p className="mt-4 text-sm text-slate-400">La reserva requiere confirmación del complejo.</p>
+            )}
+            {bookingMessage ? (
+              <p className={cn("mt-3 text-sm", bookingDone ? "text-lime-200" : "text-rose-300")}>{bookingMessage}</p>
+            ) : null}
+            <div className="mt-4 space-y-2">
+              {bookingStatus.data?.enabled && !bookingDone ? (
+                bookingStatus.data.linked ? (
+                  <button
+                    type="button"
+                    disabled={bookingBusy}
+                    className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-lime-400 px-4 text-sm font-semibold text-slate-950 disabled:opacity-60"
+                    onClick={() => void confirmOnlineBooking(selected)}
+                  >
+                    {bookingBusy ? "Reservando…" : "Reservar turno"}
+                  </button>
+                ) : bookingStatus.data.authenticated ? (
+                  <Link
+                    href={`/vincular/complejo/${club.slug}`}
+                    className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-lime-400 px-4 text-sm font-semibold text-slate-950"
+                  >
+                    Vincular mi ficha para reservar
+                  </Link>
+                ) : (
+                  <Link
+                    href={`/ingresar?next=${encodeURIComponent(`/${club.slug}/turnos`)}`}
+                    className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-lime-400 px-4 text-sm font-semibold text-slate-950"
+                  >
+                    Ingresar para reservar
+                  </Link>
+                )
+              ) : null}
+              {bookingDone ? (
+                <Link
+                  href="/mis-turnos"
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-lime-400 px-4 text-sm font-semibold text-slate-950"
+                >
+                  Ver mis turnos
+                </Link>
+              ) : null}
               {club.publicWhatsapp ? (
                 <button
                   type="button"
-                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-lime-400 px-4 text-sm font-semibold text-slate-950"
+                  className={cn(
+                    "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold",
+                    bookingStatus.data?.enabled
+                      ? "border border-white/15 text-slate-100"
+                      : "bg-lime-400 text-slate-950"
+                  )}
                   onClick={() => void openWhatsApp(selected)}
                 >
                   <WhatsAppIcon className="h-5 w-5" />
                   Solicitar turno por WhatsApp
                 </button>
-              ) : (
+              ) : bookingStatus.data?.enabled ? null : (
                 <p className="text-sm text-slate-300">Este complejo todavía no publicó un WhatsApp para reservar.</p>
               )}
             </div>

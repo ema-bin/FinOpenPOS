@@ -27,6 +27,7 @@ type ClubHours = {
 };
 
 type SlotRow = {
+  id: number;
   court_id: number;
   slot_date: string;
   start_time: string;
@@ -147,6 +148,7 @@ function buildCalendar(
     const source: "manual" | "fixed" | null =
       row.reservation_source === "manual" || row.reservation_source === "fixed" ? row.reservation_source : null;
     const slot = {
+      id: Number(row.id),
       court_id: courtId,
       start_time: clock(row.start_time),
       end_time: clock(row.end_time),
@@ -220,7 +222,7 @@ async function loadSlots(
 ): Promise<SlotRow[]> {
   const slots = await service
     .from("court_slots")
-    .select("court_id, slot_date, start_time, end_time, reservation_status, reservation_source, was_played, court:court_id ( name )")
+    .select("id, court_id, slot_date, start_time, end_time, reservation_status, reservation_source, was_played, court:court_id ( name )")
     .eq("club_id", clubId)
     .gte("slot_date", from)
     .lte("slot_date", to);

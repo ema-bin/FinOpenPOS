@@ -93,7 +93,7 @@ function cellTitle(slot: ReservationSlotView | null, start: string, end: string)
   if (slot.tournament_block) return `${range}. Torneo: ${slot.tournament_block.label}`;
   if (slot.class_block) return `${range}. Clase: ${slot.class_block.label}`;
   if (slot.reservation_status === "reserved") {
-    const origin = slot.reservation_source === "fixed" ? "Turno fijo" : slot.reservation_channel === "whatsapp" ? "Reserva WhatsApp" : "Reserva";
+    const origin = slot.reservation_source === "fixed" ? "Turno fijo" : slot.reservation_channel === "whatsapp" ? "Reserva WhatsApp" : slot.reservation_channel === "web" ? "Reserva online" : "Reserva";
     return `${range}. ${origin}: ${slot.reserved_player_name ?? "Sin nombre"}`;
   }
   return `${range}. Disponible`;
@@ -579,7 +579,7 @@ export function ReservationsCalendar({
                                       ? "Clase"
                                       : toneOfCell === "free"
                                         ? "Libre"
-                                        : `${playerLabel(name)}${slot?.reservation_channel === "whatsapp" ? " · WA" : ""}`}
+                                        : `${playerLabel(name)}${slot?.reservation_channel === "whatsapp" ? " · WA" : slot?.reservation_channel === "web" ? " · Web" : ""}`}
                                 </span>
                                 {mode === "calendar" && toneOfCell !== "class" && slot?.class_sessions?.some((session) => session.status === "cancelled") ? (
                                   <span className="absolute bottom-0 max-w-[calc(100%-2px)] truncate rounded bg-yellow-200 px-0.5 text-[8px] leading-none text-yellow-950 sm:bottom-0.5 sm:px-1 sm:text-[10px]">
@@ -635,9 +635,11 @@ export function ReservationsCalendar({
                       ? "Turno fijo"
                       : target.slot.reservation_channel === "whatsapp"
                         ? "WhatsApp"
-                        : target.slot.reservation_channel === "admin"
-                          ? "Administración"
-                          : "Sin registrar"}
+                        : target.slot.reservation_channel === "web"
+                          ? "Reserva online"
+                          : target.slot.reservation_channel === "admin"
+                            ? "Administración"
+                            : "Sin registrar"}
                   </p>
                   {target.slot.reserved_at ? (
                     <p>Reservada: {new Date(target.slot.reserved_at).toLocaleString("es-AR")}</p>

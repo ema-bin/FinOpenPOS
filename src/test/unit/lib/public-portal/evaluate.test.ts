@@ -40,12 +40,13 @@ describe("evaluatePublicAvailability", () => {
     const result = evaluatePublicAvailability({
       ...base,
       calendar: [
-        slot({ court_id: 1, start_time: "14:00", end_time: "15:30" }),
+        slot({ id: 11, court_id: 1, start_time: "14:00", end_time: "15:30" }),
         slot({ court_id: 2, start_time: "14:00", end_time: "15:30", reservation_status: "reserved" }),
       ],
     });
     expect(result.status).toBe("AVAILABLE");
     expect(result.slots.find((item) => item.courtId === 1)?.state).toBe("available");
+    expect(result.slots.find((item) => item.courtId === 1)?.slotId).toBe(11);
     expect(result.slots.find((item) => item.courtId === 2)?.state).toBe("occupied");
     expect(result.slots.every((item) => item.pricePerPlayer === undefined)).toBe(true);
   });
