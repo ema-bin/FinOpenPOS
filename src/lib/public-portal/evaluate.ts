@@ -11,6 +11,7 @@ import {
 import type { PublicAvailabilitySlot, PublicSlotState } from "@/lib/public-portal/types";
 
 export type PublicCalendarSlot = FreeSlotInput & {
+  id?: number;
   courtName: string;
 };
 
@@ -88,6 +89,7 @@ export function evaluatePublicAvailability(input: {
         ? priceForSlot(input.prices, slot.court_id, input.date, slot.start_time)
         : undefined;
       return {
+        ...(slot.id != null ? { slotId: slot.id } : {}),
         courtId: slot.court_id,
         courtName: slot.courtName,
         startTime: slot.start_time.slice(0, 5),

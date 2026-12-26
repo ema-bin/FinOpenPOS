@@ -54,6 +54,7 @@ export type PublicClubProfile = PublicClubCard & {
 export type PublicSlotState = "available" | "occupied" | "unavailable";
 
 export type PublicAvailabilitySlot = {
+  slotId?: number;
   courtId: number;
   courtName: string;
   startTime: string;

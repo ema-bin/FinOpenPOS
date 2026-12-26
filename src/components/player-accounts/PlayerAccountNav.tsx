@@ -78,6 +78,9 @@ export function PlayerAccountNav() {
           <Link href="/mis-solicitudes" className="flex min-h-11 items-center rounded-xl px-3 text-sm hover:bg-white/10" onClick={() => setOpen(false)}>
             Mis solicitudes
           </Link>
+          <Link href="/mis-turnos" className="flex min-h-11 items-center rounded-xl px-3 text-sm hover:bg-white/10" onClick={() => setOpen(false)}>
+            Mis turnos
+          </Link>
           <button
             type="button"
             className="flex min-h-11 w-full items-center rounded-xl px-3 text-left text-sm hover:bg-white/10"

@@ -13,6 +13,7 @@ export type ClubPlayerAccountSettings = {
   invitations_enabled?: boolean | null;
   qr_enabled?: boolean | null;
   whatsapp_otp_enabled?: boolean | null;
+  online_booking_enabled?: boolean | null;
   invitation_ttl_hours?: number | null;
   qr_ttl_seconds?: number | null;
 };
@@ -67,6 +68,16 @@ export function resolvePlayerAccountFlags(
     qr: clubOn && global.qr && club?.qr_enabled === true,
     whatsappOtp: clubOn && global.whatsappOtp && club?.whatsapp_otp_enabled === true,
   };
+}
+
+export function onlineBookingEnabled(
+  slug: string | null | undefined,
+  club?: ClubPlayerAccountSettings | null
+): boolean {
+  const accounts = resolvePlayerAccountFlags(slug, club);
+  if (!accounts.accounts) return false;
+  if (!envFlag("PLAYER_ONLINE_BOOKING_ENABLED")) return false;
+  return club?.online_booking_enabled === true;
 }
 
 export function invitationTtlHours(club?: ClubPlayerAccountSettings | null): number {
