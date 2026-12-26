@@ -1,5 +1,6 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { BaseRepository } from "./base-repository";
+import { syncPlayerPhoneNorm } from "@/lib/player-accounts/phone-sync";
 import type {
   Player,
   PlayerStatus,
@@ -98,7 +99,9 @@ export class PlayersRepository extends BaseRepository {
     const row = data as unknown as Row;
     const pickName = (v: Row["category"]): string | null => (v == null ? null : Array.isArray(v) ? (v[0]?.name ?? null) : v.name ?? null);
     const { category: _c, female_category: _f, ...rest } = row;
-    return { ...rest, category: pickName(row.category), female_category: pickName(row.female_category) } as Player & { category: string | null; female_category: string | null };
+    const created = { ...rest, category: pickName(row.category), female_category: pickName(row.female_category) } as Player & { category: string | null; female_category: string | null };
+    await syncPlayerPhoneNorm(created.id, created.phone);
+    return created;
   }
 
   /**
@@ -120,7 +123,9 @@ export class PlayersRepository extends BaseRepository {
     const row = data as unknown as Row;
     const pickName = (v: Row["category"]): string | null => (v == null ? null : Array.isArray(v) ? (v[0]?.name ?? null) : v.name ?? null);
     const { category: _c, female_category: _f, ...rest } = row;
-    return { ...rest, category: pickName(row.category), female_category: pickName(row.female_category) } as Player & { category: string | null; female_category: string | null };
+    const updated = { ...rest, category: pickName(row.category), female_category: pickName(row.female_category) } as Player & { category: string | null; female_category: string | null };
+    if (updates.phone !== undefined) await syncPlayerPhoneNorm(updated.id, updated.phone);
+    return updated;
   }
 
   /**

@@ -62,6 +62,12 @@ import {
   type PlayersTableCategoryFilter,
 } from "@/lib/player-category-filter";
 import { PlayerDuplicateSuggestions } from "@/components/player-duplicate-suggestions";
+import {
+  PlayerAccountBadge,
+  PlayerAccountsAdmin,
+  PlayerLinkRequestsInbox,
+  usePlayerAccountOverview,
+} from "@/components/player-accounts/PlayerAccountsAdmin";
 
 type Player = PlayerDTO;
 
@@ -93,6 +99,8 @@ export default function PlayersPage() {
   const [filters, setFilters] = useState({
     status: "active" as "all" | PlayerStatus,
   });
+  const [accountFilter, setAccountFilter] = useState("all");
+  const { overview, reload: reloadAccounts } = usePlayerAccountOverview();
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(
     null
   );
@@ -152,6 +160,10 @@ export default function PlayersPage() {
       if (!playerMatchesPlayersTableCategoryFilter(player, categoryFilter)) {
         return false;
       }
+      if (accountFilter !== "all") {
+        const badge = overview?.players?.[String(player.id)]?.badge ?? "unlinked";
+        if (badge !== accountFilter) return false;
+      }
       const term = debouncedSearchTerm.toLowerCase();
       return (
         player.first_name.toLowerCase().includes(term) ||
@@ -160,7 +172,7 @@ export default function PlayersPage() {
         (player.city ?? "").toLowerCase().includes(term)
       );
     });
-  }, [players, filters.status, debouncedSearchTerm, categoryFilter]);
+  }, [players, filters.status, debouncedSearchTerm, categoryFilter, accountFilter, overview]);
 
   const resetSelectedPlayer = () => {
     setSelectedPlayerId(null);
@@ -392,6 +404,24 @@ export default function PlayersPage() {
             </Button>
           )}
         </div>
+        {overview?.enabled ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Select value={accountFilter} onValueChange={setAccountFilter}>
+              <SelectTrigger className="w-52">
+                <SelectValue placeholder="Cuenta" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas las cuentas</SelectItem>
+                <SelectItem value="unlinked">Sin vincular</SelectItem>
+                <SelectItem value="invited">Invitación generada</SelectItem>
+                <SelectItem value="pending">Solicitud pendiente</SelectItem>
+                <SelectItem value="linked">Vinculada</SelectItem>
+                <SelectItem value="suspended">Suspendida</SelectItem>
+              </SelectContent>
+            </Select>
+            <PlayerLinkRequestsInbox onChanged={reloadAccounts} />
+          </div>
+        ) : null}
       </CardHeader>
 
       <CardContent className="p-0">
@@ -408,9 +438,21 @@ export default function PlayersPage() {
                     {player.city ?? "Sin ciudad"} · {[player.category, player.female_category].filter(Boolean).join(" · ") || "Sin categoría"}
                   </div>
                   <div className="text-xs capitalize text-muted-foreground">{player.status}</div>
+                  {overview?.enabled ? (
+                    <div className="mt-1">
+                      <PlayerAccountBadge badge={overview.players?.[String(player.id)]?.badge} />
+                    </div>
+                  ) : null}
                 </div>
                 {canManagePlayers && (
-                  <div className="flex shrink-0">
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <PlayerAccountsAdmin
+                      playerId={player.id}
+                      playerName={`${player.first_name} ${player.last_name ?? ""}`.trim()}
+                      overview={overview}
+                      onChanged={reloadAccounts}
+                    />
+                    <div className="flex">
                     <Button
                       size="icon"
                       variant="ghost"
@@ -441,6 +483,7 @@ export default function PlayersPage() {
                       <Trash2 className="h-4 w-4" />
                       <span className="sr-only">Delete</span>
                     </Button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -462,6 +505,7 @@ export default function PlayersPage() {
                 <TableHead>Ciudad</TableHead>
                 <TableHead>Categoría</TableHead>
                 <TableHead>Estado</TableHead>
+                {overview?.enabled ? <TableHead>Cuenta</TableHead> : null}
                 {canManagePlayers && <TableHead>Acciones</TableHead>}
               </TableRow>
             </TableHeader>
@@ -478,8 +522,20 @@ export default function PlayersPage() {
                   <TableCell className="capitalize">
                     {player.status}
                   </TableCell>
+                  {overview?.enabled ? (
+                    <TableCell>
+                      <PlayerAccountBadge badge={overview.players?.[String(player.id)]?.badge} />
+                    </TableCell>
+                  ) : null}
                   {canManagePlayers && (
                   <TableCell>
+                    <div className="flex flex-col items-start gap-2">
+                      <PlayerAccountsAdmin
+                        playerId={player.id}
+                        playerName={`${player.first_name} ${player.last_name ?? ""}`.trim()}
+                        overview={overview}
+                        onChanged={reloadAccounts}
+                      />
                     <div className="flex items-center gap-2">
                       <Button
                         size="icon"
@@ -512,13 +568,14 @@ export default function PlayersPage() {
                         <span className="sr-only">Delete</span>
                       </Button>
                     </div>
+                    </div>
                   </TableCell>
                   )}
                 </TableRow>
               ))}
               {filteredPlayers.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={canManagePlayers ? 7 : 6} className="text-center py-6">
+                  <TableCell colSpan={(canManagePlayers ? 7 : 6) + (overview?.enabled ? 1 : 0)} className="text-center py-6">
                     No se encontraron clientes.
                   </TableCell>
                 </TableRow>

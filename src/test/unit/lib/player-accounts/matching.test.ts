@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { matchPlayersForLink, type MatchPlayer } from "@/lib/player-accounts/matching";
+
+const base: MatchPlayer = {
+  id: 1,
+  clubId: 10,
+  firstName: "Emanuel",
+  lastName: "Miranda",
+  phone: "2923123456",
+  phoneE164: "+5492923123456",
+  status: "active",
+  activeLinkUserId: null,
+};
+
+describe("matchPlayersForLink", () => {
+  it("caso A: teléfono único y nombre compatible queda en revisión", () => {
+    const result = matchPlayersForLink({
+      clubId: 10,
+      firstName: "Emanuel",
+      lastName: "Miranda",
+      phone: "2923123456",
+      phoneVerified: true,
+      players: [base],
+    });
+    expect(result.case).toBe("A");
+    expect(result.publicMessage).not.toMatch(/Emanuel|Miranda|2923/);
+  });
+
+  it("caso B: teléfono coincidente y nombre distinto", () => {
+    const result = matchPlayersForLink({
+      clubId: 10,
+      firstName: "Juan",
+      lastName: "Perez",
+      phone: "2923123456",
+      phoneVerified: true,
+      players: [base],
+    });
+    expect(result.case).toBe("B");
+  });
+
+  it("caso C: dos fichas con el mismo teléfono", () => {
+    const result = matchPlayersForLink({
+      clubId: 10,
+      firstName: "Emanuel",
+      lastName: "Miranda",
+      phone: "2923123456",
+      phoneVerified: true,
+      players: [base, { ...base, id: 2, firstName: "Ana" }],
+    });
+    expect(result.case).toBe("C");
+  });
+
+  it("caso F: ficha ya vinculada", () => {
+    const result = matchPlayersForLink({
+      clubId: 10,
+      firstName: "Emanuel",
+      lastName: "Miranda",
+      phone: "2923123456",
+      phoneVerified: true,
+      players: [{ ...base, activeLinkUserId: "other" }],
+    });
+    expect(result.case).toBe("F");
+  });
+
+  it("caso G: sin coincidencias no revela datos", () => {
+    const result = matchPlayersForLink({
+      clubId: 10,
+      firstName: "Luis",
+      lastName: "Gomez",
+      phone: "2915550000",
+      phoneVerified: true,
+      players: [base],
+    });
+    expect(result.case).toBe("G");
+    expect(result.candidateIds).toEqual([]);
+  });
+});

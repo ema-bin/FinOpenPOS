@@ -66,6 +66,9 @@ describe("ClubPublicView nav stability", () => {
     Element.prototype.scrollIntoView = vi.fn();
     fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.includes("/api/player/")) {
+        return { ok: true, json: async () => ({ enabled: false }) };
+      }
       if (url.includes("availability-summary")) {
         return {
           ok: true,
