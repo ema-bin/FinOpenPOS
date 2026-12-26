@@ -22,3 +22,37 @@ export async function recordPlayerAccountAudit(input: {
     // La auditoría no debe cortar el flujo principal.
   }
 }
+
+export async function recordPlayerBookingAudit(input: {
+  userId?: string | null;
+  clubId: number;
+  playerId: number;
+  action: "booking_reserved" | "booking_cancelled";
+  slotId: number;
+  date: string;
+  startTime: string;
+  endTime: string;
+  courtId?: number | null;
+  courtName?: string | null;
+  channel: string;
+  duplicate?: boolean;
+}) {
+  if (input.duplicate) return;
+  if (!input.date || !input.startTime) return;
+  await recordPlayerAccountAudit({
+    actorId: input.userId ?? null,
+    clubId: input.clubId,
+    userId: input.userId ?? null,
+    playerId: input.playerId,
+    action: input.action,
+    detail: {
+      slotId: input.slotId,
+      date: input.date.slice(0, 10),
+      startTime: input.startTime.slice(0, 5),
+      endTime: input.endTime.slice(0, 5),
+      courtId: input.courtId ?? null,
+      courtName: input.courtName ?? null,
+      channel: input.channel,
+    },
+  });
+}
