@@ -10,9 +10,10 @@ Segunda etapa: un jugador con cuenta y ficha vinculada puede reservar un turno l
 - Reusa la agenda de `court_slots`, los bloqueos y las reglas de anticipación y tope de reservas futuras.
 - Deja el canal `web` en la reserva.
 - Lista los turnos próximos en `/mis-turnos`.
+- Si la cancelación online está activa, el jugador puede cancelar desde `/mis-turnos` una reserva `web`.
 - Mantiene la solicitud por WhatsApp como alternativa.
 
-La cancelación online queda para una etapa posterior. El complejo puede cancelar desde la administración, como hasta ahora.
+Cada reserva y cancelación del jugador queda en `player_account_audit`, con fecha, hora, cancha, complejo y canal. El registro de la agenda sigue en `court_reservation_events`.
 
 ## Flags
 
@@ -20,37 +21,42 @@ Todo queda apagado por defecto.
 
 ```
 PLAYER_ONLINE_BOOKING_ENABLED=false
+PLAYER_ONLINE_CANCELLATION_ENABLED=false
 ```
 
 Además hace falta:
 
 - `PLAYER_ACCOUNTS_ENABLED=true`
 - cuentas habilitadas en el club
-- `club_player_account_settings.online_booking_enabled = TRUE`
+- `club_player_account_settings.online_booking_enabled = TRUE` para reservar
+- `club_player_account_settings.online_cancellation_enabled = TRUE` para cancelar
 - reservas de cancha habilitadas en el entorno y en el complejo
 
 ## Migración
 
 1. Tener aplicado `scripts/add-player-accounts.sql` y `scripts/add-whatsapp-bookings.sql`.
 2. Correr `scripts/add-player-online-booking.sql`.
-3. No activar el flag ni la fila del club hasta querer usarlo.
+3. Correr `scripts/add-player-online-cancellation.sql`.
+4. No activar los flags ni las filas del club hasta querer usarlos.
 
 ## Activar más adelante
 
 1. Activar cuentas de jugadores.
-2. Poner `PLAYER_ONLINE_BOOKING_ENABLED=true`.
+2. Poner `PLAYER_ONLINE_BOOKING_ENABLED=true` y, si corresponde, `PLAYER_ONLINE_CANCELLATION_ENABLED=true`.
 3. En el club:
 
 ```
 UPDATE club_player_account_settings
-SET online_booking_enabled = TRUE
+SET online_booking_enabled = TRUE,
+    online_cancellation_enabled = TRUE
 WHERE club_id = <id>;
 ```
 
 ## Rollback
 
-1. `scripts/rollback-player-online-booking.sql`
-2. `PLAYER_ONLINE_BOOKING_ENABLED=false`
-3. Redeploy
+1. `scripts/rollback-player-online-cancellation.sql`
+2. `scripts/rollback-player-online-booking.sql`
+3. Apagar los flags de entorno
+4. Redeploy
 
 Las reservas ya hechas no se borran.

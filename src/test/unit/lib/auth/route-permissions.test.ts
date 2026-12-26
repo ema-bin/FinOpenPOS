@@ -257,6 +257,8 @@ describe("decideApiAccess", () => {
     expect(decideApiAccess("/api/player/clubs/pcp/bookings", "POST", true, [])).toBe("allow");
     expect(decideApiAccess("/api/player/bookings", "GET", false, [])).toBe("unauthorized");
     expect(decideApiAccess("/api/player/bookings", "GET", true, [])).toBe("allow");
+    expect(decideApiAccess("/api/player/bookings/cancel", "POST", false, [])).toBe("unauthorized");
+    expect(decideApiAccess("/api/player/bookings/cancel", "POST", true, [])).toBe("allow");
   });
 });
 

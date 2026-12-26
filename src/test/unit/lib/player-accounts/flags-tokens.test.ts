@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { resolvePlayerAccountFlags, playerAccountsTestAuthEnabled, playerAccountsMockMessaging, onlineBookingEnabled } from "@/lib/player-accounts/flags";
+import { resolvePlayerAccountFlags, playerAccountsTestAuthEnabled, playerAccountsMockMessaging, onlineBookingEnabled, onlineCancellationEnabled } from "@/lib/player-accounts/flags";
 import { bookingPublicMessage } from "@/lib/player-accounts/booking-messages";
 import { generateOpaqueToken, hashToken, hashOtp, safeEqualHex } from "@/lib/player-accounts/tokens";
 import { safePlayerReturnPath } from "@/lib/player-accounts/redirects";
@@ -35,6 +35,16 @@ describe("flags", () => {
     expect(onlineBookingEnabled("pcp", { accounts_enabled: true, online_booking_enabled: true })).toBe(true);
   });
 
+  it("deja las cancelaciones online apagadas hasta activarlas", () => {
+    process.env.PLAYER_ACCOUNTS_ENABLED = "true";
+    process.env.PLAYER_ACCOUNTS_CLUB_SLUGS = "pcp";
+    process.env.PLAYER_ONLINE_CANCELLATION_ENABLED = "false";
+    expect(onlineCancellationEnabled("pcp", { accounts_enabled: true, online_cancellation_enabled: true })).toBe(false);
+    process.env.PLAYER_ONLINE_CANCELLATION_ENABLED = "true";
+    expect(onlineCancellationEnabled("pcp", { accounts_enabled: true, online_cancellation_enabled: false })).toBe(false);
+    expect(onlineCancellationEnabled("pcp", { accounts_enabled: true, online_cancellation_enabled: true })).toBe(true);
+  });
+
   it("nunca habilita auth de prueba ni mock en producción", () => {
     process.env.NODE_ENV = "production";
     process.env.PLAYER_ACCOUNTS_TEST_AUTH = "1";
@@ -63,6 +73,7 @@ describe("tokens y redirects", () => {
   it("traduce los códigos de reserva online", () => {
     expect(bookingPublicMessage("TAKEN")).toMatch(/disponible/);
     expect(bookingPublicMessage("RESERVATION:LIMIT")).toMatch(/máximo/);
+    expect(bookingPublicMessage("LATE")).toMatch(/cancelar/);
   });
 
   it("compara nombres sin acentos ni mayúsculas", () => {

@@ -12,6 +12,8 @@ import { blocksForCourtSlot, type OccupancySession } from "@/lib/class-occupancy
 import { clubLocalClock, freeSlotsStart, publishedFreeSlots, type FreeSlotInput } from "@/lib/free-slots-message";
 import { listTournamentOccupancy } from "@/lib/tournament-court-occupancy";
 import { phoneMatchKey } from "@/lib/whatsapp-cloud/phone";
+import { recordPlayerBookingAudit } from "@/lib/player-accounts/audit";
+import { linkedAccountForPlayer } from "@/lib/player-accounts/booking";
 import type {
   BookingDesk,
   CancelBookingResult,
@@ -409,18 +411,46 @@ export function createSupabaseBookingDesk(service: SupabaseClient): BookingDesk 
         if (code === "NEW_PLAYERS_OFF") return { ok: false, code: "new_players_off" };
         return { ok: false, code: "unavailable" };
       }
-      const row = (data ?? {}) as { duplicate?: boolean; slot_id?: number; player_id?: number };
+      const row = (data ?? {}) as {
+        duplicate?: boolean;
+        slot_id?: number;
+        player_id?: number;
+        court_id?: number;
+        slot_date?: string;
+        start_time?: string;
+        end_time?: string;
+      };
+      const playerId = Number(row.player_id);
+      await recordPlayerBookingAudit({
+        userId: await linkedAccountForPlayer(input.clubId, playerId),
+        clubId: input.clubId,
+        playerId,
+        action: "booking_reserved",
+        slotId: Number(row.slot_id),
+        date: String(row.slot_date ?? ""),
+        startTime: String(row.start_time ?? input.expectedStart),
+        endTime: String(row.end_time ?? input.expectedEnd),
+        courtId: row.court_id == null ? null : Number(row.court_id),
+        channel: "whatsapp",
+        duplicate: Boolean(row.duplicate),
+      });
       return {
         ok: true,
         duplicate: Boolean(row.duplicate),
         slotId: Number(row.slot_id),
-        playerId: Number(row.player_id),
+        playerId,
       };
     },
 
     async cancel(input): Promise<CancelBookingResult> {
       const settings = await loadSettings(service, input.clubId);
       if (!settings?.cancellationsEnabled) return { ok: false, code: "not_allowed" };
+      const { data: slot } = await service
+        .from("court_slots")
+        .select("id, slot_date, start_time, end_time, court_id, court:court_id(name)")
+        .eq("club_id", input.clubId)
+        .eq("id", input.slotId)
+        .maybeSingle();
       const { error } = await service.rpc("whatsapp_cancel_court_reservation", {
         p_confirmation_key: input.confirmationKey,
         p_contact_id: input.contactId,
@@ -437,6 +467,20 @@ export function createSupabaseBookingDesk(service: SupabaseClient): BookingDesk 
         if (code === "NOT_ALLOWED") return { ok: false, code: "not_allowed" };
         return { ok: false, code: "missing" };
       }
+      const court = Array.isArray(slot?.court) ? slot?.court[0] : slot?.court;
+      await recordPlayerBookingAudit({
+        userId: await linkedAccountForPlayer(input.clubId, input.playerId),
+        clubId: input.clubId,
+        playerId: input.playerId,
+        action: "booking_cancelled",
+        slotId: input.slotId,
+        date: String(slot?.slot_date ?? ""),
+        startTime: String(slot?.start_time ?? ""),
+        endTime: String(slot?.end_time ?? ""),
+        courtId: slot?.court_id == null ? null : Number(slot.court_id),
+        courtName: court?.name ? String(court.name) : null,
+        channel: "whatsapp",
+      });
       return { ok: true, duplicate: false };
     },
 
