@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { HeartIcon, SearchIcon } from "lucide-react";
+import { PlayerAccountNav } from "@/components/player-accounts/PlayerAccountNav";
 
 export function PublicShell({
   children,
@@ -48,6 +49,7 @@ export function PublicShell({
             >
               Para clubes
             </Link>
+            <PlayerAccountNav />
           </nav>
         </div>
       </header>

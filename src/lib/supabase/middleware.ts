@@ -7,6 +7,7 @@ import { loadRolePermissions } from "@/lib/auth/load-role-permissions";
 import { decideApiAccess, restrictWhatsAppPlatform } from "@/lib/auth/route-permissions";
 import { platformScopeFromClaims } from "@/lib/clubs/session-club";
 import { isPublicPlayerPath } from "@/lib/public-portal/slug";
+import { isPlayerAccountPath } from "@/lib/player-accounts/redirects";
 import { PERMISSION_DENIED_MESSAGE } from "@/lib/api-error";
 import {
   decodeJwtPayload,
@@ -117,8 +118,13 @@ export async function updateSession(request: NextRequest) {
     !pathname.startsWith('/privacidad') &&
     !isPublicPlayerPath(pathname)
   ) {
-    // no user, potentially respond by redirecting the user to the login page
     const url = request.nextUrl.clone()
+    if (isPlayerAccountPath(pathname)) {
+      url.pathname = "/ingresar"
+      url.searchParams.set("next", pathname)
+      return NextResponse.redirect(url)
+    }
+    // no user, potentially respond by redirecting the user to the login page
     url.pathname = '/login'
     return NextResponse.redirect(url)
   }

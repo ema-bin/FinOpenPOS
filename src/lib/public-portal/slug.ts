@@ -30,6 +30,11 @@ export const RESERVED_PUBLIC_SLUGS = new Set([
   "profesores",
   "reservas",
   "eventos",
+  "ingresar",
+  "perfil",
+  "mis-complejos",
+  "mis-solicitudes",
+  "vincular",
 ]);
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -59,6 +64,8 @@ export function publicSlugError(slug: string): string | null {
 export function isPublicPlayerPath(pathname: string): boolean {
   if (pathname === "/jugar" || pathname.startsWith("/jugar/")) return true;
   if (pathname === "/sitemap.xml" || pathname === "/robots.txt") return true;
+  if (pathname === "/ingresar" || pathname.startsWith("/ingresar/")) return true;
+  if (pathname === "/vincular" || pathname.startsWith("/vincular/")) return true;
   const parts = pathname.split("/").filter(Boolean);
   if (parts.length < 1 || parts.length > 2) return false;
   if (RESERVED_PUBLIC_SLUGS.has(parts[0])) return false;

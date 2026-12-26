@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarDaysIcon, HeartIcon, InfoIcon, MapPinIcon } from "lucide-react";
 import { AvailabilityBoard } from "@/components/public-portal/AvailabilityBoard";
+import { ClubLinkBanner } from "@/components/player-accounts/ClubLinkBanner";
 import { ClubInfoView } from "@/components/public-portal/ClubInfoView";
 import { ShareButton } from "@/components/public-portal/ShareButton";
 import { SponsorsMarquee } from "@/components/public-portal/SponsorsMarquee";
@@ -166,6 +167,8 @@ export function ClubPublicView({
           {club.shortDescription && !compactHero ? <p className="mt-2 text-sm leading-6 text-slate-300">{club.shortDescription}</p> : null}
         </div>
       </section>
+
+      {!preview ? <ClubLinkBanner slug={club.slug} /> : null}
 
       <nav className="sticky top-[calc(3rem+env(safe-area-inset-top))] z-30 -mx-4 overflow-x-auto border-b border-white/10 bg-[#0b1220]/95 px-4 backdrop-blur">
         <div className="flex min-w-max gap-1">
