@@ -66,6 +66,7 @@ import {
   PlayerAccountBadge,
   PlayerAccountsAdmin,
   PlayerLinkRequestsInbox,
+  PlayerAccountAuditLog,
   usePlayerAccountOverview,
 } from "@/components/player-accounts/PlayerAccountsAdmin";
 
@@ -420,6 +421,11 @@ export default function PlayersPage() {
               </SelectContent>
             </Select>
             <PlayerLinkRequestsInbox onChanged={reloadAccounts} />
+          </div>
+        ) : null}
+        {overview?.enabled ? (
+          <div className="mt-3">
+            <PlayerAccountAuditLog />
           </div>
         ) : null}
       </CardHeader>

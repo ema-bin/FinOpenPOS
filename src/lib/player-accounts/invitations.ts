@@ -144,6 +144,14 @@ export async function acceptInvitation(input: { token: string; userId: string })
       .update({ status: "USED", used_at: new Date().toISOString(), used_by: input.userId })
       .eq("id", invitation.id)
       .eq("status", "ACTIVE");
+    await recordPlayerAccountAudit({
+      actorId: input.userId,
+      clubId: invitation.club_id,
+      userId: input.userId,
+      playerId: invitation.player_id,
+      action: "invitation_accepted",
+      detail: { result: "linked" },
+    });
     return { status: "linked" as const, link };
   }
 
@@ -170,6 +178,14 @@ export async function acceptInvitation(input: { token: string; userId: string })
     .update({ status: "USED", used_at: new Date().toISOString(), used_by: input.userId })
     .eq("id", invitation.id)
     .eq("status", "ACTIVE");
+  await recordPlayerAccountAudit({
+    actorId: input.userId,
+    clubId: invitation.club_id,
+    userId: input.userId,
+    playerId: invitation.player_id,
+    action: "invitation_accepted",
+    detail: { result: "pending" },
+  });
   return { status: "pending" as const, request };
 }
 
@@ -226,6 +242,13 @@ export async function scanQr(input: { token: string; userId: string }) {
       public_message: "Esperá a que el encargado confirme la vinculación.",
     });
   }
+  await recordPlayerAccountAudit({
+    actorId: input.userId,
+    clubId: invitation.club_id,
+    userId: input.userId,
+    playerId: invitation.player_id,
+    action: "qr_scanned",
+  });
   return { status: "pending_confirmation" as const, clubId: invitation.club_id };
 }
 

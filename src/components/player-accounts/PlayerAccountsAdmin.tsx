@@ -227,6 +227,43 @@ export function PlayerAccountsAdmin({
   );
 }
 
+export function PlayerAccountAuditLog() {
+  const [events, setEvents] = useState<Array<{ id: number; label: string; createdAt: string; playerName: string | null; summary: string | null }>>([]);
+  const [open, setOpen] = useState(false);
+
+  async function load() {
+    const body = await fetch("/api/player-accounts/admin/audit").then((res) => res.json()).catch(() => ({ events: [] }));
+    setEvents(body.events ?? []);
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  return (
+    <div className="rounded-lg border p-3">
+      <button type="button" className="text-sm font-medium" onClick={() => setOpen((value) => !value)}>
+        Bitácora de jugadores ({events.length})
+      </button>
+      {open ? (
+        <div className="mt-3 max-h-80 space-y-2 overflow-y-auto">
+          {events.length === 0 ? <p className="text-sm text-muted-foreground">Todavía no hay acciones registradas.</p> : null}
+          {events.map((event) => (
+            <div key={event.id} className="rounded-md border p-2 text-sm">
+              <p className="font-medium">{event.label}</p>
+              <p className="text-xs text-muted-foreground">
+                {new Date(event.createdAt).toLocaleString("es-AR")}
+                {event.playerName ? ` · ${event.playerName}` : ""}
+                {event.summary ? ` · ${event.summary}` : ""}
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function PlayerLinkRequestsInbox({ onChanged }: { onChanged: () => void }) {
   const [requests, setRequests] = useState<any[]>([]);
   const [open, setOpen] = useState(false);

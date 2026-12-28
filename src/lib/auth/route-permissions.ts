@@ -426,6 +426,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/player/qr/[token]/scan": { POST: { kind: "authenticated" } },
   "/api/player/qr/[token]/status": { GET: { kind: "authenticated" } },
   "/api/player-accounts/admin/overview": { GET: read("players.manage") },
+  "/api/player-accounts/admin/audit": { GET: read("players.manage") },
   "/api/player-accounts/admin/requests": { GET: read("players.manage") },
   "/api/player-accounts/admin/requests/[id]/approve": { POST: write("players.manage") },
   "/api/player-accounts/admin/requests/[id]/reject": { POST: write("players.manage") },

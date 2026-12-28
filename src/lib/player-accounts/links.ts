@@ -225,6 +225,14 @@ export async function cancelOwnRequest(userId: string, requestId: number) {
     .eq("user_id", userId)
     .eq("status", "PENDING");
   if (error) throw new PlayerAccountError("No pudimos cancelar la solicitud.", 500, "request_cancel_failed");
+  await recordPlayerAccountAudit({
+    actorId: userId,
+    clubId: Number(request.club_id),
+    userId,
+    playerId: request.candidate_player_id == null ? null : Number(request.candidate_player_id),
+    action: "link_request_cancelled",
+    detail: { requestId },
+  });
 }
 
 export async function resolveLinkRequest(input: {

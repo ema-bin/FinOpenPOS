@@ -2,6 +2,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { getCurrentPlayerForClub } from "./current-player";
 import { maskPhone } from "./phones";
 import { PlayerAccountError, type PlayerAccountRecord } from "./types";
+import { recordPlayerAccountAudit } from "./audit";
 
 export type PlayerProfileDto = {
   firstName: string | null;
@@ -59,6 +60,15 @@ export async function updatePlayerProfile(
   }
   const { data, error } = await service.from("player_accounts").update(patch).eq("user_id", userId).select("*").single();
   if (error) throw new PlayerAccountError("No pudimos guardar tu perfil.", 500, "profile_update_failed");
+  await recordPlayerAccountAudit({
+    actorId: userId,
+    userId,
+    action: "profile_updated",
+    detail: {
+      fields: Object.keys(patch).filter((key) => key !== "updated_at" && key !== "phone_verified_at"),
+      phone: input.phone != null ? maskPhone(input.phone) : undefined,
+    },
+  });
   return toProfileDto(data as PlayerAccountRecord);
 }
 
