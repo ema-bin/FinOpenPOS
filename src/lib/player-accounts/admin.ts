@@ -94,6 +94,7 @@ export async function adminRequestInbox(clubId: number) {
         phone: player.phone,
         alreadyLinked: Boolean(player.activeLinkUserId),
         nameMatch: namesCompatible(request.declared_first_name, request.declared_last_name, player.firstName, player.lastName),
+        accountNameMatch: namesCompatible(account?.first_name, account?.last_name, player.firstName, player.lastName),
         phoneMatch: phonesMatch(request.declared_phone_e164, player.phoneE164 || player.phone),
       }));
 

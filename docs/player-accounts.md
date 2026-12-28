@@ -75,7 +75,7 @@ El jugador toca **Vincular mi ficha** y el sistema intenta vincularlo automátic
 - Sin teléfono en la cuenta, nombre completo exacto y único en el club: se le muestra para confirmar “Sí, soy yo” y recién ahí se vincula.
 - Si hay varias coincidencias, no hay coincidencias o la ficha ya está vinculada: queda **pendiente de aprobación** del admin.
 
-La respuesta pública es genérica. El formulario manual sigue disponible para completar o corregir datos (incluido verificar el teléfono por OTP cuando esté habilitado).
+La respuesta pública es genérica. En este flujo la persona no escribe nombre ni teléfono: se usan el nombre/apellido de la cuenta de Google/Facebook (y el teléfono solo si quedó verificado por OTP cuando esté habilitado). Si el proveedor no trae nombre completo, el encargado puede vincular con invitación o QR.
 
 ### Invitación
 
