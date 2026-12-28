@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { publicWhatsAppUrl } from "@/lib/public-portal/whatsapp";
 
 type Overview = {
   enabled: boolean;
@@ -39,11 +40,13 @@ export function PlayerAccountBadge({ badge }: { badge?: string }) {
 export function PlayerAccountsAdmin({
   playerId,
   playerName,
+  playerPhone,
   overview,
   onChanged,
 }: {
   playerId: number;
   playerName: string;
+  playerPhone?: string | null;
   overview: Overview | null;
   onChanged: () => void;
 }) {
@@ -125,7 +128,10 @@ export function PlayerAccountsAdmin({
               onClick={() => {
                 if (!invite?.url) return;
                 const text = `¡Hola! Ya podés acceder a tu perfil en Padel Central.\n\nVinculá tu cuenta para consultar tu información.\n\n${invite.url}`;
-                window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+                const href =
+                  publicWhatsAppUrl({ phone: playerPhone, message: text }) ??
+                  `https://wa.me/?text=${encodeURIComponent(text)}`;
+                window.open(href, "_blank");
               }}
             >
               WhatsApp
