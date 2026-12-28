@@ -302,16 +302,28 @@ export function PlayerLinkRequestsInbox({ onChanged }: { onChanged: () => void }
         ? requests.map((request) => (
             <div key={request.id} className="mt-3 space-y-2 rounded-md border p-3 text-sm">
               <p>
-                Cuenta: {request.accountFirstName} {request.accountLastName} · {request.declaredPhone || "sin teléfono"} ·{" "}
+                Cuenta: {request.accountFirstName} {request.accountLastName}
+                {request.accountEmail ? ` (${request.accountEmail})` : ""} · {request.declaredPhone || "sin teléfono"} ·{" "}
                 {request.phoneVerified ? "teléfono verificado" : "teléfono sin verificar"}
               </p>
+              {request.declaredFirstName || request.declaredLastName ? (
+                <p className="text-xs text-muted-foreground">
+                  Declaró en el formulario: {request.declaredFirstName} {request.declaredLastName}
+                </p>
+              ) : null}
               {request.candidates.map((candidate: any) => (
                 <div key={candidate.id} className="rounded border p-2">
                   <p>
                     Ficha: {candidate.firstName} {candidate.lastName} · {candidate.phone || "sin teléfono"}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {candidate.nameMatch ? "Nombre coincidente. " : "Nombre distinto. "}
+                    {candidate.accountNameMatch === false ? (
+                      <span className="font-medium text-amber-600">El nombre de la cuenta NO coincide con la ficha. </span>
+                    ) : candidate.nameMatch ? (
+                      "Nombre coincidente. "
+                    ) : (
+                      "Nombre distinto. "
+                    )}
                     {candidate.phoneMatch ? "Teléfono coincidente." : "Teléfono distinto."}
                   </p>
                   <Button

@@ -318,7 +318,7 @@ export function AvailabilityBoard({
 
   function declineLinkedPlayer() {
     setLinkCandidate(null);
-    setBookingMessage("No vinculamos ninguna ficha. Completá tus datos manualmente o pedí ayuda al encargado.");
+    setBookingMessage("No vinculamos ninguna ficha. Si creés que es tu ficha, pedí ayuda al encargado para revisarla.");
   }
 
   async function confirmOnlineBooking(slot: PublicAvailabilitySlot) {
@@ -856,12 +856,6 @@ export function AvailabilityBoard({
                       >
                         {linkBusy ? "Vinculando..." : "Vincular mi ficha para reservar"}
                       </button>
-                      <Link
-                        href={`/vincular/complejo/${club.slug}`}
-                        className="inline-flex min-h-11 w-full items-center justify-center px-4 text-sm text-lime-200 underline"
-                      >
-                        Completar datos manualmente
-                      </Link>
                     </>
                   )
                 ) : (

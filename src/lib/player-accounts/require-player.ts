@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { globalPlayerAccountFlags } from "./flags";
 import { ensurePlayerAccount, loadPlayerAccount, splitDisplayName } from "./session";
-import { PlayerAccountError } from "./types";
+import { PlayerAccountError, type PlayerAccountRecord } from "./types";
 
 export async function requirePlayerSession() {
   if (!globalPlayerAccountFlags().accounts) {
@@ -33,6 +33,38 @@ export async function requirePlayerSession() {
     return { ok: false as const, response: NextResponse.json({ error: "Tu cuenta no está disponible." }, { status: 403 }) };
   }
   return { ok: true as const, user, account };
+}
+
+export function providerLinkIdentity(
+  user: { user_metadata?: Record<string, unknown> | null },
+  account: PlayerAccountRecord
+) {
+  const meta = user.user_metadata ?? {};
+  const names = splitDisplayName(
+    typeof meta.full_name === "string" ? meta.full_name : typeof meta.name === "string" ? meta.name : null
+  );
+  const firstName = (
+    typeof meta.given_name === "string"
+      ? meta.given_name
+      : typeof meta.first_name === "string"
+        ? meta.first_name
+        : names.firstName
+  )?.trim() ?? "";
+  const lastName = (
+    typeof meta.family_name === "string"
+      ? meta.family_name
+      : typeof meta.last_name === "string"
+        ? meta.last_name
+        : names.lastName
+  )?.trim() ?? "";
+  const phoneVerified = Boolean(account.phone_verified_at && account.phone_e164);
+  return {
+    firstName,
+    lastName,
+    phone: phoneVerified ? account.phone_e164 : null,
+    phoneVerified,
+    emailVerified: Boolean(account.email_verified),
+  };
 }
 
 export function playerApiError(error: unknown) {
