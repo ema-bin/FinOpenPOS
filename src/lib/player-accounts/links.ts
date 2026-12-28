@@ -5,11 +5,46 @@ import { matchPlayersForLink, type MatchPlayer } from "./matching";
 import { normalizePhone } from "./phones";
 import { PlayerAccountError, type LinkMethod, type PlayerLinkRecord, type PlayerLinkRequestRecord } from "./types";
 
+function pickCategoryName(value: unknown): string | null {
+  if (value == null) return null;
+  if (Array.isArray(value)) return (value[0] as { name?: string } | undefined)?.name ?? null;
+  return (value as { name?: string }).name ?? null;
+}
+
+export type LinkCandidatePreview = {
+  playerId: number;
+  firstName: string;
+  lastName: string;
+  category: string | null;
+  femaleCategory: string | null;
+  phoneLabel: string | null;
+};
+
+function phoneConfirmationLabel(player: MatchPlayer): string | null {
+  const normalized = normalizePhone(player.phoneE164 || player.phone);
+  const digits = (normalized.e164 ?? player.phoneE164 ?? player.phone ?? "").replace(/\D/g, "");
+  if (!digits) return null;
+  const national = digits.startsWith("549") ? digits.slice(3) : digits.startsWith("54") ? digits.slice(2) : digits;
+  if (national.length >= 10) return `${national.slice(0, 4)} •••• ${national.slice(-4)}`;
+  return `•••• ${digits.slice(-4)}`;
+}
+
+function toLinkCandidatePreview(player: MatchPlayer): LinkCandidatePreview {
+  return {
+    playerId: player.id,
+    firstName: player.firstName,
+    lastName: player.lastName,
+    category: player.category,
+    femaleCategory: player.femaleCategory,
+    phoneLabel: phoneConfirmationLabel(player),
+  };
+}
+
 async function loadClubPlayers(clubId: number): Promise<MatchPlayer[]> {
   const service = createServiceClient();
   const { data: players, error } = await service
     .from("players")
-    .select("id, club_id, first_name, last_name, phone, phone_e164, status")
+    .select("id, club_id, first_name, last_name, phone, phone_e164, status, category:categories!category_id(name), female_category:categories!female_category_id(name)")
     .eq("club_id", clubId);
   if (error) throw new PlayerAccountError("No pudimos revisar las fichas.", 500, "players_read_failed");
   const { data: links } = await service
@@ -25,6 +60,8 @@ async function loadClubPlayers(clubId: number): Promise<MatchPlayer[]> {
     lastName: player.last_name,
     phone: player.phone,
     phoneE164: player.phone_e164,
+    category: pickCategoryName(player.category),
+    femaleCategory: pickCategoryName(player.female_category),
     status: player.status,
     activeLinkUserId: active.get(Number(player.id)) ?? null,
   }));
@@ -76,6 +113,7 @@ export async function createSelfServiceRequest(input: {
   }
 
   const phone = normalizePhone(input.phone);
+  const players = await loadClubPlayers(club.clubId);
   const match = matchPlayersForLink({
     clubId: club.clubId,
     firstName: input.firstName,
@@ -84,21 +122,19 @@ export async function createSelfServiceRequest(input: {
     phoneVerified: input.phoneVerified,
     emailVerified: input.emailVerified,
     allowAutoLink: input.allowAutoLink,
-    players: await loadClubPlayers(club.clubId),
+    players,
   });
 
-  if (match.autoLinkPlayerId != null) {
-    try {
-      const link = await activateLink({
-        userId: input.userId,
-        playerId: match.autoLinkPlayerId,
-        clubId: club.clubId,
-        method: "SELF_SERVICE",
-        detail: { matchCase: match.case, auto: true },
-      });
-      return { link, request: null, status: "LINKED" as const, publicMessage: "Tu ficha quedó vinculada." };
-    } catch (error) {
-      if (!(error instanceof PlayerAccountError) || !["player_already_linked", "link_conflict"].includes(error.code)) throw error;
+  if (match.confirmPlayerId != null) {
+    const candidate = players.find((player) => player.id === match.confirmPlayerId);
+    if (candidate) {
+      return {
+        link: null,
+        request: null,
+        status: "CONFIRM_REQUIRED" as const,
+        publicMessage: "Encontramos una ficha. Confirmá si sos vos.",
+        candidate: toLinkCandidatePreview(candidate),
+      };
     }
   }
 
@@ -132,7 +168,52 @@ export async function createSelfServiceRequest(input: {
     action: "link_request_created",
     detail: { method: "SELF_SERVICE", matchCase: match.case },
   });
-  return { link: null, request: data as PlayerLinkRequestRecord, status: "PENDING" as const, publicMessage: match.publicMessage };
+  return { link: null, request: data as PlayerLinkRequestRecord, status: "PENDING" as const, publicMessage: match.publicMessage, candidate: null };
+}
+
+export async function confirmSelfServiceLink(input: {
+  userId: string;
+  slug: string;
+  playerId: number;
+  firstName: string;
+  lastName: string;
+  phone: string | null;
+  phoneVerified: boolean;
+  emailVerified?: boolean;
+  allowAutoLink?: boolean;
+}) {
+  const club = await loadClubAccountContext(input.slug);
+  if (!club.flags.linkRequests) throw new PlayerAccountError("Este complejo todavía no acepta vinculaciones.", 403, "feature_disabled");
+  if (await getActiveLink(input.userId, club.clubId)) {
+    throw new PlayerAccountError("Ya estás vinculado a este complejo.", 409, "already_linked");
+  }
+  if (await getPendingRequest(input.userId, club.clubId)) {
+    throw new PlayerAccountError("Ya tenés una solicitud en revisión.", 409, "duplicate_request");
+  }
+
+  const phone = normalizePhone(input.phone);
+  const match = matchPlayersForLink({
+    clubId: club.clubId,
+    firstName: input.firstName,
+    lastName: input.lastName,
+    phone: phone.e164,
+    phoneVerified: input.phoneVerified,
+    emailVerified: input.emailVerified,
+    allowAutoLink: input.allowAutoLink,
+    players: await loadClubPlayers(club.clubId),
+  });
+  if (match.confirmPlayerId !== input.playerId) {
+    throw new PlayerAccountError("Esa ficha ya no está disponible para vincular.", 409, "link_candidate_unavailable");
+  }
+
+  const link = await activateLink({
+    userId: input.userId,
+    playerId: input.playerId,
+    clubId: club.clubId,
+    method: "SELF_SERVICE",
+    detail: { matchCase: match.case, auto: true, confirmed: true },
+  });
+  return { link, status: "LINKED" as const, publicMessage: "Tu ficha quedó vinculada." };
 }
 
 export async function activateLink(input: {

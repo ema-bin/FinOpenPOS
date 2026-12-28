@@ -8,6 +8,8 @@ const base: MatchPlayer = {
   lastName: "Miranda",
   phone: "2923123456",
   phoneE164: "+5492923123456",
+  category: "6ta",
+  femaleCategory: null,
   status: "active",
   activeLinkUserId: null,
 };
@@ -75,7 +77,7 @@ describe("matchPlayersForLink", () => {
     expect(result.candidateIds).toEqual([]);
   });
 
-  it("auto: teléfono único + nombre compatible + email verificado vincula sin OTP", () => {
+  it("confirmación: teléfono único + nombre compatible + email verificado se muestra para confirmar", () => {
     const result = matchPlayersForLink({
       clubId: 10,
       firstName: "Emanuel",
@@ -87,10 +89,10 @@ describe("matchPlayersForLink", () => {
       players: [base],
     });
     expect(result.case).toBe("B");
-    expect(result.autoLinkPlayerId).toBe(1);
+    expect(result.confirmPlayerId).toBe(1);
   });
 
-  it("auto: nombre completo exacto y único, sin teléfono en la cuenta", () => {
+  it("confirmación: nombre completo exacto y único, sin teléfono en la cuenta", () => {
     const result = matchPlayersForLink({
       clubId: 10,
       firstName: "emanuel",
@@ -101,7 +103,7 @@ describe("matchPlayersForLink", () => {
       allowAutoLink: true,
       players: [base],
     });
-    expect(result.autoLinkPlayerId).toBe(1);
+    expect(result.confirmPlayerId).toBe(1);
   });
 
   it("sin auto si el nombre exacto está duplicado", () => {
@@ -115,7 +117,7 @@ describe("matchPlayersForLink", () => {
       allowAutoLink: true,
       players: [base, { ...base, id: 2, phone: "2914000000", phoneE164: "+5492914000000" }],
     });
-    expect(result.autoLinkPlayerId).toBeNull();
+    expect(result.confirmPlayerId).toBeNull();
     expect(result.candidateIds).toEqual([1, 2]);
   });
 
@@ -130,6 +132,6 @@ describe("matchPlayersForLink", () => {
       allowAutoLink: true,
       players: [base],
     });
-    expect(result.autoLinkPlayerId).toBeNull();
+    expect(result.confirmPlayerId).toBeNull();
   });
 });

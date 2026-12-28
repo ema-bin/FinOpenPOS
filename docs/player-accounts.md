@@ -71,8 +71,8 @@ El login administrativo `/login` no cambia.
 
 El jugador toca **Vincular mi ficha** y el sistema intenta vincularlo automáticamente usando los datos de su cuenta (nombre/apellido del proveedor y teléfono del perfil si existe):
 
-- Teléfono único que coincide con una sola ficha, con nombre compatible, y cuenta con email verificado (u OTP verificado): se vincula al instante.
-- Sin teléfono en la cuenta, nombre completo exacto y único en el club: se vincula al instante.
+- Teléfono único que coincide con una sola ficha, con nombre compatible, y cuenta con email verificado (u OTP verificado): se le muestra la ficha encontrada (nombre, categoría y celular) para que confirme “Sí, soy yo”; recién ahí se vincula.
+- Sin teléfono en la cuenta, nombre completo exacto y único en el club: se le muestra para confirmar “Sí, soy yo” y recién ahí se vincula.
 - Si hay varias coincidencias, no hay coincidencias o la ficha ya está vinculada: queda **pendiente de aprobación** del admin.
 
 La respuesta pública es genérica. El formulario manual sigue disponible para completar o corregir datos (incluido verificar el teléfono por OTP cuando esté habilitado).

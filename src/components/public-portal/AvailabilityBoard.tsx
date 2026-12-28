@@ -90,6 +90,14 @@ export function AvailabilityBoard({
   const [selected, setSelected] = useState<PublicAvailabilitySlot | null>(null);
   const [bookingBusy, setBookingBusy] = useState(false);
   const [linkBusy, setLinkBusy] = useState(false);
+  const [linkCandidate, setLinkCandidate] = useState<{
+    playerId: number;
+    firstName: string;
+    lastName: string;
+    category: string | null;
+    femaleCategory: string | null;
+    phoneLabel: string | null;
+  } | null>(null);
   const [bookingMessage, setBookingMessage] = useState("");
   const [bookingDone, setBookingDone] = useState(false);
   const [confirmationKey, setConfirmationKey] = useState("");
@@ -246,11 +254,13 @@ export function AvailabilityBoard({
     setBookingMessage("");
     setBookingDone(false);
     setLinkBusy(false);
+    setLinkCandidate(null);
     setConfirmationKey(typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${slot.slotId ?? slot.courtId}`);
   }
 
   async function autoLinkPlayer() {
     setLinkBusy(true);
+    setLinkCandidate(null);
     setBookingMessage("");
     const response = await fetch(`/api/player/clubs/${club.slug}/link-request`, {
       method: "POST",
@@ -271,6 +281,12 @@ export function AvailabilityBoard({
       setBookingMessage(body.error || "No pudimos vincular tu ficha.");
       return;
     }
+    if (body.status === "CONFIRM_REQUIRED" && body.candidate) {
+      setLinkCandidate(body.candidate);
+      setBookingMessage("");
+      setLinkBusy(false);
+      return;
+    }
     setBookingMessage(
       body.status === "LINKED"
         ? "Tu ficha quedó vinculada. Ya podés reservar este turno."
@@ -278,6 +294,31 @@ export function AvailabilityBoard({
     );
     await bookingStatus.refetch();
     setLinkBusy(false);
+  }
+
+  async function confirmLinkedPlayer() {
+    if (!linkCandidate) return;
+    setLinkBusy(true);
+    setBookingMessage("");
+    const response = await fetch(`/api/player/clubs/${club.slug}/link-request/confirm`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId: linkCandidate.playerId }),
+    });
+    const body = await response.json().catch(() => ({}));
+    setLinkCandidate(null);
+    setLinkBusy(false);
+    if (!response.ok) {
+      setBookingMessage(body.error || "No pudimos vincular tu ficha.");
+      return;
+    }
+    setBookingMessage("Tu ficha quedó vinculada. Ya podés reservar este turno.");
+    await bookingStatus.refetch();
+  }
+
+  function declineLinkedPlayer() {
+    setLinkCandidate(null);
+    setBookingMessage("No vinculamos ninguna ficha. Completá tus datos manualmente o pedí ayuda al encargado.");
   }
 
   async function confirmOnlineBooking(slot: PublicAvailabilitySlot) {
@@ -750,6 +791,47 @@ export function AvailabilityBoard({
             {bookingMessage ? (
               <p className={cn("mt-3 text-sm", bookingDone ? "text-lime-200" : "text-rose-300")}>{bookingMessage}</p>
             ) : null}
+            {linkCandidate ? (
+              <div className="mt-4 space-y-3 rounded-xl border border-lime-400/40 bg-lime-400/10 p-3">
+                <p className="text-sm font-semibold text-slate-100">¿Esta es tu ficha?</p>
+                <dl className="space-y-1 text-sm text-slate-200">
+                  <div>
+                    <dt className="inline text-slate-400">Nombre y apellido: </dt>
+                    <dd className="inline font-medium">
+                      {linkCandidate.firstName} {linkCandidate.lastName}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="inline text-slate-400">Categoría: </dt>
+                    <dd className="inline font-medium">
+                      {[linkCandidate.category, linkCandidate.femaleCategory].filter(Boolean).join(" · ") || "Sin categoría"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="inline text-slate-400">Celular: </dt>
+                    <dd className="inline font-medium">{linkCandidate.phoneLabel ?? "Sin celular cargado"}</dd>
+                  </div>
+                </dl>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={linkBusy}
+                    onClick={() => void confirmLinkedPlayer()}
+                    className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-lime-400 px-4 text-sm font-semibold text-slate-950 disabled:opacity-60"
+                  >
+                    Sí, soy yo
+                  </button>
+                  <button
+                    type="button"
+                    disabled={linkBusy}
+                    onClick={declineLinkedPlayer}
+                    className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-white/20 px-4 text-sm font-semibold text-slate-100 disabled:opacity-60"
+                  >
+                    No soy yo
+                  </button>
+                </div>
+              </div>
+            ) : null}
             <div className="mt-4 space-y-2">
               {bookingStatus.data?.enabled && !bookingDone ? (
                 bookingStatus.data.linked ? (
@@ -762,22 +844,26 @@ export function AvailabilityBoard({
                     {bookingBusy ? "Reservando…" : "Reservar turno"}
                   </button>
                 ) : bookingStatus.data.authenticated ? (
-                  <>
-                    <button
-                      type="button"
-                      disabled={linkBusy}
-                      onClick={() => void autoLinkPlayer()}
-                      className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-lime-400 px-4 text-sm font-semibold text-slate-950 disabled:opacity-60"
-                    >
-                      {linkBusy ? "Vinculando..." : "Vincular mi ficha para reservar"}
-                    </button>
-                    <Link
-                      href={`/vincular/complejo/${club.slug}`}
-                      className="inline-flex min-h-11 w-full items-center justify-center px-4 text-sm text-lime-200 underline"
-                    >
-                      Completar datos manualmente
-                    </Link>
-                  </>
+                  linkCandidate ? (
+                    <p className="text-sm text-slate-300">Confirmá arriba si la ficha es la tuya.</p>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={linkBusy}
+                        onClick={() => void autoLinkPlayer()}
+                        className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-lime-400 px-4 text-sm font-semibold text-slate-950 disabled:opacity-60"
+                      >
+                        {linkBusy ? "Vinculando..." : "Vincular mi ficha para reservar"}
+                      </button>
+                      <Link
+                        href={`/vincular/complejo/${club.slug}`}
+                        className="inline-flex min-h-11 w-full items-center justify-center px-4 text-sm text-lime-200 underline"
+                      >
+                        Completar datos manualmente
+                      </Link>
+                    </>
+                  )
                 ) : (
                   <Link
                     href={`/ingresar?next=${encodeURIComponent(`/${club.slug}/turnos`)}`}

@@ -37,7 +37,13 @@ export async function POST(request: Request, { params }: { params: { slug: strin
       emailVerified,
       allowAutoLink: namesFromAccount && emailVerified,
     });
-    return NextResponse.json({ ok: true, message: result.publicMessage, status: result.status, linked: result.status === "LINKED" });
+    return NextResponse.json({
+      ok: true,
+      message: result.publicMessage,
+      status: result.status,
+      linked: false,
+      candidate: result.candidate ?? null,
+    });
   } catch (error) {
     return playerApiError(error);
   }
