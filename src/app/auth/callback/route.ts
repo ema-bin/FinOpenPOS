@@ -28,6 +28,7 @@ export async function GET(request: NextRequest) {
   if (user) {
     const meta = user.user_metadata ?? {};
     const names = splitDisplayName(typeof meta.full_name === "string" ? meta.full_name : typeof meta.name === "string" ? meta.name : null);
+    const provider = typeof user.app_metadata?.provider === "string" ? user.app_metadata.provider : "google";
     await ensurePlayerAccount({
       userId: user.id,
       email: user.email,
@@ -35,10 +36,10 @@ export async function GET(request: NextRequest) {
       firstName: typeof meta.given_name === "string" ? meta.given_name : names.firstName,
       lastName: typeof meta.family_name === "string" ? meta.family_name : names.lastName,
       avatarUrl: typeof meta.avatar_url === "string" ? meta.avatar_url : typeof meta.picture === "string" ? meta.picture : null,
-      provider: typeof user.app_metadata?.provider === "string" ? user.app_metadata.provider : "google",
+      provider,
       providerSubject: typeof meta.sub === "string" ? meta.sub : typeof meta.provider_id === "string" ? meta.provider_id : user.id,
     });
-    await recordPlayerAccountAudit({ actorId: user.id, userId: user.id, action: "player_login" });
+    await recordPlayerAccountAudit({ actorId: user.id, userId: user.id, action: "player_login", detail: { provider } });
   }
 
   redirect.cookies.set("pc_player_return", "", { path: "/", maxAge: 0 });
