@@ -89,6 +89,7 @@ export function AvailabilityBoard({
   const [viewMode, setViewMode] = useState<"available" | "grid">(initialVista ?? "available");
   const [selected, setSelected] = useState<PublicAvailabilitySlot | null>(null);
   const [bookingBusy, setBookingBusy] = useState(false);
+  const [linkBusy, setLinkBusy] = useState(false);
   const [bookingMessage, setBookingMessage] = useState("");
   const [bookingDone, setBookingDone] = useState(false);
   const [confirmationKey, setConfirmationKey] = useState("");
@@ -244,7 +245,39 @@ export function AvailabilityBoard({
     setSelected(slot);
     setBookingMessage("");
     setBookingDone(false);
+    setLinkBusy(false);
     setConfirmationKey(typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${slot.slotId ?? slot.courtId}`);
+  }
+
+  async function autoLinkPlayer() {
+    setLinkBusy(true);
+    setBookingMessage("");
+    const response = await fetch(`/api/player/clubs/${club.slug}/link-request`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      setLinkBusy(false);
+      if (response.status === 401) {
+        window.location.href = `/ingresar?next=${encodeURIComponent(`/${club.slug}/turnos`)}`;
+        return;
+      }
+      if (response.status === 400) {
+        window.location.href = `/vincular/complejo/${club.slug}`;
+        return;
+      }
+      setBookingMessage(body.error || "No pudimos vincular tu ficha.");
+      return;
+    }
+    setBookingMessage(
+      body.status === "LINKED"
+        ? "Tu ficha quedó vinculada. Ya podés reservar este turno."
+        : body.message || "Recibimos tu solicitud. El complejo la va a revisar."
+    );
+    await bookingStatus.refetch();
+    setLinkBusy(false);
   }
 
   async function confirmOnlineBooking(slot: PublicAvailabilitySlot) {
@@ -729,12 +762,22 @@ export function AvailabilityBoard({
                     {bookingBusy ? "Reservando…" : "Reservar turno"}
                   </button>
                 ) : bookingStatus.data.authenticated ? (
-                  <Link
-                    href={`/vincular/complejo/${club.slug}`}
-                    className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-lime-400 px-4 text-sm font-semibold text-slate-950"
-                  >
-                    Vincular mi ficha para reservar
-                  </Link>
+                  <>
+                    <button
+                      type="button"
+                      disabled={linkBusy}
+                      onClick={() => void autoLinkPlayer()}
+                      className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-lime-400 px-4 text-sm font-semibold text-slate-950 disabled:opacity-60"
+                    >
+                      {linkBusy ? "Vinculando..." : "Vincular mi ficha para reservar"}
+                    </button>
+                    <Link
+                      href={`/vincular/complejo/${club.slug}`}
+                      className="inline-flex min-h-11 w-full items-center justify-center px-4 text-sm text-lime-200 underline"
+                    >
+                      Completar datos manualmente
+                    </Link>
+                  </>
                 ) : (
                   <Link
                     href={`/ingresar?next=${encodeURIComponent(`/${club.slug}/turnos`)}`}

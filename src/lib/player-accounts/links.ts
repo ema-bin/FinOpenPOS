@@ -61,8 +61,10 @@ export async function createSelfServiceRequest(input: {
   slug: string;
   firstName: string;
   lastName: string;
-  phone: string;
+  phone: string | null;
   phoneVerified: boolean;
+  emailVerified?: boolean;
+  allowAutoLink?: boolean;
 }) {
   const club = await loadClubAccountContext(input.slug);
   if (!club.flags.linkRequests) throw new PlayerAccountError("Este complejo todavía no acepta vinculaciones.", 403, "feature_disabled");
@@ -80,8 +82,25 @@ export async function createSelfServiceRequest(input: {
     lastName: input.lastName,
     phone: phone.e164,
     phoneVerified: input.phoneVerified,
+    emailVerified: input.emailVerified,
+    allowAutoLink: input.allowAutoLink,
     players: await loadClubPlayers(club.clubId),
   });
+
+  if (match.autoLinkPlayerId != null) {
+    try {
+      const link = await activateLink({
+        userId: input.userId,
+        playerId: match.autoLinkPlayerId,
+        clubId: club.clubId,
+        method: "SELF_SERVICE",
+        detail: { matchCase: match.case, auto: true },
+      });
+      return { link, request: null, status: "LINKED" as const, publicMessage: "Tu ficha quedó vinculada." };
+    } catch (error) {
+      if (!(error instanceof PlayerAccountError) || !["player_already_linked", "link_conflict"].includes(error.code)) throw error;
+    }
+  }
 
   const service = createServiceClient();
   const { data, error } = await service
@@ -95,7 +114,7 @@ export async function createSelfServiceRequest(input: {
       declared_first_name: input.firstName.trim(),
       declared_last_name: input.lastName.trim(),
       declared_phone_e164: phone.e164,
-      phone_verified: input.phoneVerified,
+      phone_verified: Boolean(input.phoneVerified && phone.e164),
       match_case: match.case,
       match_confidence: match.confidence,
       public_message: match.publicMessage,
@@ -113,7 +132,7 @@ export async function createSelfServiceRequest(input: {
     action: "link_request_created",
     detail: { method: "SELF_SERVICE", matchCase: match.case },
   });
-  return { request: data as PlayerLinkRequestRecord, publicMessage: match.publicMessage };
+  return { link: null, request: data as PlayerLinkRequestRecord, status: "PENDING" as const, publicMessage: match.publicMessage };
 }
 
 export async function activateLink(input: {
@@ -122,6 +141,7 @@ export async function activateLink(input: {
   clubId: number;
   method: LinkMethod;
   approvedBy?: string | null;
+  detail?: Record<string, unknown>;
 }) {
   const service = createServiceClient();
   const { data: player } = await service
@@ -169,7 +189,7 @@ export async function activateLink(input: {
     userId: input.userId,
     playerId: input.playerId,
     action: "link_activated",
-    detail: { method: input.method },
+    detail: { method: input.method, ...(input.detail ?? {}) },
   });
   return data as PlayerLinkRecord;
 }
