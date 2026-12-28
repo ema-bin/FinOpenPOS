@@ -233,41 +233,42 @@ export function PlayerAccountsAdmin({
   );
 }
 
-export function PlayerAccountAuditLog() {
+export function PlayerAccountAuditLog({ playerId }: { playerId?: number }) {
   const [events, setEvents] = useState<Array<{ id: number; label: string; createdAt: string; playerName: string | null; summary: string | null }>>([]);
   const [loading, setLoading] = useState(true);
 
   async function load() {
     setLoading(true);
-    const body = await fetch("/api/player-accounts/admin/audit").then((res) => res.json()).catch(() => ({ events: [] }));
+    const url = playerId ? `/api/player-accounts/admin/audit?playerId=${playerId}` : "/api/player-accounts/admin/audit";
+    const body = await fetch(url).then((res) => res.json()).catch(() => ({ events: [] }));
     setEvents(body.events ?? []);
     setLoading(false);
   }
 
   useEffect(() => {
     load();
-  }, []);
+  }, [playerId]);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2 border-t pt-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
-          Últimas acciones registradas ({events.length})
+        <p className="text-sm font-medium">
+          Bitácora de actividad ({events.length})
         </p>
-        <Button size="sm" variant="outline" onClick={load} disabled={loading}>
+        <Button type="button" size="sm" variant="outline" onClick={load} disabled={loading}>
           {loading ? "Cargando..." : "Actualizar"}
         </Button>
       </div>
-      <div className="space-y-2">
+      <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
         {!loading && events.length === 0 ? (
-          <p className="rounded-md border p-4 text-sm text-muted-foreground">Todavía no hay acciones registradas.</p>
+          <p className="rounded-md border p-3 text-xs text-muted-foreground">Todavía no hay acciones registradas para este jugador.</p>
         ) : null}
         {events.map((event) => (
-          <div key={event.id} className="rounded-md border p-3 text-sm">
+          <div key={event.id} className="rounded-md border p-2.5 text-sm">
             <p className="font-medium">{event.label}</p>
             <p className="text-xs text-muted-foreground">
               {new Date(event.createdAt).toLocaleString("es-AR")}
-              {event.playerName ? ` · ${event.playerName}` : ""}
+              {!playerId && event.playerName ? ` · ${event.playerName}` : ""}
               {event.summary ? ` · ${event.summary}` : ""}
             </p>
           </div>

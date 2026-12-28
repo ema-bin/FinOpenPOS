@@ -138,17 +138,19 @@ const AUDIT_LABELS: Record<string, string> = {
   booking_cancelled: "Canceló un turno",
 };
 
-export async function clubPlayerAudit(clubId: number, limit = 80) {
+export async function clubPlayerAudit(clubId: number, limit = 80, playerId?: number | null) {
   const service = createServiceClient();
-  const { data: links } = await service.from("player_account_links").select("user_id").eq("club_id", clubId);
+  let linksQuery = service.from("player_account_links").select("user_id").eq("club_id", clubId);
+  if (playerId != null) linksQuery = linksQuery.eq("player_id", playerId);
+  const { data: links } = await linksQuery;
   const linkedUsers = Array.from(new Set((links ?? []).map((row) => String(row.user_id)).filter(Boolean)));
 
-  const clubEvents = await service
+  let clubEventsQuery = service
     .from("player_account_audit")
     .select("id, actor_id, club_id, user_id, player_id, action, detail, created_at")
-    .eq("club_id", clubId)
-    .order("created_at", { ascending: false })
-    .limit(limit);
+    .eq("club_id", clubId);
+  if (playerId != null) clubEventsQuery = clubEventsQuery.eq("player_id", playerId);
+  const clubEvents = await clubEventsQuery.order("created_at", { ascending: false }).limit(limit);
   if (clubEvents.error) {
     if (clubEvents.error.code === "42P01" || clubEvents.error.code === "PGRST205") return [];
     throw new PlayerAccountError("No pudimos leer la bitácora.", 500, "audit_read_failed");
