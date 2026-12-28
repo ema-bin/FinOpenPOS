@@ -407,6 +407,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   // Cuentas de jugadores. Públicas o de sesión propia; no usan permisos de club.
   "/api/player/session": { GET: PUBLIC },
   "/api/player/auth/google": { POST: PUBLIC },
+  "/api/player/auth/facebook": { POST: PUBLIC },
   "/api/player/auth/logout": { POST: PUBLIC },
   "/api/player/auth/test-login": { POST: PUBLIC },
   "/api/player/me": { GET: { kind: "authenticated" }, PATCH: { kind: "authenticated" } },
