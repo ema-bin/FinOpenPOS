@@ -35,6 +35,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -313,6 +314,14 @@ export default function PlayersPage() {
 
   return (
     <Card className="flex flex-col gap-6 p-6 max-md:gap-4 max-md:p-3">
+      <Tabs defaultValue="clientes" className="flex flex-col gap-6 max-md:gap-4">
+        {overview?.enabled ? (
+          <TabsList className="w-fit">
+            <TabsTrigger value="clientes">Clientes</TabsTrigger>
+            <TabsTrigger value="bitacora">Bitácora</TabsTrigger>
+          </TabsList>
+        ) : null}
+        <TabsContent value="clientes" className="mt-0 flex flex-col gap-6 max-md:gap-4">
       <CardHeader className="p-0">
         <div className="flex items-center justify-between max-md:flex-col max-md:items-stretch max-md:gap-3">
           <div className="flex flex-wrap items-center gap-4 max-md:w-full max-md:flex-col max-md:items-stretch">
@@ -421,11 +430,6 @@ export default function PlayersPage() {
               </SelectContent>
             </Select>
             <PlayerLinkRequestsInbox onChanged={reloadAccounts} />
-          </div>
-        ) : null}
-        {overview?.enabled ? (
-          <div className="mt-3">
-            <PlayerAccountAuditLog />
           </div>
         ) : null}
       </CardHeader>
@@ -596,6 +600,13 @@ export default function PlayersPage() {
       <CardFooter className="flex justify-between items-center">
         {/* Pagination can go here later */}
       </CardFooter>
+        </TabsContent>
+        {overview?.enabled ? (
+          <TabsContent value="bitacora" className="mt-0">
+            <PlayerAccountAuditLog />
+          </TabsContent>
+        ) : null}
+      </Tabs>
 
       {/* Create / Edit dialog */}
       <Dialog
