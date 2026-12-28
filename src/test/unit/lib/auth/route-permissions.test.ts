@@ -259,6 +259,9 @@ describe("decideApiAccess", () => {
     expect(decideApiAccess("/api/player/bookings", "GET", true, [])).toBe("allow");
     expect(decideApiAccess("/api/player/bookings/cancel", "POST", false, [])).toBe("unauthorized");
     expect(decideApiAccess("/api/player/bookings/cancel", "POST", true, [])).toBe("allow");
+    expect(decideApiAccess("/api/player-accounts/admin/audit", "GET", false, [])).toBe("unauthorized");
+    expect(decideApiAccess("/api/player-accounts/admin/audit", "GET", true, ADMIN)).toBe("allow");
+    expect(decideApiAccess("/api/player-accounts/admin/audit", "GET", true, CAJERO)).toBe("forbidden");
   });
 });
 

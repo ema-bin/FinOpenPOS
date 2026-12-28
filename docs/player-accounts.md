@@ -28,7 +28,7 @@ Script aditivo: `scripts/add-player-accounts.sql`.
 - `player_link_requests`
 - `player_link_invitations`
 - `player_phone_otp_challenges`
-- `player_account_audit`
+- `player_account_audit`: bitácora de acciones de la cuenta y del jugador, con fecha y hora
 - `players.phone_e164` y `players.phone_norm_status`
 
 Los teléfonos originales de Players no se modifican.
@@ -164,6 +164,8 @@ npm run test:unit
 ```
 
 Las pruebas de esta etapa cubren normalización, matching, flags, tokens y redirects.
+
+La bitácora registra login, logout, perfil, vinculación, invitaciones, QR, reservas y cancelaciones. El admin del complejo la ve en Jugadores cuando las cuentas están activas.
 
 Los escenarios con base real requieren el script SQL aplicado y datos aislados. No usar datos personales reales. No enviar WhatsApp real.
 
