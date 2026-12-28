@@ -35,7 +35,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -312,16 +311,21 @@ export default function PlayersPage() {
     );
   }
 
+  function openPlayerFicha(player: Player) {
+    setSelectedPlayerId(player.id);
+    setNewPlayerFirstName(player.first_name);
+    setNewPlayerLastName(player.last_name ?? "");
+    setNewPlayerPhone(player.phone ?? "");
+    setNewPlayerCity(player.city ?? "");
+    setNewPlayerStatus(player.status);
+    setNewPlayerCategoryId(player.category_id ?? null);
+    setNewPlayerGender(player.gender ?? "");
+    setNewPlayerFemaleCategoryId(player.female_category_id ?? null);
+    setIsEditPlayerDialogOpen(true);
+  }
+
   return (
     <Card className="flex flex-col gap-6 p-6 max-md:gap-4 max-md:p-3">
-      <Tabs defaultValue="clientes" className="flex flex-col gap-6 max-md:gap-4">
-        {overview?.enabled ? (
-          <TabsList className="w-fit">
-            <TabsTrigger value="clientes">Clientes</TabsTrigger>
-            <TabsTrigger value="bitacora">Bitácora</TabsTrigger>
-          </TabsList>
-        ) : null}
-        <TabsContent value="clientes" className="mt-0 flex flex-col gap-6 max-md:gap-4">
       <CardHeader className="p-0">
         <div className="flex items-center justify-between max-md:flex-col max-md:items-stretch max-md:gap-3">
           <div className="flex flex-wrap items-center gap-4 max-md:w-full max-md:flex-col max-md:items-stretch">
@@ -440,9 +444,19 @@ export default function PlayersPage() {
             <div key={player.id} className="rounded-lg border p-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="truncate font-medium">
-                    {player.first_name} {player.last_name}
-                  </div>
+                  {canManagePlayers ? (
+                    <button
+                      type="button"
+                      className="truncate text-left font-medium hover:underline"
+                      onClick={() => openPlayerFicha(player)}
+                    >
+                      {player.first_name} {player.last_name}
+                    </button>
+                  ) : (
+                    <div className="truncate font-medium">
+                      {player.first_name} {player.last_name}
+                    </div>
+                  )}
                   <div className="text-sm">{player.phone}</div>
                   <div className="text-xs text-muted-foreground">
                     {player.city ?? "Sin ciudad"} · {[player.category, player.female_category].filter(Boolean).join(" · ") || "Sin categoría"}
@@ -523,8 +537,32 @@ export default function PlayersPage() {
             <TableBody>
               {filteredPlayers.map((player) => (
                 <TableRow key={player.id}>
-                  <TableCell>{player.first_name}</TableCell>
-                  <TableCell>{player.last_name}</TableCell>
+                  <TableCell>
+                    {canManagePlayers ? (
+                      <button
+                        type="button"
+                        className="text-left font-medium hover:underline"
+                        onClick={() => openPlayerFicha(player)}
+                      >
+                        {player.first_name}
+                      </button>
+                    ) : (
+                      player.first_name
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {canManagePlayers ? (
+                      <button
+                        type="button"
+                        className="text-left hover:underline"
+                        onClick={() => openPlayerFicha(player)}
+                      >
+                        {player.last_name}
+                      </button>
+                    ) : (
+                      player.last_name
+                    )}
+                  </TableCell>
                   <TableCell>{player.phone}</TableCell>
                   <TableCell className="text-muted-foreground text-sm">{player.city ?? "—"}</TableCell>
                   <TableCell className="text-muted-foreground text-sm">
@@ -600,13 +638,6 @@ export default function PlayersPage() {
       <CardFooter className="flex justify-between items-center">
         {/* Pagination can go here later */}
       </CardFooter>
-        </TabsContent>
-        {overview?.enabled ? (
-          <TabsContent value="bitacora" className="mt-0">
-            <PlayerAccountAuditLog />
-          </TabsContent>
-        ) : null}
-      </Tabs>
 
       {/* Create / Edit dialog */}
       <Dialog
@@ -619,10 +650,10 @@ export default function PlayersPage() {
           }
         }}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {showNewPlayerDialog ? "Crear Nuevo Cliente" : "Editar Cliente"}
+              {showNewPlayerDialog ? "Crear Nuevo Cliente" : "Ficha del Cliente"}
             </DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-4 py-4">
@@ -733,6 +764,9 @@ export default function PlayersPage() {
               </Select>
             </div>
           </div>
+          {isEditPlayerDialogOpen && selectedPlayerId != null && overview?.enabled ? (
+            <PlayerAccountAuditLog playerId={selectedPlayerId} />
+          ) : null}
           <DialogFooter>
             <Button
               variant="secondary"
