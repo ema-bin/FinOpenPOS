@@ -74,4 +74,62 @@ describe("matchPlayersForLink", () => {
     expect(result.case).toBe("G");
     expect(result.candidateIds).toEqual([]);
   });
+
+  it("auto: teléfono único + nombre compatible + email verificado vincula sin OTP", () => {
+    const result = matchPlayersForLink({
+      clubId: 10,
+      firstName: "Emanuel",
+      lastName: "Miranda",
+      phone: "2923123456",
+      phoneVerified: false,
+      emailVerified: true,
+      allowAutoLink: true,
+      players: [base],
+    });
+    expect(result.case).toBe("B");
+    expect(result.autoLinkPlayerId).toBe(1);
+  });
+
+  it("auto: nombre completo exacto y único, sin teléfono en la cuenta", () => {
+    const result = matchPlayersForLink({
+      clubId: 10,
+      firstName: "emanuel",
+      lastName: "MIRANDA",
+      phone: null,
+      phoneVerified: false,
+      emailVerified: true,
+      allowAutoLink: true,
+      players: [base],
+    });
+    expect(result.autoLinkPlayerId).toBe(1);
+  });
+
+  it("sin auto si el nombre exacto está duplicado", () => {
+    const result = matchPlayersForLink({
+      clubId: 10,
+      firstName: "Emanuel",
+      lastName: "Miranda",
+      phone: null,
+      phoneVerified: false,
+      emailVerified: true,
+      allowAutoLink: true,
+      players: [base, { ...base, id: 2, phone: "2914000000", phoneE164: "+5492914000000" }],
+    });
+    expect(result.autoLinkPlayerId).toBeNull();
+    expect(result.candidateIds).toEqual([1, 2]);
+  });
+
+  it("sin auto si el teléfono coincide pero el nombre no", () => {
+    const result = matchPlayersForLink({
+      clubId: 10,
+      firstName: "Juan",
+      lastName: "Perez",
+      phone: "2923123456",
+      phoneVerified: false,
+      emailVerified: true,
+      allowAutoLink: true,
+      players: [base],
+    });
+    expect(result.autoLinkPlayerId).toBeNull();
+  });
 });

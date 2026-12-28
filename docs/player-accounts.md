@@ -69,7 +69,13 @@ El login administrativo `/login` no cambia.
 
 ### Autovinculación
 
-El jugador declara nombre, apellido y teléfono. El backend busca coincidencias en el club. La respuesta pública es genérica. Toda coincidencia histórica queda **pendiente de aprobación**, aunque el teléfono sea único.
+El jugador toca **Vincular mi ficha** y el sistema intenta vincularlo automáticamente usando los datos de su cuenta (nombre/apellido del proveedor y teléfono del perfil si existe):
+
+- Teléfono único que coincide con una sola ficha, con nombre compatible, y cuenta con email verificado (u OTP verificado): se vincula al instante.
+- Sin teléfono en la cuenta, nombre completo exacto y único en el club: se vincula al instante.
+- Si hay varias coincidencias, no hay coincidencias o la ficha ya está vinculada: queda **pendiente de aprobación** del admin.
+
+La respuesta pública es genérica. El formulario manual sigue disponible para completar o corregir datos (incluido verificar el teléfono por OTP cuando esté habilitado).
 
 ### Invitación
 

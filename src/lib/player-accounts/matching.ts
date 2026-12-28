@@ -1,4 +1,4 @@
-import { namesCompatible } from "./names";
+import { normalizePersonName, namesCompatible } from "./names";
 import { normalizePhone, phoneMatchKey } from "./phones";
 
 export type MatchCase = "A" | "B" | "C" | "D" | "E" | "F" | "G";
@@ -19,6 +19,7 @@ export type MatchResult = {
   case: MatchCase;
   confidence: MatchConfidence;
   candidateIds: number[];
+  autoLinkPlayerId: number | null;
   publicMessage: string;
 };
 
@@ -32,42 +33,80 @@ export function matchPlayersForLink(input: {
   lastName: string;
   phone: string | null;
   phoneVerified: boolean;
+  emailVerified?: boolean;
+  allowAutoLink?: boolean;
   players: MatchPlayer[];
 }): MatchResult {
   const clubPlayers = input.players.filter((player) => player.clubId === input.clubId && player.status !== "inactive");
   const phone = normalizePhone(input.phone);
   const phoneKey = phoneMatchKey(input.phone);
+  const allowAuto = Boolean(input.allowAutoLink && (input.phoneVerified || input.emailVerified));
   const phoneMatches = phoneKey
     ? clubPlayers.filter((player) => phoneMatchKey(player.phoneE164 || player.phone) === phoneKey)
     : [];
   const nameMatches = clubPlayers.filter((player) =>
     namesCompatible(input.firstName, input.lastName, player.firstName, player.lastName)
   );
+  const exactName = `${normalizePersonName(input.firstName)} ${normalizePersonName(input.lastName)}`.trim();
+  const exactNameMatches = exactName
+    ? clubPlayers.filter(
+        (player) => `${normalizePersonName(player.firstName)} ${normalizePersonName(player.lastName)}`.trim() === exactName
+      )
+    : [];
 
   if (phoneMatches.some((player) => player.activeLinkUserId)) {
-    return { case: "F", confidence: "blocked", candidateIds: phoneMatches.map((player) => player.id), publicMessage: GENERIC_BLOCKED };
+    return { case: "F", confidence: "blocked", candidateIds: phoneMatches.map((player) => player.id), autoLinkPlayerId: null, publicMessage: GENERIC_BLOCKED };
   }
   if (phoneMatches.length > 1) {
-    return { case: "C", confidence: "review", candidateIds: phoneMatches.map((player) => player.id), publicMessage: GENERIC_PENDING };
+    return { case: "C", confidence: "review", candidateIds: phoneMatches.map((player) => player.id), autoLinkPlayerId: null, publicMessage: GENERIC_PENDING };
   }
   if (phoneMatches.length === 1) {
     const only = phoneMatches[0];
     const compatible = namesCompatible(input.firstName, input.lastName, only.firstName, only.lastName);
     if (compatible && input.phoneVerified) {
-      return { case: "A", confidence: "high", candidateIds: [only.id], publicMessage: GENERIC_PENDING };
+      return { case: "A", confidence: "high", candidateIds: [only.id], autoLinkPlayerId: allowAuto ? only.id : null, publicMessage: GENERIC_PENDING };
     }
-    return { case: "B", confidence: "review", candidateIds: [only.id], publicMessage: GENERIC_PENDING };
+    return {
+      case: "B",
+      confidence: "review",
+      candidateIds: [only.id],
+      autoLinkPlayerId: compatible && allowAuto ? only.id : null,
+      publicMessage: GENERIC_PENDING,
+    };
+  }
+  if (!phoneKey && exactNameMatches.length === 1) {
+    const only = exactNameMatches[0];
+    if (only.activeLinkUserId) {
+      return { case: "F", confidence: "blocked", candidateIds: [only.id], autoLinkPlayerId: null, publicMessage: GENERIC_BLOCKED };
+    }
+    return {
+      case: "D",
+      confidence: "review",
+      candidateIds: [only.id],
+      autoLinkPlayerId: allowAuto ? only.id : null,
+      publicMessage: GENERIC_PENDING,
+    };
+  }
+  if (!phoneKey && exactNameMatches.length > 1) {
+    return {
+      case: "D",
+      confidence: "review",
+      candidateIds: exactNameMatches.map((player) => player.id),
+      autoLinkPlayerId: null,
+      publicMessage: GENERIC_PENDING,
+    };
   }
   if (nameMatches.length > 0 && phone.e164) {
-    return { case: "D", confidence: "review", candidateIds: nameMatches.map((player) => player.id), publicMessage: GENERIC_PENDING };
+    return { case: "D", confidence: "review", candidateIds: nameMatches.map((player) => player.id), autoLinkPlayerId: null, publicMessage: GENERIC_PENDING };
   }
   if (nameMatches.some((player) => !normalizePhone(player.phone).e164 && !player.phoneE164)) {
     return {
       case: "E",
       confidence: "review",
       candidateIds: nameMatches.filter((player) => !player.phoneE164 && !normalizePhone(player.phone).e164).map((player) => player.id),
+      autoLinkPlayerId: null,
       publicMessage: GENERIC_PENDING,
     };
   }
-  return { case: "G", confidence: "none", candidateIds: [], publicMessage: GENERIC_NONE };
+  return { case: "G", confidence: "none", candidateIds: [], autoLinkPlayerId: null, publicMessage: GENERIC_NONE };
 }

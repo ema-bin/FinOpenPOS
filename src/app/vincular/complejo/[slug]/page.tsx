@@ -57,6 +57,27 @@ export default function SelfLinkPage({ params }: { params: { slug: string } }) {
       }),
     });
     const body = await response.json().catch(() => ({}));
+    if (response.ok && body.status === "LINKED") {
+      window.location.href = `/${params.slug}/turnos`;
+      return;
+    }
+    setMessage(body.message || body.error || "");
+    setBusy(false);
+  }
+
+  async function linkAutomatically() {
+    setBusy(true);
+    setMessage("");
+    const response = await fetch(`/api/player/clubs/${params.slug}/link-request`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (response.ok && body.status === "LINKED") {
+      window.location.href = `/${params.slug}/turnos`;
+      return;
+    }
     setMessage(body.message || body.error || "");
     setBusy(false);
   }
@@ -65,7 +86,20 @@ export default function SelfLinkPage({ params }: { params: { slug: string } }) {
     <PublicShell>
       <div className="mx-auto max-w-md space-y-5 py-6">
         <h1 className="text-2xl font-semibold">Vincular mi ficha</h1>
-        <p className="text-sm text-slate-300">Completá tus datos. El complejo va a revisar la solicitud. No creamos una ficha nueva.</p>
+        <p className="text-sm text-slate-300">
+          Tocá <strong className="text-slate-100">Vincular mi ficha</strong> y, si encontramos una ficha que coincide con tu cuenta, queda vinculada al instante. Si hay dudas, el complejo la revisa. No creamos una ficha nueva.
+        </p>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void linkAutomatically()}
+          className="inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-lime-400 px-4 text-sm font-semibold text-slate-950 disabled:opacity-60"
+        >
+          {busy ? "Vinculando..." : "Vincular mi ficha"}
+        </button>
+        <p className="text-xs text-slate-400">
+          Si no se vinculó sola, podés completar o corregir tus datos acá abajo y enviar la solicitud para revisión.
+        </p>
         <form onSubmit={submit} className="space-y-3">
           <input name="firstName" defaultValue={account?.firstName ?? ""} placeholder="Nombre" className="min-h-12 w-full rounded-xl border border-white/10 bg-transparent px-3" />
           <input name="lastName" defaultValue={account?.lastName ?? ""} placeholder="Apellido" className="min-h-12 w-full rounded-xl border border-white/10 bg-transparent px-3" />
