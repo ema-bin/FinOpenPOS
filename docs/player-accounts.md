@@ -89,6 +89,18 @@ El admin genera un QR de 5 minutos. El jugador inicia sesión y confirma. El adm
 
 Revoca el acceso, guarda motivo, actor y fecha. No borra el Player ni su historial.
 
+### Mi perfil por complejo
+
+`/perfil` muestra, por cada ficha con vinculación `ACTIVE`, los datos de `GET /api/player/club-summaries`: próximos turnos, créditos de packs, ranking y torneos, clases y saldo pendiente.
+
+- El club y la ficha salen de la vinculación. La ruta no recibe parámetros.
+- Cada bloque respeta el módulo del complejo. Si está apagado, no aparece.
+- Si un bloque falla, los demás se muestran igual.
+- La posición usa `src/lib/category-ranking.ts`, el mismo cálculo que el ranking del admin.
+- El saldo suma la cuenta de cantina abierta, las cuotas de clases pendientes y las inscripciones impagas de torneos sin terminar.
+- El saldo no incluye turnos: un lugar sin medio de pago no guarda a qué jugador corresponde.
+- Los packs no tienen vencimiento en la base, por eso no se muestra.
+
 ## 6. Autorización
 
 - APIs de jugador: sesión propia. Nunca se confía en `playerId` del cliente para datos privados.

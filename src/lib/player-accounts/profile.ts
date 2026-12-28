@@ -18,6 +18,7 @@ export type PlayerProfileDto = {
 };
 
 export type PlayerClubDto = {
+  clubId: number;
   slug: string | null;
   name: string;
   city: string | null;
@@ -92,6 +93,7 @@ export async function listLinkedClubs(userId: string): Promise<PlayerClubDto[]> 
       .maybeSingle();
     const { data: club } = await service.from("clubs").select("name").eq("id", clubId).maybeSingle();
     result.push({
+      clubId,
       slug: page?.slug ?? null,
       name: (page?.public_name || club?.name || "Complejo").trim(),
       city: page?.city ?? null,
