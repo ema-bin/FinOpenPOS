@@ -3,10 +3,7 @@ import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
 import { createClient } from "@/lib/supabase/server";
 import { findImmediateLowerCategoryId } from "@/lib/category-skill-order";
-import {
-  isPlayerEligibleForRankingCategory,
-  resolvePlayerCategoryIdForRanking,
-} from "@/lib/tournament-category-eligibility";
+import { buildCategoryRanking } from "@/lib/category-ranking";
 
 export async function GET(request: Request) {
   try {
@@ -124,7 +121,6 @@ export async function GET(request: Request) {
       category_id: number | null;
       female_category_id: number | null;
     }>;
-    const playerMap = new Map(playerRows.map((p) => [p.id, p]));
 
     const playerCategoryIds: number[] = [];
     for (const player of playerRows) {
@@ -137,76 +133,13 @@ export async function GET(request: Request) {
       ? await repos.categories.getMetaByIds(playerCategoryIds)
       : new Map();
 
-    const merged = new Map<
-      number,
-      { total_points: number; tournaments_played: number }
-    >();
-
-    for (const row of ranking) {
-      const player = playerMap.get(row.player_id);
-      if (!player) continue;
-
-      const playerCategoryId = resolvePlayerCategoryIdForRanking(
-        player,
-        rankingCategoryType,
-        categoryMetaById,
-      );
-      const playerCategoryMeta = playerCategoryId
-        ? categoryMetaById.get(playerCategoryId)
-        : undefined;
-      if (!isPlayerEligibleForRankingCategory(playerCategoryMeta, rankingCategoryMeta)) {
-        continue;
-      }
-
-      const current = merged.get(row.player_id) ?? {
-        total_points: 0,
-        tournaments_played: 0,
-      };
-      current.total_points += row.total_points;
-      current.tournaments_played += row.tournaments_played;
-      merged.set(row.player_id, current);
-    }
-
-    for (const row of lowerRanking) {
-      const player = playerMap.get(row.player_id);
-      if (!player) continue;
-
-      const playerCategoryId = resolvePlayerCategoryIdForRanking(
-        player,
-        rankingCategoryType,
-        categoryMetaById,
-      );
-      const playerCategoryMeta = playerCategoryId
-        ? categoryMetaById.get(playerCategoryId)
-        : undefined;
-      if (!isPlayerEligibleForRankingCategory(playerCategoryMeta, rankingCategoryMeta)) {
-        continue;
-      }
-      if (playerCategoryId !== categoryId) continue;
-
-      const current = merged.get(row.player_id) ?? {
-        total_points: 0,
-        tournaments_played: 0,
-      };
-      current.total_points += row.total_points / 2;
-      current.tournaments_played += row.tournaments_played / 2;
-      merged.set(row.player_id, current);
-    }
-
-    const ordered = Array.from(merged.entries())
-      .map(([player_id, stats]) => ({ player_id, ...stats }))
-      .sort((a, b) => b.total_points - a.total_points);
-
-    const rows = ordered.map((r, index) => {
-      const player = playerMap.get(r.player_id);
-      return {
-        position: index + 1,
-        player_id: r.player_id,
-        first_name: player?.first_name ?? "",
-        last_name: player?.last_name ?? "",
-        total_points: r.total_points,
-        tournaments_played: r.tournaments_played,
-      };
+    const rows = buildCategoryRanking({
+      categoryId,
+      category: rankingCategoryMeta,
+      ranking,
+      lowerRanking,
+      players: playerRows,
+      categoryMetaById,
     });
 
     return NextResponse.json({

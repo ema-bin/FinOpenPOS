@@ -412,6 +412,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/player/auth/test-login": { POST: PUBLIC },
   "/api/player/me": { GET: { kind: "authenticated" }, PATCH: { kind: "authenticated" } },
   "/api/player/clubs": { GET: { kind: "authenticated" } },
+  "/api/player/club-summaries": { GET: { kind: "authenticated" } },
   "/api/player/clubs/[slug]/status": { GET: PUBLIC },
   "/api/player/clubs/[slug]/link-request": { POST: { kind: "authenticated" } },
   "/api/player/clubs/[slug]/link-request/confirm": { POST: { kind: "authenticated" } },
