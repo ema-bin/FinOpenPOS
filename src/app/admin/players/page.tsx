@@ -455,6 +455,7 @@ export default function PlayersPage() {
                     <PlayerAccountsAdmin
                       playerId={player.id}
                       playerName={`${player.first_name} ${player.last_name ?? ""}`.trim()}
+                      playerPhone={player.phone}
                       overview={overview}
                       onChanged={reloadAccounts}
                     />
@@ -539,6 +540,7 @@ export default function PlayersPage() {
                       <PlayerAccountsAdmin
                         playerId={player.id}
                         playerName={`${player.first_name} ${player.last_name ?? ""}`.trim()}
+                        playerPhone={player.phone}
                         overview={overview}
                         onChanged={reloadAccounts}
                       />
