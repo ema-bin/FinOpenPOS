@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { MercadoPagoTutorial } from "./MercadoPagoTutorial";
+import { PrimerosPasosTutorial } from "./PrimerosPasosTutorial";
 
 export type Tutorial = {
   slug: string;
@@ -11,6 +12,14 @@ export type Tutorial = {
 
 /** Cada tutorial nuevo suma un componente acá y una entrada en esta lista. */
 export const TUTORIALS: Tutorial[] = [
+  {
+    slug: "primeros-pasos",
+    navLabel: "Primeros pasos",
+    title: "Puesta en marcha: dejá tu complejo listo para operar",
+    description:
+      "La lista del día 1: ficha, horarios y grilla de canchas, módulos del plan, precios, medios de pago, usuarios y roles, catálogo de cantina y página pública.",
+    Content: PrimerosPasosTutorial,
+  },
   {
     slug: "mercado-pago",
     navLabel: "Mercado Pago",

@@ -146,7 +146,7 @@ export function MercadoPagoCredentials({ timeZone = DEFAULT_TIME_ZONE }: { timeZ
         </Link>
       </p>
       <p className="text-sm text-muted-foreground">
-        El access token queda cifrado y esta pantalla no lo vuelve a mostrar. A las 03:00 se pide el reporte de ayer y de hoy. A las 09:00 se baja ese archivo y se guardan las filas. Generar reporte deja cambiar ese rango, hasta 60 días.
+        El access token queda cifrado y esta pantalla no lo vuelve a mostrar. Solo se usa para descargar el reporte diario de movimientos: no mueve dinero ni opera sobre tu cuenta. A las 03:00 se pide el reporte de ayer y de hoy. A las 09:00 se baja ese archivo y se guardan las filas. Generar reporte deja cambiar ese rango, hasta 60 días.
       </p>
 
       {credentials.isLoading && <p className="text-sm text-muted-foreground">Cargando medios…</p>}

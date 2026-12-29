@@ -5,6 +5,7 @@ import {
   isSettlementCsvName,
   listSettlementReports,
   parseSettlementReportList,
+  requestSettlementReport,
 } from "@/lib/finance/mercadopago-settlement";
 import {
   parseSettlementCsv,
@@ -142,5 +143,52 @@ describe("lista de reportes", () => {
     expect(isSettlementCsvName("settlement-182299452-manual-2025-10-29-113033.xlsx")).toBe(false);
     expect(isSettlementCsvBody("SOURCE_ID;TRANSACTION_AMOUNT\n1;10.00\n")).toBe(true);
     expect(isSettlementCsvBody("PK\u0003\u0004excel")).toBe(false);
+  });
+
+  it("crea la configuración inicial y reintenta si Mercado Pago responde 404 al pedir el reporte", async () => {
+    const calls: string[] = [];
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (calls.length === 1) {
+        return new Response("", { status: 404 });
+      }
+      if (calls.length === 2) {
+        expect(url).toBe("https://api.mercadopago.com/v1/account/settlement_report/config");
+        const body = JSON.parse(String(init?.body)) as { columns: Array<{ key: string }>; file_name_prefix: string };
+        expect(body.file_name_prefix).toBe("settlement-report");
+        expect(body.columns.map((c) => c.key)).toContain("SOURCE_ID");
+        expect(body.columns.map((c) => c.key)).toContain("FEE_AMOUNT");
+        return new Response(JSON.stringify({ file_name_prefix: "settlement-report" }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          id: 99,
+          status: "pending",
+          begin_date: "2026-12-28T03:00:00Z",
+          end_date: "2026-12-30T02:59:59Z",
+        }),
+        { status: 202 },
+      );
+    });
+
+    const result = await requestSettlementReport(
+      "token-prod",
+      "2026-12-28T03:00:00Z",
+      "2026-12-30T02:59:59Z",
+      fetchImpl as typeof fetch,
+    );
+
+    expect(calls).toEqual([
+      "POST https://api.mercadopago.com/v1/account/settlement_report",
+      "POST https://api.mercadopago.com/v1/account/settlement_report/config",
+      "POST https://api.mercadopago.com/v1/account/settlement_report",
+    ]);
+    expect(result).toEqual({
+      id: "99",
+      status: "pending",
+      beginDate: "2026-12-28T03:00:00Z",
+      endDate: "2026-12-30T02:59:59Z",
+      fileName: null,
+    });
   });
 });
