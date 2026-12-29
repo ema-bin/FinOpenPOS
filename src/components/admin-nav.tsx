@@ -89,7 +89,7 @@ export function AdminNav({
   return (
     <nav className="flex flex-col gap-1 px-2 py-3">
       {groups.map((group) => {
-        if (group.items.length === 1) {
+        if (group.items.length === 1 && !group.collapsible) {
           const item = group.items[0];
           const Icon = item.icon;
           return (

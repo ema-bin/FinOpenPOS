@@ -60,6 +60,7 @@ export const PAGE_RULES: ReadonlyArray<{ prefix: string; requirement: RouteRequi
   { prefix: "/admin/users", requirement: read("users.manage") },
   { prefix: "/admin/roles", requirement: read("users.manage") },
   { prefix: "/admin/club", requirement: read("users.manage") },
+  { prefix: "/admin/tutorials", requirement: { kind: "authenticated" } },
   { prefix: "/admin/whatsapp", requirement: { kind: "authenticated" } },
   { prefix: "/admin/plan", requirement: { kind: "authenticated" } },
   { prefix: "/admin/platform", requirement: { kind: "authenticated" } },
