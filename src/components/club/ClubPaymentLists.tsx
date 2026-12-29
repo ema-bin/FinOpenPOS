@@ -20,6 +20,10 @@ function acceptsMercadoPago(scope: string) {
   return scope === "COURT" || scope === "BAR" || scope === "BOTH";
 }
 
+function sameMethodName(a: string, b: string) {
+  return a.trim().toLowerCase().replace(/\s+/g, " ") === b.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
 export function ClubPaymentLists({ canWrite }: { canWrite: boolean }) {
   const queryClient = useQueryClient();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -93,7 +97,7 @@ export function ClubPaymentLists({ canWrite }: { canWrite: boolean }) {
   });
 
   const accounts = (methods.data ?? []).filter(
-    (method) => method.is_mercadopago === true && (method.scope === "COURT" || method.scope === "BOTH"),
+    (method) => method.scope === "COURT" || method.scope === "BOTH",
   );
 
   return (
@@ -131,7 +135,7 @@ export function ClubPaymentLists({ canWrite }: { canWrite: boolean }) {
                 ) : null}
                 {(list.scope === "CLASSES" || list.scope === "TOURNAMENT") && accounts.length > 0 ? (
                   <label className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    Entra en Mercado Pago
+                    Entra en (Balance)
                     <select
                       className="h-8 max-w-[60%] rounded-md border border-input bg-transparent px-2 text-xs"
                       value={accounts.some((account) => account.id === method.settlement_method_id) ? String(method.settlement_method_id) : ""}
@@ -140,7 +144,12 @@ export function ClubPaymentLists({ canWrite }: { canWrite: boolean }) {
                         linkAccount.mutate({ id: method.id, accountId: event.target.value ? Number(event.target.value) : null })
                       }
                     >
-                      <option value="">No</option>
+                      <option value="">
+                        {(() => {
+                          const auto = accounts.find((account) => sameMethodName(account.name, method.name));
+                          return auto ? `Automático: ${auto.name}` : "No";
+                        })()}
+                      </option>
                       {accounts.map((account) => (
                         <option key={account.id} value={account.id}>{account.name}</option>
                       ))}

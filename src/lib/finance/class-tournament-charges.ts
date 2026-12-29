@@ -41,16 +41,34 @@ export function missingSchema(error: DbError | null): boolean {
   return error != null && ["42703", "42P01", "PGRST200", "PGRST204", "PGRST205"].includes(error.code ?? "");
 }
 
-/** Cuenta de Mercado Pago donde entra cada medio. Los que no están en el mapa no se concilian. */
+function normalizedMethodName(name: string | null | undefined): string {
+  return (name ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/**
+ * Medio de canchas donde entra cada medio de clases o torneos: el vinculado a mano,
+ * o el de canchas que se llama igual (el mismo medio cargado en las dos listas).
+ * Los que no están en el mapa no se suman al balance.
+ */
 export function settlementAccounts(methods: AccountMethod[]): Map<number, number> {
-  const accounts = new Set(
-    methods.filter((method) => method.is_mercadopago && isCourtPaymentScope(method.scope)).map((method) => method.id),
-  );
+  const courtMethods = methods.filter((method) => isCourtPaymentScope(method.scope));
+  const courtIds = new Set(courtMethods.map((method) => method.id));
+  const byName = new Map<string, AccountMethod>();
+  for (const court of [...courtMethods].sort(
+    (a, b) => Number(b.scope === "COURT") - Number(a.scope === "COURT") || a.id - b.id,
+  )) {
+    const key = normalizedMethodName(court.name);
+    if (key && !byName.has(key)) byName.set(key, court);
+  }
   const result = new Map<number, number>();
   for (const method of methods) {
-    if (accounts.has(method.id)) result.set(method.id, method.id);
-    else if (method.settlement_method_id != null && accounts.has(method.settlement_method_id)) {
+    if (courtIds.has(method.id)) {
+      result.set(method.id, method.id);
+    } else if (method.settlement_method_id != null && courtIds.has(method.settlement_method_id)) {
       result.set(method.id, method.settlement_method_id);
+    } else {
+      const match = byName.get(normalizedMethodName(method.name));
+      if (match) result.set(method.id, match.id);
     }
   }
   return result;
@@ -167,7 +185,6 @@ export async function loadClassTournamentCharges(
   }));
   const accountOf = settlementAccounts(methodRows);
   const courtCash = methodRows.find((method) => isCourtPaymentScope(method.scope) && isCashMethod(method)) ?? null;
-  const cashMethodIds = new Set(methodRows.filter(isCashMethod).map((method) => method.id));
   const dateOf = (paidAt: string) => currentBusinessDate(utcInstant(paidAt), clock);
   const charges: ClassTournamentCharges["charges"] = [];
 
@@ -230,7 +247,7 @@ export async function loadClassTournamentCharges(
     }
 
     const methodId = Number(row.payment_method_id);
-    const account = accountOf.get(methodId) ?? (courtCash && cashMethodIds.has(methodId) ? courtCash.id : undefined);
+    const account = accountOf.get(methodId);
     if (account == null) continue;
     const tournamentPaymentId = Number(row.id);
     charges.push({

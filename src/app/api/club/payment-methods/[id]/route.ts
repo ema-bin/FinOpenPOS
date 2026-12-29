@@ -28,8 +28,8 @@ async function linkAccount(userId: string, id: number, raw: unknown) {
       .eq("club_id", clubId)
       .maybeSingle();
     if (account.error) return NextResponse.json({ error: account.error.message }, { status: 500 });
-    if (!account.data?.is_mercadopago || !isCourtPaymentScope(String(account.data.scope))) {
-      return NextResponse.json({ error: "Elegí un medio de Canchas marcado como Mercado Pago" }, { status: 400 });
+    if (!account.data || !isCourtPaymentScope(String(account.data.scope))) {
+      return NextResponse.json({ error: "Elegí un medio de Canchas" }, { status: 400 });
     }
   }
   const { data, error } = await service

@@ -37,6 +37,9 @@ const methods = [
   { id: 3, name: "MP Torneos", scope: "TOURNAMENT", is_mercadopago: false, settlement_method_id: 1 },
   { id: 4, name: "EFECTIVO", scope: "TOURNAMENT", is_mercadopago: false, settlement_method_id: null },
   { id: 5, name: "EFECTIVO", scope: "COURT", is_mercadopago: false, settlement_method_id: null },
+  { id: 6, name: "Sin vincular", scope: "TOURNAMENT", is_mercadopago: false, settlement_method_id: null },
+  { id: 7, name: "PCP.C2", scope: "TOURNAMENT", is_mercadopago: false, settlement_method_id: 1 },
+  { id: 8, name: "PCP.C2", scope: "COURT", is_mercadopago: true, settlement_method_id: null },
 ];
 
 const player = { first_name: "Ana", last_name: "Paz", category_id: null, female_category_id: null };
@@ -57,7 +60,7 @@ function tables(registrations: unknown[]): Record<string, Result> {
     class_charges: {
       data: [
         { id: 50, year_month: "2026-12", amount: "40000", payment_method_id: 2, paid_at: "2026-12-10T15:00:00", player },
-        { id: 51, year_month: "2026-12", amount: "40000", payment_method_id: 4, paid_at: "2026-12-10T15:00:00", player },
+        { id: 51, year_month: "2026-12", amount: "40000", payment_method_id: 6, paid_at: "2026-12-10T15:00:00", player },
       ],
       error: null,
     },
@@ -69,10 +72,8 @@ const load = (registrations: unknown[]) =>
   loadClassTournamentCharges(fakeService(tables(registrations)), club, "2026-12-01", "2026-12-31");
 
 describe("clases y torneos en el balance", () => {
-  it("lleva cada medio a su cuenta y deja afuera los que no son Mercado Pago", () => {
-    expect(Array.from(settlementAccounts(methods))).toEqual([[1, 1], [2, 1], [3, 1]]);
-    const unmarked = methods.map((method) => ({ ...method, is_mercadopago: false }));
-    expect(settlementAccounts(unmarked).size).toBe(0);
+  it("une solo los medios que se llaman igual y respeta el vínculo explícito", () => {
+    expect(Array.from(settlementAccounts(methods))).toEqual([[1, 1], [2, 1], [3, 1], [4, 5], [5, 5], [7, 1], [8, 8]]);
   });
 
   it("suma la cuota y la inscripción en la cuenta, y el efectivo de torneos va al efectivo de canchas", async () => {
