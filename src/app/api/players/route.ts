@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { clubIdForUser } from '@/lib/clubs/actor-club';
 import { assertWithinPlan, planLimitResponse } from '@/lib/clubs/plan-limits';
+import { clubAccountOverview } from '@/lib/player-accounts/admin';
 
 import type { PlayerStatusFilter } from "@/models/db/player";
 
@@ -27,9 +28,62 @@ export async function GET(request: Request) {
       requestedStatus ?? (onlyActive ? "active" : "all");
     const search = url.searchParams.get('q')?.trim();
 
+    const rawCategory = url.searchParams.get('category')?.trim();
+    let category: "all" | "none" | number = "all";
+    if (rawCategory === "none") {
+      category = "none";
+    } else if (rawCategory && rawCategory !== "all") {
+      const parsed = Number(rawCategory);
+      if (Number.isInteger(parsed) && parsed > 0) category = parsed;
+    }
+
+    const accountFilter = url.searchParams.get('account')?.trim() || "all";
+    let includeIds: number[] | undefined;
+    let excludeIds: number[] | undefined;
+    if (accountFilter !== "all") {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      const service = createServiceClient();
+      const clubId = await clubIdForUser(service, user.id);
+      const overview = await clubAccountOverview(clubId);
+      const entries = Object.entries(overview.players ?? {});
+      if (accountFilter === "unlinked") {
+        excludeIds = entries
+          .filter(([, info]) => info.badge && info.badge !== "unlinked")
+          .map(([id]) => Number(id))
+          .filter((id) => Number.isInteger(id));
+      } else {
+        includeIds = entries
+          .filter(([, info]) => info.badge === accountFilter)
+          .map(([id]) => Number(id))
+          .filter((id) => Number.isInteger(id));
+      }
+    }
+
+    const pageParam = url.searchParams.get('page');
+    const limitParam = url.searchParams.get('limit');
+    if (pageParam !== null || limitParam !== null) {
+      const page = pageParam ? Number(pageParam) : 1;
+      const limit = limitParam ? Number(limitParam) : 25;
+      const result = await repos.players.findPaginated({
+        status: effectiveStatus,
+        search: search ?? undefined,
+        category,
+        includeIds,
+        excludeIds,
+        page: Number.isFinite(page) ? page : 1,
+        limit: Number.isFinite(limit) ? limit : 25,
+      });
+      return NextResponse.json(result);
+    }
+
     const players = await repos.players.findAll({
       status: effectiveStatus,
       search: search ?? undefined,
+      category,
+      includeIds,
+      excludeIds,
     });
 
     return NextResponse.json(players);

@@ -8,43 +8,131 @@ import type {
   FindPlayersOptions,
 } from "@/models/db/player";
 
-export class PlayersRepository extends BaseRepository {
-  /**
-   * Get all players with optional filters
-   */
-  async findAll(options: FindPlayersOptions = {}): Promise<(Player & { category: string | null; female_category: string | null })[]> {
-    let query = this.supabase
-      .from("players")
-      .select("id, first_name, last_name, phone, status, city, category_id, female_category_id, gender, created_at, category:categories!category_id(name), female_category:categories!female_category_id(name)");
+const PLAYER_SELECT =
+  "id, first_name, last_name, phone, status, city, category_id, female_category_id, gender, created_at, category:categories!category_id(name), female_category:categories!female_category_id(name)";
 
+type PlayerWithCategories = Player & { category: string | null; female_category: string | null };
+
+function mapPlayerRows(data: unknown): PlayerWithCategories[] {
+  type Row = {
+    category?: { name: string } | { name: string }[] | null;
+    female_category?: { name: string } | { name: string }[] | null;
+    [key: string]: unknown;
+  };
+  const rows = (data ?? []) as unknown as Row[];
+  const pickName = (v: Row["category"]): string | null =>
+    v == null ? null : Array.isArray(v) ? (v[0]?.name ?? null) : v.name ?? null;
+  return rows.map((row) => {
+    const { category: _c, female_category: _f, ...rest } = row;
+    return {
+      ...rest,
+      category: pickName(row.category),
+      female_category: pickName(row.female_category),
+    } as PlayerWithCategories;
+  });
+}
+
+function sanitizePostgrestSearch(value: string): string {
+  return value.replace(/[(),]/g, " ").trim();
+}
+
+export class PlayersRepository extends BaseRepository {
+  private applyFilters<T extends { eq: Function; is: Function; or: Function; in: Function; not: Function }>(
+    query: T,
+    options: FindPlayersOptions
+  ): T {
+    let q = query;
     if (options.status) {
       if (options.status !== "all") {
-        query = query.eq("status", options.status);
+        q = q.eq("status", options.status);
       }
     } else if (options.onlyActive) {
-      query = query.eq("status", "active");
+      q = q.eq("status", "active");
+    }
+
+    if (options.category === "none") {
+      q = q.is("category_id", null).is("female_category_id", null);
+    } else if (typeof options.category === "number" && Number.isInteger(options.category)) {
+      q = q.or(`category_id.eq.${options.category},female_category_id.eq.${options.category}`);
+    }
+
+    if (options.includeIds) {
+      q = q.in("id", options.includeIds);
+    }
+    if (options.excludeIds && options.excludeIds.length > 0) {
+      q = q.not("id", "in", `(${options.excludeIds.join(",")})`);
     }
 
     if (options.search && options.search.trim() !== "") {
-      const searchTerm = options.search.trim();
-      query = query.or(
-        `first_name.ilike.%${searchTerm}%,last_name.ilike.%${searchTerm}%,phone.ilike.%${searchTerm}%`
-      );
+      const searchTerm = sanitizePostgrestSearch(options.search);
+      if (searchTerm) {
+        q = q.or(
+          `first_name.ilike.%${searchTerm}%,last_name.ilike.%${searchTerm}%,phone.ilike.%${searchTerm}%,city.ilike.%${searchTerm}%`
+        );
+      }
     }
+    return q;
+  }
 
-    const { data, error } = await query.order("created_at", { ascending: false });
+  /**
+   * Get all players with optional filters
+   */
+  async findAll(options: FindPlayersOptions = {}): Promise<PlayerWithCategories[]> {
+    if (options.includeIds && options.includeIds.length === 0) return [];
+    const query = this.applyFilters(
+      this.supabase.from("players").select(PLAYER_SELECT),
+      options
+    );
+    const { data, error } = await query.order("created_at", { ascending: false }).order("id", { ascending: false });
 
     if (error) {
       throw new Error(`Failed to fetch players: ${error.message}`);
     }
 
-    type Row = { category?: { name: string } | { name: string }[] | null; female_category?: { name: string } | { name: string }[] | null; [key: string]: unknown };
-    const rows = (data ?? []) as unknown as Row[];
-    const pickName = (v: Row["category"]): string | null => (v == null ? null : Array.isArray(v) ? (v[0]?.name ?? null) : v.name ?? null);
-    return rows.map((row) => {
-      const { category: _c, female_category: _f, ...rest } = row;
-      return { ...rest, category: pickName(row.category), female_category: pickName(row.female_category) } as Player & { category: string | null; female_category: string | null };
-    });
+    return mapPlayerRows(data);
+  }
+
+  /**
+   * Get paginated players with optional filters
+   */
+  async findPaginated(options: FindPlayersOptions = {}): Promise<{
+    players: PlayerWithCategories[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }> {
+    const limit = Math.min(100, Math.max(1, Math.trunc(options.limit ?? 25)));
+    const page = Math.max(1, Math.trunc(options.page ?? 1));
+    if (options.includeIds && options.includeIds.length === 0) {
+      return { players: [], total: 0, page, limit, totalPages: 0 };
+    }
+
+    const from = (page - 1) * limit;
+    const to = from + limit - 1;
+    const query = this.applyFilters(
+      this.supabase.from("players").select(PLAYER_SELECT, { count: "exact" }),
+      options
+    );
+
+    const { data, error, count } = await query
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, to);
+
+    if (error) {
+      throw new Error(`Failed to fetch players: ${error.message}`);
+    }
+
+    const total = count ?? 0;
+    const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+    return {
+      players: mapPlayerRows(data),
+      total,
+      page,
+      limit,
+      totalPages,
+    };
   }
 
   /**
