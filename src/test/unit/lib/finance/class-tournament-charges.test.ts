@@ -32,10 +32,11 @@ const club = {
 } as ClubSchedule;
 
 const methods = [
-  { id: 1, scope: "COURT", is_mercadopago: true, settlement_method_id: null },
-  { id: 2, scope: "CLASSES", is_mercadopago: false, settlement_method_id: 1 },
-  { id: 3, scope: "TOURNAMENT", is_mercadopago: false, settlement_method_id: 1 },
-  { id: 4, scope: "TOURNAMENT", is_mercadopago: false, settlement_method_id: null },
+  { id: 1, name: "PCP.C1", scope: "COURT", is_mercadopago: true, settlement_method_id: null },
+  { id: 2, name: "pcp.clases.cintia", scope: "CLASSES", is_mercadopago: false, settlement_method_id: 1 },
+  { id: 3, name: "MP Torneos", scope: "TOURNAMENT", is_mercadopago: false, settlement_method_id: 1 },
+  { id: 4, name: "EFECTIVO", scope: "TOURNAMENT", is_mercadopago: false, settlement_method_id: null },
+  { id: 5, name: "EFECTIVO", scope: "COURT", is_mercadopago: false, settlement_method_id: null },
 ];
 
 const player = { first_name: "Ana", last_name: "Paz", category_id: null, female_category_id: null };
@@ -74,13 +75,24 @@ describe("clases y torneos en el balance", () => {
     expect(settlementAccounts(unmarked).size).toBe(0);
   });
 
-  it("suma la cuota y la inscripción en la cuenta, y el efectivo solo cuenta para el premio", async () => {
+  it("suma la cuota y la inscripción en la cuenta, y el efectivo de torneos va al efectivo de canchas", async () => {
     const result = await load([registration, { ...registration, id: 71, payment_method_id: 4 }]);
+    expect(result.cashPaymentMethodId).toBe(5);
     expect(result.charges.map((charge) => [charge.key, charge.paymentMethodId, charge.amountCents, charge.date])).toEqual([
       ["class:50", 1, 4_000_000, "2026-12-10"],
       ["tournament:70", 1, 1_000_000, "2026-12-10"],
+      ["tournament:71", 5, 1_000_000, "2026-12-10"],
     ]);
-    expect(expectedBySource(result.charges)).toEqual({ courtsCents: 0, classesCents: 4_000_000, tournamentsCents: 1_000_000 });
+    expect(expectedBySource(result.charges.filter((c) => c.paymentMethodId === 1))).toEqual({
+      courtsCents: 0,
+      classesCents: 4_000_000,
+      tournamentsCents: 1_000_000,
+    });
+    expect(expectedBySource(result.charges.filter((c) => c.paymentMethodId === 5))).toEqual({
+      courtsCents: 0,
+      classesCents: 0,
+      tournamentsCents: 1_000_000,
+    });
     expect(result.prizes).toEqual([
       { tournamentId: 9, tournamentName: "Apertura", percent: 30, collectedCents: 2_000_000, prizeCents: 600_000 },
     ]);
@@ -107,7 +119,7 @@ describe("clases y torneos en el balance", () => {
     const missing = tables([]);
     missing.payment_methods = { data: null, error: { code: "42703", message: "column does not exist" } };
     expect(await loadClassTournamentCharges(fakeService(missing), club, "2026-12-01", "2026-12-31")).toEqual({
-      charges: [], prizes: [], pendingScript: CLASSES_TOURNAMENTS_SCRIPT,
+      charges: [], prizes: [], cashPaymentMethodId: null, pendingScript: CLASSES_TOURNAMENTS_SCRIPT,
     });
   });
 

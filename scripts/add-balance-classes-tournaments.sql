@@ -16,7 +16,8 @@ ALTER TABLE tournaments
     ADD COLUMN IF NOT EXISTS prize_percent NUMERIC(5, 2)
         CHECK (prize_percent BETWEEN 0 AND 100);
 
--- Cuándo se pagó la inscripción. Las que ya estaban pagas toman su última modificación.
+-- Cuándo se pagó la inscripción. Las que ya estaban pagas toman su última modificación,
+-- o la fecha de carga si esa modificación fue de un script que tocó varios torneos a la vez.
 ALTER TABLE tournament_registration_payments
     ADD COLUMN IF NOT EXISTS apply_registration_discount BOOLEAN NOT NULL DEFAULT FALSE,
     ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
@@ -25,7 +26,17 @@ ALTER TABLE tournament_registration_payments
     DISABLE TRIGGER trigger_update_tournament_registration_payments_updated_at;
 
 UPDATE tournament_registration_payments
-SET paid_at = updated_at AT TIME ZONE 'UTC'
+SET paid_at = (
+    CASE
+        WHEN updated_at IN (
+            SELECT updated_at
+            FROM tournament_registration_payments
+            GROUP BY updated_at
+            HAVING COUNT(DISTINCT tournament_id) > 1
+        ) THEN created_at
+        ELSE updated_at
+    END
+) AT TIME ZONE 'UTC'
 WHERE has_paid AND paid_at IS NULL;
 
 ALTER TABLE tournament_registration_payments
