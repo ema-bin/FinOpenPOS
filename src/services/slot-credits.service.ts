@@ -100,6 +100,15 @@ class SlotCreditsService {
     });
     if (!response.ok) await readError(response, "No se pudo ajustar el saldo");
   }
+
+  async updatePaymentMethod(packId: number, paymentMethodId: number): Promise<void> {
+    const response = await fetch(`/api/slot-packs/${packId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ payment_method_id: paymentMethodId }),
+    });
+    if (!response.ok) await readError(response, "No se pudo actualizar el medio de pago");
+  }
 }
 
 export const slotCreditsService = new SlotCreditsService();

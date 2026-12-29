@@ -1,5 +1,6 @@
 import { BaseRepository } from "./base-repository";
 import { throwSlotRpcError } from "@/lib/slot-credit-rpc";
+import { methodConsumesCredit } from "@/lib/slot-credits";
 
 export type SlotPackRow = {
   id: number;
@@ -336,5 +337,31 @@ export class SlotCreditsRepository extends BaseRepository {
       p_reason: reason,
     });
     throwSlotRpcError(error);
+  }
+
+  async updatePaymentMethod(packId: number, paymentMethodId: number): Promise<void> {
+    const { data: method, error: methodError } = await this.supabase
+      .from("payment_methods")
+      .select("id, name, scope, is_active")
+      .eq("id", paymentMethodId)
+      .maybeSingle();
+    if (methodError) throw new Error(methodError.message);
+    if (
+      !method ||
+      method.is_active === false ||
+      method.scope !== "COURT" ||
+      methodConsumesCredit(method as { id: number; name: string })
+    ) {
+      throw new Error("Elegí un medio de pago válido para turnos");
+    }
+
+    const { data, error } = await this.supabase
+      .from("slot_packs")
+      .update({ payment_method_id: paymentMethodId })
+      .eq("id", packId)
+      .select("id")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error("No se encontró la venta del pack");
   }
 }

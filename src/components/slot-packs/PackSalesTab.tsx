@@ -1,10 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2Icon } from "lucide-react";
+import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -13,7 +21,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { slotCreditsService } from "@/services";
+import { paymentMethodsService, slotCreditsService } from "@/services";
+import { methodConsumesCredit } from "@/lib/slot-credits";
 
 function today() {
   const now = new Date();
@@ -42,9 +51,11 @@ function fullName(sale: { first_name: string; last_name: string }) {
   return `${sale.first_name} ${sale.last_name}`.trim();
 }
 
-export function PackSalesTab() {
+export function PackSalesTab({ canWrite = false }: { canWrite?: boolean }) {
+  const queryClient = useQueryClient();
   const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState(today);
+  const [savingId, setSavingId] = useState<number | null>(null);
   const rangeError = from && to && from > to ? "La fecha desde no puede ser posterior a hasta." : "";
 
   const { data: sales = [], isLoading, isError, error } = useQuery({
@@ -53,10 +64,69 @@ export function PackSalesTab() {
     enabled: !rangeError,
   });
 
+  const { data: paymentMethods = [] } = useQuery({
+    queryKey: ["payment-methods", "COURT"],
+    queryFn: () => paymentMethodsService.getAll(true, "COURT"),
+    enabled: canWrite,
+  });
+
+  const cashMethods = useMemo(
+    () => paymentMethods.filter((method) => !methodConsumesCredit(method)),
+    [paymentMethods]
+  );
+
+  const updateMethodMutation = useMutation({
+    mutationFn: ({ packId, paymentMethodId }: { packId: number; paymentMethodId: number }) =>
+      slotCreditsService.updatePaymentMethod(packId, paymentMethodId),
+    onMutate: ({ packId }) => setSavingId(packId),
+    onSuccess: () => {
+      toast.success("Medio de pago actualizado");
+      queryClient.invalidateQueries({ queryKey: ["slot-pack-sales"] });
+      queryClient.invalidateQueries({ queryKey: ["slot-packs"] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "No se pudo actualizar el medio de pago");
+    },
+    onSettled: () => setSavingId(null),
+  });
+
   const total = useMemo(
     () => sales.reduce((sum, sale) => sum + sale.amount_paid, 0),
     [sales]
   );
+
+  function renderPaymentMethod(sale: (typeof sales)[number]) {
+    if (!canWrite || cashMethods.length === 0) {
+      return sale.payment_method_name ?? "—";
+    }
+    const currentValue = sale.payment_method_id != null ? String(sale.payment_method_id) : "";
+    const hasCurrent = cashMethods.some((m) => String(m.id) === currentValue);
+    return (
+      <Select
+        value={currentValue}
+        disabled={savingId === sale.id}
+        onValueChange={(value) => {
+          const nextId = Number(value);
+          if (!Number.isInteger(nextId) || nextId === sale.payment_method_id) return;
+          updateMethodMutation.mutate({ packId: sale.id, paymentMethodId: nextId });
+        }}
+      >
+        <SelectTrigger className="h-8 w-[160px] text-xs">
+          <SelectValue placeholder="Elegir medio" />
+        </SelectTrigger>
+        <SelectContent>
+          {!hasCurrent && sale.payment_method_id != null && sale.payment_method_name ? (
+            <SelectItem value={currentValue}>{sale.payment_method_name}</SelectItem>
+          ) : null}
+          {cashMethods.map((method) => (
+            <SelectItem key={method.id} value={String(method.id)}>
+              {method.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -115,7 +185,9 @@ export function PackSalesTab() {
                 <p className="text-sm">
                   {sale.name} · {sale.credits} {sale.credits === 1 ? "turno" : "turnos"}
                 </p>
-                {sale.payment_method_name ? (
+                {canWrite ? (
+                  <div className="pt-1">{renderPaymentMethod(sale)}</div>
+                ) : sale.payment_method_name ? (
                   <p className="text-xs text-muted-foreground">{sale.payment_method_name}</p>
                 ) : null}
                 {sale.notes ? <p className="text-xs">{sale.notes}</p> : null}
@@ -143,7 +215,7 @@ export function PackSalesTab() {
                     <TableCell>{sale.name}</TableCell>
                     <TableCell>{sale.credits}</TableCell>
                     <TableCell>{money(sale.amount_paid)}</TableCell>
-                    <TableCell>{sale.payment_method_name ?? "—"}</TableCell>
+                    <TableCell>{renderPaymentMethod(sale)}</TableCell>
                     <TableCell className="max-w-[16rem] truncate">{sale.notes ?? ""}</TableCell>
                   </TableRow>
                 ))}

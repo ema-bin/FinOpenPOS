@@ -65,7 +65,7 @@ export default function SlotPacksPage() {
         ) : null}
         {showSell ? (
           <TabsContent value="sales" className="mt-4">
-            <PackSalesTab />
+            <PackSalesTab canWrite={canWriteSell} />
           </TabsContent>
         ) : null}
         {showSell ? (
