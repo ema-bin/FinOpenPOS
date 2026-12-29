@@ -266,6 +266,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/court-fixed-bookings/[id]": { PATCH: write("courts.reservations"), DELETE: write("courts.reservations") },
   "/api/court-fixed-bookings/[id]/exceptions": { POST: write("courts.reservations") },
   "/api/slot-packs": { GET: read("packs.credits"), POST: write("packs.sell") },
+  "/api/slot-packs/[id]": { PATCH: write("packs.sell") },
   "/api/slot-packs/sales": { GET: read("packs.sell") },
   "/api/slot-pack-definitions": {
     GET: read("packs.define", "packs.sell"),
