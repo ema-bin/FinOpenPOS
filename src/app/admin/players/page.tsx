@@ -17,6 +17,8 @@ import {
   SearchIcon,
   FilterIcon,
   FilePenIcon,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import {
   Table,
@@ -57,10 +59,7 @@ import type { PlayerDTO } from "@/models/dto/player";
 import type { PlayerStatus } from "@/models/db/player";
 import type { Category } from "@/models/db/category";
 import { playersService } from "@/services/players.service";
-import {
-  playerMatchesPlayersTableCategoryFilter,
-  type PlayersTableCategoryFilter,
-} from "@/lib/player-category-filter";
+import type { PlayersTableCategoryFilter } from "@/lib/player-category-filter";
 import { PlayerDuplicateSuggestions } from "@/components/player-duplicate-suggestions";
 import {
   PlayerAccountBadge,
@@ -101,6 +100,8 @@ export default function PlayersPage() {
     status: "active" as "all" | PlayerStatus,
   });
   const [accountFilter, setAccountFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
   const { overview, reload: reloadAccounts } = usePlayerAccountOverview();
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(
     null
@@ -132,48 +133,52 @@ export default function PlayersPage() {
     [categoriesLibre, categoriesDamas]
   );
 
-  // React Query para compartir cache con otros componentes
-  const {
-    data: playersData = [],
-    isLoading: loadingPlayers,
-    refetch: refetchPlayers,
-  } = useQuery({
-    queryKey: ["players", filters.status], // Mismo key que TeamsTab y OrdersPage
-    queryFn: () => playersService.getAll(filters.status),
-    staleTime: 1000 * 60 * 5, // 5 minutos
-  });
-
-  // Sincronizar playersData con estado local para compatibilidad
-  useEffect(() => {
-    setPlayers(playersData);
-  }, [playersData]);
-
-  const loading = loadingPlayers;
-
-  // Debounce search term para evitar filtros costosos en cada keystroke
+  // Debounce search term para evitar consultas en cada keystroke
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
-  const filteredPlayers = useMemo(() => {
-    return players.filter((player) => {
-      if (filters.status !== "all" && player.status !== filters.status) {
-        return false;
-      }
-      if (!playerMatchesPlayersTableCategoryFilter(player, categoryFilter)) {
-        return false;
-      }
-      if (accountFilter !== "all") {
-        const badge = overview?.players?.[String(player.id)]?.badge ?? "unlinked";
-        if (badge !== accountFilter) return false;
-      }
-      const term = debouncedSearchTerm.toLowerCase();
-      return (
-        player.first_name.toLowerCase().includes(term) ||
-        (player.last_name ?? "").toLowerCase().includes(term) ||
-        (player.phone ?? "").includes(debouncedSearchTerm) ||
-        (player.city ?? "").toLowerCase().includes(term)
-      );
-    });
-  }, [players, filters.status, debouncedSearchTerm, categoryFilter, accountFilter, overview]);
+  // Volver a página 1 al cambiar cualquier filtro o búsqueda
+  useEffect(() => {
+    setPage(1);
+  }, [filters.status, debouncedSearchTerm, categoryFilter, accountFilter]);
+
+  const {
+    data: playersPage,
+    isLoading: loadingPlayers,
+    isFetching: fetchingPlayers,
+  } = useQuery({
+    queryKey: [
+      "players",
+      "paginated",
+      filters.status,
+      debouncedSearchTerm,
+      categoryFilter,
+      accountFilter,
+      page,
+      pageSize,
+    ],
+    queryFn: () =>
+      playersService.getPage({
+        status: filters.status,
+        q: debouncedSearchTerm,
+        category: categoryFilter,
+        account: accountFilter,
+        page,
+        limit: pageSize,
+      }),
+    placeholderData: (previousData) => previousData,
+    staleTime: 1000 * 60 * 2,
+  });
+
+  useEffect(() => {
+    setPlayers(playersPage?.players ?? []);
+  }, [playersPage]);
+
+  const loading = loadingPlayers && !playersPage;
+  const filteredPlayers = players;
+  const totalPlayers = playersPage?.total ?? 0;
+  const totalPages = playersPage?.totalPages ?? 0;
+  const rangeStart = totalPlayers === 0 ? 0 : (page - 1) * pageSize + 1;
+  const rangeEnd = Math.min(page * pageSize, totalPlayers);
 
   const resetSelectedPlayer = () => {
     setSelectedPlayerId(null);
@@ -188,8 +193,10 @@ export default function PlayersPage() {
   };
 
   const handleUseExistingPlayer = useCallback(
-    (playerId: number) => {
-      const existing = players.find((player) => player.id === playerId);
+    async (playerId: number) => {
+      const existing =
+        players.find((player) => player.id === playerId) ??
+        (await playersService.getById(playerId).catch(() => null));
       if (!existing) return;
       setShowNewPlayerDialog(false);
       setSelectedPlayerId(existing.id);
@@ -208,7 +215,7 @@ export default function PlayersPage() {
 
   const handleAddPlayer = useCallback(async () => {
     try {
-      const createdPlayer = await playersService.create({
+      await playersService.create({
         first_name: newPlayerFirstName,
         last_name: newPlayerLastName,
         phone: newPlayerPhone,
@@ -218,14 +225,14 @@ export default function PlayersPage() {
         female_category_id: newPlayerGender === "female" ? newPlayerFemaleCategoryId : null,
         gender: newPlayerGender || null,
       });
-      setPlayers((prev) => [...prev, createdPlayer]);
+      queryClient.invalidateQueries({ queryKey: ["players"] });
       setShowNewPlayerDialog(false);
       resetSelectedPlayer();
     } catch (error) {
       console.error(error);
       // acá podrías setear un toast/error UI si querés
     }
-  }, [newPlayerFirstName, newPlayerLastName, newPlayerPhone, newPlayerCity, newPlayerStatus, newPlayerCategoryId, newPlayerGender, newPlayerFemaleCategoryId]);
+  }, [newPlayerFirstName, newPlayerLastName, newPlayerPhone, newPlayerCity, newPlayerStatus, newPlayerCategoryId, newPlayerGender, newPlayerFemaleCategoryId, queryClient]);
 
   const handleEditPlayer = useCallback(async () => {
     if (!selectedPlayerId) return;
@@ -264,20 +271,13 @@ export default function PlayersPage() {
     if (!playerToDelete) return;
     try {
       await playersService.delete(playerToDelete.id);
-
-      // Nuestro backend hace soft-delete (status = 'inactive'),
-      // así que reflejamos eso en el estado en vez de borrar el cliente.
-      setPlayers((prev) =>
-        prev.map((c) =>
-          c.id === playerToDelete.id ? { ...c, status: "inactive" } : c
-        )
-      );
+      queryClient.invalidateQueries({ queryKey: ["players"] });
       setIsDeleteConfirmationOpen(false);
       setPlayerToDelete(null);
     } catch (error) {
       console.error(error);
     }
-  }, [playerToDelete]);
+  }, [playerToDelete, queryClient]);
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(e.target.value);
@@ -635,8 +635,40 @@ export default function PlayersPage() {
         </div>
       </CardContent>
 
-      <CardFooter className="flex justify-between items-center">
-        {/* Pagination can go here later */}
+      <CardFooter className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-muted-foreground">
+          {totalPlayers === 0
+            ? "0 clientes"
+            : `Mostrando ${rangeStart}–${rangeEnd} de ${totalPlayers} clientes`}
+          {fetchingPlayers ? " · Actualizando…" : ""}
+        </p>
+        {totalPages > 1 ? (
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={page <= 1 || fetchingPlayers}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              <ChevronLeft className="h-4 w-4 mr-1" />
+              Anterior
+            </Button>
+            <span className="text-sm text-muted-foreground px-2">
+              Página {page} de {totalPages}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={page >= totalPages || fetchingPlayers}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              Siguiente
+              <ChevronRight className="h-4 w-4 ml-1" />
+            </Button>
+          </div>
+        ) : null}
       </CardFooter>
 
       {/* Create / Edit dialog */}

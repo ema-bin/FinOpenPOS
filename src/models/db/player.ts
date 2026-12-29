@@ -37,5 +37,10 @@ export interface FindPlayersOptions {
   status?: PlayerStatusFilter;
   onlyActive?: boolean;
   search?: string;
+  category?: "all" | "none" | number;
+  includeIds?: number[];
+  excludeIds?: number[];
+  page?: number;
+  limit?: number;
 }
 

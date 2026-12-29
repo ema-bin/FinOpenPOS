@@ -27,6 +27,14 @@ export interface UpdatePlayerInput {
   gender?: string | null;
 }
 
+export interface PaginatedPlayersResponse {
+  players: PlayerDTO[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 class PlayersService {
   private baseUrl = "/api/players";
 
@@ -35,6 +43,35 @@ class PlayersService {
     params.set("status", status);
     const url = `${this.baseUrl}?${params.toString()}`;
     const response = await fetch(url);
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        throw new Error("No tenés permiso para esto.");
+      }
+      throw new Error("Failed to fetch players");
+    }
+    return response.json();
+  }
+
+  async getPage(options: {
+    status?: PlayerStatusFilter;
+    q?: string;
+    category?: "all" | "none" | number;
+    account?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedPlayersResponse> {
+    const params = new URLSearchParams();
+    params.set("status", options.status ?? "active");
+    if (options.q?.trim()) params.set("q", options.q.trim());
+    if (options.category && options.category !== "all") {
+      params.set("category", String(options.category));
+    }
+    if (options.account && options.account !== "all") {
+      params.set("account", options.account);
+    }
+    params.set("page", String(options.page ?? 1));
+    params.set("limit", String(options.limit ?? 25));
+    const response = await fetch(`${this.baseUrl}?${params.toString()}`);
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
         throw new Error("No tenés permiso para esto.");
