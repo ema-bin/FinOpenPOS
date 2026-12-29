@@ -11,9 +11,12 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { buildCourtDayBalance, courtTariffCents } from "@/lib/court-balance";
 import { loadCourtOccupancy } from "@/lib/court-occupancy-load";
 import { courtMethodsForBalance, isCourtPaymentScope } from "@/lib/finance/payment-credentials";
+import { loadClassTournamentCharges } from "@/lib/finance/class-tournament-charges";
+import { loadSettlementMarks } from "@/lib/finance/settlement-marks";
 import {
   chargeFromSeat,
   chargeKey,
+  expectedBySource,
   monthExpenses,
   reconcileMonth,
   type ExpectedCharge,
@@ -181,6 +184,9 @@ export async function GET(request: Request) {
       }
     }
 
+    const extra = await loadClassTournamentCharges(service, club, bounds.start, bounds.end);
+    charges.push(...extra.charges);
+
     const usedIds = new Set(charges.map((charge) => charge.paymentMethodId));
     const visible = courtMethodsForBalance(listed, usedIds)
       .sort((a, b) => a.name.localeCompare(b.name, "es"));
@@ -188,10 +194,11 @@ export async function GET(request: Request) {
     const mpIdSet = new Set(mpIds);
     const rows = await monthRows(service, clubId, club.timezone, mpIds, bounds.start, bounds.end);
     if ("error" in rows) return rows.error;
+    const mpCharges = charges.filter((charge) => mpIdSet.has(charge.paymentMethodId));
     const reconciled = reconcileMonth({
       dates,
       paymentMethodIds: mpIds,
-      charges: charges.filter((charge) => mpIdSet.has(charge.paymentMethodId)),
+      charges: mpCharges,
       rows: rows.movements,
       marks: rows.marks,
     });
@@ -220,6 +227,9 @@ export async function GET(request: Request) {
       },
       expectedCents,
       collectedCents,
+      sources: expectedBySource(mpCharges),
+      prizes: extra.prizes,
+      pendingScript: extra.pendingScript,
       methods: visible.map((method) => {
         const matched = byMethod.get(method.id);
         return {
@@ -228,6 +238,7 @@ export async function GET(request: Request) {
           expectedCents: matched?.expectedCents ?? registered.get(method.id) ?? 0,
           collectedCents: matched?.collectedCents ?? 0,
           reconciles: method.is_mercadopago,
+          sources: expectedBySource(charges.filter((charge) => charge.paymentMethodId === method.id)),
         };
       }),
       days: reconciled.days,
@@ -299,39 +310,7 @@ async function monthRows(
     }];
   });
   const rowIds = movements.map((row) => row.id);
-  if (rowIds.length === 0) return { movements, marks: [] };
-  const storedMarks = await service
-    .from("mp_settlement_matches")
-    .select("settlement_row_id, kind, court_slot_id, seat_index, pack_id, order_id")
-    .eq("club_id", clubId)
-    .in("settlement_row_id", rowIds);
-  if (storedMarks.error && (storedMarks.error.code === "42703" || /order_id/i.test(storedMarks.error.message ?? ""))) {
-    const fallback = await service
-      .from("mp_settlement_matches")
-      .select("settlement_row_id, kind, court_slot_id, seat_index, pack_id")
-      .eq("club_id", clubId)
-      .in("settlement_row_id", rowIds);
-    if (fallback.error) return { error: NextResponse.json({ error: fallback.error.message }, { status: 500 }) };
-    return {
-      movements,
-      marks: (fallback.data ?? []).map((mark) => ({
-        rowId: Number(mark.settlement_row_id),
-        kind: mark.kind as SettlementMarkInput["kind"],
-        courtSlotId: mark.court_slot_id == null ? null : Number(mark.court_slot_id),
-        seatIndex: mark.seat_index == null ? null : Number(mark.seat_index),
-        packId: mark.pack_id == null ? null : Number(mark.pack_id),
-        orderId: null,
-      })),
-    };
-  }
-  if (storedMarks.error) return { error: NextResponse.json({ error: storedMarks.error.message }, { status: 500 }) };
-  const marks = (storedMarks.data ?? []).map((mark) => ({
-    rowId: Number(mark.settlement_row_id),
-    kind: mark.kind as SettlementMarkInput["kind"],
-    courtSlotId: mark.court_slot_id == null ? null : Number(mark.court_slot_id),
-    seatIndex: mark.seat_index == null ? null : Number(mark.seat_index),
-    packId: mark.pack_id == null ? null : Number(mark.pack_id),
-    orderId: mark.order_id == null ? null : Number(mark.order_id),
-  }));
+  const { marks, error } = await loadSettlementMarks(service, clubId, rowIds);
+  if (error) return { error: NextResponse.json({ error: error.message }, { status: 500 }) };
   return { movements, marks };
 }

@@ -14,7 +14,7 @@ const LISTS = [
   { scope: "TOURNAMENT", label: "Torneos" },
 ] as const;
 
-type Method = { id: number; name: string; scope: string; is_active: boolean; is_mercadopago?: boolean };
+type Method = { id: number; name: string; scope: string; is_active: boolean; is_mercadopago?: boolean; settlement_method_id?: number | null };
 
 function acceptsMercadoPago(scope: string) {
   return scope === "COURT" || scope === "BAR" || scope === "BOTH";
@@ -78,6 +78,24 @@ export function ClubPaymentLists({ canWrite }: { canWrite: boolean }) {
     onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo actualizar"),
   });
 
+  const linkAccount = useMutation({
+    mutationFn: async ({ id, accountId }: { id: number; accountId: number | null }) => {
+      const response = await fetch(`/api/club/payment-methods/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ settlement_method_id: accountId }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.error ?? "No se pudo actualizar");
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["club-payment-methods"] }),
+    onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo actualizar"),
+  });
+
+  const accounts = (methods.data ?? []).filter(
+    (method) => method.is_mercadopago === true && (method.scope === "COURT" || method.scope === "BOTH"),
+  );
+
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       {LISTS.map((list) => {
@@ -109,6 +127,24 @@ export function ClubPaymentLists({ canWrite }: { canWrite: boolean }) {
                       disabled={!canWrite || mercadoPago.isPending}
                       onCheckedChange={(checked) => mercadoPago.mutate({ id: method.id, is_mercadopago: checked })}
                     />
+                  </label>
+                ) : null}
+                {(list.scope === "CLASSES" || list.scope === "TOURNAMENT") && accounts.length > 0 ? (
+                  <label className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    Entra en Mercado Pago
+                    <select
+                      className="h-8 max-w-[60%] rounded-md border border-input bg-transparent px-2 text-xs"
+                      value={accounts.some((account) => account.id === method.settlement_method_id) ? String(method.settlement_method_id) : ""}
+                      disabled={!canWrite || linkAccount.isPending}
+                      onChange={(event) =>
+                        linkAccount.mutate({ id: method.id, accountId: event.target.value ? Number(event.target.value) : null })
+                      }
+                    >
+                      <option value="">No</option>
+                      {accounts.map((account) => (
+                        <option key={account.id} value={account.id}>{account.name}</option>
+                      ))}
+                    </select>
                   </label>
                 ) : null}
               </div>

@@ -9,10 +9,13 @@ import { createRepositories } from "@/lib/repository-factory";
 import { createServiceClient } from "@/lib/supabase/service";
 import { courtTariffCents } from "@/lib/court-balance";
 import { courtMethodsForBalance, isCourtPaymentScope } from "@/lib/finance/payment-credentials";
+import { loadClassTournamentCharges } from "@/lib/finance/class-tournament-charges";
+import { loadSettlementMarks } from "@/lib/finance/settlement-marks";
 import {
   chargeFromSeat,
   chargeKey,
   crossSettlements,
+  expectedBySource,
   type ExpectedCharge,
   type SettlementMarkInput,
   type SettlementMovement,
@@ -24,7 +27,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MATCH_SCRIPT = "scripts/add-mp-settlement-matches.sql";
 const ROWS_SCRIPT = "scripts/add-mp-settlement-rows.sql";
 const FLAG_SCRIPT = "scripts/add-payment-method-mercadopago.sql";
-const MARK_KINDS = new Set(["court_seat", "pack", "yield", "withdrawal", "ignored"]);
+const MARK_KINDS = new Set(["court_seat", "pack", "class_charge", "tournament_payment", "yield", "withdrawal", "ignored"]);
 
 function missingTable(error: { code?: string; message?: string } | null, name: string): boolean {
   if (!error) return false;
@@ -138,6 +141,9 @@ async function dayContext(userId: string, date: string) {
     });
   }
 
+  const extra = await loadClassTournamentCharges(service, club, date, date);
+  charges.push(...extra.charges);
+
   const usedIds = new Set(charges.map((charge) => charge.paymentMethodId));
   const visible = courtMethodsForBalance(listed, usedIds)
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
@@ -182,49 +188,11 @@ async function dayContext(userId: string, date: string) {
   }
 
   const rowIds = movements.map((row) => row.id);
-  let marks: SettlementMarkInput[] = [];
-  if (rowIds.length > 0) {
-    const storedMarks = await service
-      .from("mp_settlement_matches")
-      .select("settlement_row_id, kind, court_slot_id, seat_index, pack_id, order_id")
-      .eq("club_id", clubId)
-      .in("settlement_row_id", rowIds);
-    if (missingTable(storedMarks.error, "mp_settlement_matches")) {
-      return { error: NextResponse.json({ error: `Falta aplicar ${MATCH_SCRIPT}` }, { status: 503 }) };
-    }
-    if (storedMarks.error && (storedMarks.error.code === "42703" || /order_id/i.test(storedMarks.error.message ?? ""))) {
-      const fallback = await service
-        .from("mp_settlement_matches")
-        .select("settlement_row_id, kind, court_slot_id, seat_index, pack_id")
-        .eq("club_id", clubId)
-        .in("settlement_row_id", rowIds);
-      if (missingTable(fallback.error, "mp_settlement_matches")) {
-        return { error: NextResponse.json({ error: `Falta aplicar ${MATCH_SCRIPT}` }, { status: 503 }) };
-      }
-      if (fallback.error) return { error: NextResponse.json({ error: fallback.error.message }, { status: 500 }) };
-      marks = (fallback.data ?? []).map((mark) => ({
-        rowId: Number(mark.settlement_row_id),
-        kind: mark.kind as SettlementMarkInput["kind"],
-        courtSlotId: mark.court_slot_id == null ? null : Number(mark.court_slot_id),
-        seatIndex: mark.seat_index == null ? null : Number(mark.seat_index),
-        packId: mark.pack_id == null ? null : Number(mark.pack_id),
-        orderId: null,
-      }));
-    } else {
-    if (missingTable(storedMarks.error, "mp_settlement_matches")) {
-      return { error: NextResponse.json({ error: `Falta aplicar ${MATCH_SCRIPT}` }, { status: 503 }) };
-    }
-    if (storedMarks.error) return { error: NextResponse.json({ error: storedMarks.error.message }, { status: 500 }) };
-    marks = (storedMarks.data ?? []).map((mark) => ({
-      rowId: Number(mark.settlement_row_id),
-      kind: mark.kind as SettlementMarkInput["kind"],
-      courtSlotId: mark.court_slot_id == null ? null : Number(mark.court_slot_id),
-      seatIndex: mark.seat_index == null ? null : Number(mark.seat_index),
-      packId: mark.pack_id == null ? null : Number(mark.pack_id),
-      orderId: mark.order_id == null ? null : Number(mark.order_id),
-    }));
-    }
+  const { marks, error: marksError } = await loadSettlementMarks(service, clubId, rowIds);
+  if (missingTable(marksError, "mp_settlement_matches")) {
+    return { error: NextResponse.json({ error: `Falta aplicar ${MATCH_SCRIPT}` }, { status: 503 }) };
   }
+  if (marksError) return { error: NextResponse.json({ error: marksError.message }, { status: 500 }) };
 
   const methodsOut = crossSettlements({
     paymentMethodIds: visibleIds,
@@ -236,6 +204,7 @@ async function dayContext(userId: string, date: string) {
     paymentMethodName: names.get(method.paymentMethodId) ?? `Método #${method.paymentMethodId}`,
     missingTariff: missingTariff.get(method.paymentMethodId) ?? 0,
     reconciles: reconciles.has(method.paymentMethodId),
+    sources: expectedBySource(charges.filter((charge) => charge.paymentMethodId === method.paymentMethodId)),
   }));
 
   return { service, clubId, timezone: club.timezone, methods: methodsOut, charges, movements, marks };
@@ -262,7 +231,7 @@ export async function PUT(request: Request) {
     const body = (await request.json().catch(() => null)) as {
       date?: unknown;
       rowId?: unknown;
-      mark?: { kind?: unknown; courtSlotId?: unknown; seatIndex?: unknown; packId?: unknown } | null;
+      mark?: { kind?: unknown; courtSlotId?: unknown; seatIndex?: unknown; packId?: unknown; classChargeId?: unknown; tournamentPaymentId?: unknown } | null;
     } | null;
     const date = String(body?.date ?? "");
     const rowId = Number(body?.rowId);
@@ -298,8 +267,10 @@ export async function PUT(request: Request) {
       seatIndex: kind === "court_seat" ? Number(body.mark.seatIndex) : null,
       packId: kind === "pack" ? Number(body.mark.packId) : null,
       orderId: null,
+      classChargeId: kind === "class_charge" ? Number(body.mark.classChargeId) : null,
+      tournamentPaymentId: kind === "tournament_payment" ? Number(body.mark.tournamentPaymentId) : null,
     };
-    if (kind === "court_seat" || kind === "pack") {
+    if (mark.kind !== "yield" && mark.kind !== "withdrawal" && mark.kind !== "ignored") {
       const preview = crossSettlements({
         paymentMethodIds: [movement.paymentMethodId],
         charges: day.charges,
@@ -307,11 +278,9 @@ export async function PUT(request: Request) {
         marks: day.marks.filter((item) => item.rowId !== rowId),
       });
       const line = preview[0]?.rows.find((row) => row.id === rowId);
-      const key = mark.kind === "pack"
-        ? chargeKey({ kind: "pack", courtSlotId: null, seatIndex: null, packId: mark.packId })
-        : chargeKey({ kind: "court_seat", courtSlotId: mark.courtSlotId, seatIndex: mark.seatIndex, packId: null });
+      const key = chargeKey({ ...mark, kind: mark.kind });
       if (!line?.candidates.some((candidate) => candidate.key === key)) {
-        return NextResponse.json({ error: "Ese turno no coincide con el monto, o ya está marcado." }, { status: 400 });
+        return NextResponse.json({ error: "Ese cobro no coincide con el monto, o ya está marcado." }, { status: 400 });
       }
     }
 
@@ -322,6 +291,8 @@ export async function PUT(request: Request) {
       court_slot_id: mark.courtSlotId,
       seat_index: mark.seatIndex,
       pack_id: mark.packId,
+      ...(mark.classChargeId != null ? { class_charge_id: mark.classChargeId } : {}),
+      ...(mark.tournamentPaymentId != null ? { tournament_payment_id: mark.tournamentPaymentId } : {}),
       user_uid: auth.userId,
       updated_at: new Date().toISOString(),
     }, { onConflict: "settlement_row_id" });

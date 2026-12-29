@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { usePermissions } from "@/components/permissions-provider";
-import { reconciliationTone, type ReconciliationTone } from "@/lib/finance/settlement-match";
+import { ExpectedSources } from "@/components/court-balance/ExpectedSources";
+import { reconciliationTone, type ExpectedBySource, type ReconciliationTone } from "@/lib/finance/settlement-match";
 import { cn } from "@/lib/utils";
 
 const GREEN = "border-emerald-400 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-100";
@@ -34,7 +35,7 @@ export const TONE_TEXT: Record<ReconciliationTone, string> = {
 
 type ChargeOption = {
   key: string;
-  kind: "court_seat" | "pack" | "order";
+  kind: "court_seat" | "pack" | "order" | "class_charge" | "tournament_payment";
   courtSlotId: number | null;
   seatIndex: number | null;
   packId: number | null;
@@ -54,7 +55,7 @@ type MatchRow = {
   suggestion: ChargeOption | null;
   matched: ChargeOption | null;
   candidates: ChargeOption[];
-  mark: { kind: string; courtSlotId: number | null; seatIndex: number | null; packId: number | null; orderId: number | null } | null;
+  mark: { kind: string; courtSlotId: number | null; seatIndex: number | null; packId: number | null; orderId: number | null; classChargeId?: number | null; tournamentPaymentId?: number | null } | null;
 };
 
 type MatchMethod = {
@@ -67,6 +68,7 @@ type MatchMethod = {
   refundCents: number;
   missingTariff: number;
   reconciles?: boolean;
+  sources?: ExpectedBySource;
   rows: MatchRow[];
 };
 
@@ -102,10 +104,12 @@ function optionValue(row: MatchRow): string {
   if (row.mark.kind === "court_seat") return `seat:${row.mark.courtSlotId}:${row.mark.seatIndex}`;
   if (row.mark.kind === "pack") return `pack:${row.mark.packId}`;
   if (row.mark.kind === "order") return `order:${row.mark.orderId}`;
+  if (row.mark.kind === "class_charge") return `class:${row.mark.classChargeId}`;
+  if (row.mark.kind === "tournament_payment") return `tournament:${row.mark.tournamentPaymentId}`;
   return row.mark.kind;
 }
 
-function markFromValue(value: string): { kind: string; courtSlotId?: number; seatIndex?: number; packId?: number; orderId?: number } | null {
+function markFromValue(value: string): { kind: string; courtSlotId?: number; seatIndex?: number; packId?: number; orderId?: number; classChargeId?: number; tournamentPaymentId?: number } | null {
   if (!value) return null;
   if (value.startsWith("seat:")) {
     const [, slotId, seatIndex] = value.split(":");
@@ -113,6 +117,8 @@ function markFromValue(value: string): { kind: string; courtSlotId?: number; sea
   }
   if (value.startsWith("pack:")) return { kind: "pack", packId: Number(value.slice(5)) };
   if (value.startsWith("order:")) return { kind: "order", orderId: Number(value.slice(6)) };
+  if (value.startsWith("class:")) return { kind: "class_charge", classChargeId: Number(value.slice(6)) };
+  if (value.startsWith("tournament:")) return { kind: "tournament_payment", tournamentPaymentId: Number(value.slice(11)) };
   return { kind: value };
 }
 
@@ -194,7 +200,7 @@ export function SettlementMatch({
   endpoint = "/api/court-balance/settlement-match",
   queryKey = "settlement-match",
   writePermission = "finance.manage",
-  description = "Lo registrado en turnos y packs, contra lo que entró en Mercado Pago.",
+  description = "Lo registrado en turnos, packs, clases y torneos, contra lo que entró en Mercado Pago.",
   emptyMethods = "No hay medios de pago de cancha.",
   expenseNote = "Movimientos del día en los que salió plata. No entran en lo cobrado de canchas.",
 }: {
@@ -285,6 +291,7 @@ export function SettlementMatch({
               <div>
                 <p className="text-xs text-muted-foreground">Registrado</p>
                 <p className="text-lg font-semibold">{pesos(method.expectedCents)}</p>
+                <ExpectedSources sources={method.sources} />
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Entró en la cuenta</p>

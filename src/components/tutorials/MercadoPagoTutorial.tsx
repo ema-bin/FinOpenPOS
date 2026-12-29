@@ -43,6 +43,11 @@ export function MercadoPagoTutorial() {
             Si ese medio todavía no existe, crealo primero con <strong>Agregar</strong> y después activá el
             interruptor.
           </li>
+          <li>
+            Si también cobrás clases o torneos por Mercado Pago, en las listas <strong>Clases</strong> y{" "}
+            <strong>Torneos</strong> elegí en <strong>Entra en Mercado Pago</strong> la cuenta de Canchas que
+            recibe cada medio. Así las cuotas y las inscripciones se suman a lo que debía entrar.
+          </li>
         </ol>
         <p>
           Sin este paso, el medio nunca aparece en la tarjeta de Mercado Pago del paso 3: es la señal que usa

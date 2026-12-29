@@ -29,6 +29,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Loader2Icon, SaveIcon } from "lucide-react";
 import { toast } from "sonner";
+import { TournamentPrizeCard } from "./TournamentPrizeCard";
 import { tournamentsService, paymentMethodsService } from "@/services";
 import type { TournamentDTO, TournamentRegistrationPaymentDTO } from "@/models/dto/tournament";
 
@@ -331,6 +332,8 @@ export default function PaymentsTab({
                 <div className="text-2xl font-bold text-red-600">${(totalExpected - totalPaid).toFixed(2)}</div>
               </div>
             </div>
+
+            <TournamentPrizeCard tournamentId={tournament.id} totalPaid={totalPaid} />
 
             {/* Recaudación por medio de pago */}
             {revenueByPaymentMethod.length > 0 && (
