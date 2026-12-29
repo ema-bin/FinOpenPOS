@@ -44,9 +44,11 @@ export function MercadoPagoTutorial() {
             interruptor.
           </li>
           <li>
-            Si también cobrás clases o torneos por Mercado Pago, en las listas <strong>Clases</strong> y{" "}
-            <strong>Torneos</strong> elegí en <strong>Entra en Mercado Pago</strong> la cuenta de Canchas que
-            recibe cada medio. Así las cuotas y las inscripciones se suman a lo que debía entrar.
+            Si también cobrás clases o torneos, en las listas <strong>Clases</strong> y{" "}
+            <strong>Torneos</strong> fijate en <strong>Entra en (Balance)</strong> a qué medio de Canchas entra
+            cada medio. Si se llama igual que uno de Canchas (por ejemplo, <strong>EFECTIVO</strong>), entra ahí
+            solo, sin tocar nada. Si tiene otro nombre, elegí la cuenta que recibe esos cobros. Así las cuotas y
+            las inscripciones se suman a lo que debía entrar.
           </li>
         </ol>
         <p>

@@ -219,6 +219,7 @@ export async function GET(request: Request) {
     }
 
     const totalPrizeCents = extra.prizes.reduce((total, prize) => total + prize.prizeCents, 0);
+    const manualExpenses = await loadManualExpenses(service, clubId, bounds.start, bounds.end, names);
 
     return NextResponse.json({
       month,
@@ -245,12 +246,14 @@ export async function GET(request: Request) {
           sources: methodPrizes > 0 ? { ...sources, prizesCents: methodPrizes } : sources,
         };
       }),
+      paymentMethods: visible.map((method) => ({ id: method.id, name: method.name })),
       days: reconciled.days,
       timezone: club.timezone,
       expenses: monthExpenses(rows.movements).map((expense) => ({
         ...expense,
         paymentMethodName: names.get(expense.paymentMethodId) ?? "Medio",
       })),
+      manualExpenses,
       occupancy,
     });
   } catch (error) {
@@ -286,7 +289,7 @@ async function monthRows(
   const end = businessDayRange(endDate, clock).end;
   const stored = await service
     .from("mp_settlement_rows")
-    .select("id, payment_method_id, source_id, transaction_type, payment_method_type, business_unit, sub_unit, transaction_amount, transaction_date")
+    .select("*")
     .eq("club_id", clubId)
     .in("payment_method_id", paymentMethodIds)
     .gte("transaction_date", start.toISOString())
@@ -310,6 +313,9 @@ async function monthRows(
       subUnit: row.sub_unit == null ? null : String(row.sub_unit),
       amountCents,
       at,
+      description: row.description == null ? null : String(row.description),
+      expenseCategory: row.expense_category === "withdrawal" ? ("withdrawal" as const) : ("expense" as const),
+      linkedPaymentMethodId: row.linked_payment_method_id == null ? null : Number(row.linked_payment_method_id),
       date: currentBusinessDate(new Date(at), clock),
     }];
   });
@@ -317,4 +323,35 @@ async function monthRows(
   const { marks, error } = await loadSettlementMarks(service, clubId, rowIds);
   if (error) return { error: NextResponse.json({ error: error.message }, { status: 500 }) };
   return { movements, marks };
+}
+
+async function loadManualExpenses(
+  service: ReturnType<typeof createServiceClient>,
+  clubId: number,
+  startDate: string,
+  endDate: string,
+  names: Map<number, string>,
+) {
+  const res = await service
+    .from("court_manual_expenses")
+    .select("id, expense_date, payment_method_id, category, amount_cents, description")
+    .eq("club_id", clubId)
+    .gte("expense_date", startDate)
+    .lte("expense_date", endDate)
+    .order("expense_date", { ascending: true })
+    .order("id", { ascending: true });
+  if (missingTable(res.error, "court_manual_expenses")) return [];
+  if (res.error) throw new Error(res.error.message);
+  return (res.data ?? []).map((row) => {
+    const paymentMethodId = Number(row.payment_method_id);
+    return {
+      id: Number(row.id),
+      expenseDate: String(row.expense_date),
+      paymentMethodId,
+      paymentMethodName: names.get(paymentMethodId) ?? "Medio",
+      category: row.category === "withdrawal" ? ("withdrawal" as const) : ("expense" as const),
+      amountCents: -Number(row.amount_cents),
+      description: row.description == null ? null : String(row.description),
+    };
+  });
 }

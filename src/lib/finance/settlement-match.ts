@@ -16,6 +16,8 @@ export type ExpectedCharge = {
   label: string;
 };
 
+export type ExpenseCategory = "expense" | "withdrawal";
+
 export type SettlementMovement = {
   id: number;
   paymentMethodId: number;
@@ -26,6 +28,9 @@ export type SettlementMovement = {
   subUnit: string | null;
   amountCents: number;
   at: string | null;
+  description?: string | null;
+  expenseCategory?: ExpenseCategory;
+  linkedPaymentMethodId?: number | null;
 };
 
 export type SettlementMarkInput = {
@@ -45,6 +50,9 @@ export type SettlementCrossRow = {
   sourceId: string | null;
   at: string | null;
   amountCents: number;
+  description?: string | null;
+  expenseCategory?: ExpenseCategory;
+  linkedPaymentMethodId?: number | null;
   kind: SettlementKind;
   effectiveKind: SettlementKind | "ignored";
   mark: SettlementMarkInput | null;
@@ -156,6 +164,9 @@ export type MonthExpense = {
   at: string | null;
   amountCents: number;
   kind: SettlementKind;
+  description?: string | null;
+  expenseCategory?: ExpenseCategory;
+  linkedPaymentMethodId?: number | null;
 };
 
 /** Todo monto negativo del mes. Sigue guardado y no entra en lo cobrado de canchas. */
@@ -169,6 +180,9 @@ export function monthExpenses(rows: SettlementMovement[]): MonthExpense[] {
       at: row.at,
       amountCents: row.amountCents,
       kind: settlementKind(row),
+      description: row.description ?? null,
+      expenseCategory: row.expenseCategory ?? "expense",
+      linkedPaymentMethodId: row.linkedPaymentMethodId ?? null,
     }))
     .sort((a, b) => (a.at ?? "").localeCompare(b.at ?? "") || a.id - b.id);
 }
@@ -239,16 +253,18 @@ function markKey(mark: SettlementMarkInput): string | null {
 
 export type ExpectedBySource = {
   courtsCents: number;
+  packsCents: number;
   classesCents: number;
   tournamentsCents: number;
   prizesCents?: number;
 };
 
-/** Separa lo que debía entrar en canchas (turnos y packs), clases y torneos. */
+/** Separa lo que debía entrar por turnos, packs, clases y torneos. */
 export function expectedBySource(charges: Array<Pick<ExpectedCharge, "kind" | "amountCents">>): ExpectedBySource {
-  const total: ExpectedBySource = { courtsCents: 0, classesCents: 0, tournamentsCents: 0 };
+  const total: ExpectedBySource = { courtsCents: 0, packsCents: 0, classesCents: 0, tournamentsCents: 0 };
   for (const charge of charges) {
-    if (charge.kind === "class_charge") total.classesCents += charge.amountCents;
+    if (charge.kind === "pack") total.packsCents += charge.amountCents;
+    else if (charge.kind === "class_charge") total.classesCents += charge.amountCents;
     else if (charge.kind === "tournament_payment") total.tournamentsCents += charge.amountCents;
     else total.courtsCents += charge.amountCents;
   }
@@ -313,6 +329,9 @@ export function crossSettlements(input: {
         sourceId: row.sourceId,
         at: row.at,
         amountCents: row.amountCents,
+        description: row.description ?? null,
+        expenseCategory: row.expenseCategory ?? "expense",
+        linkedPaymentMethodId: row.linkedPaymentMethodId ?? null,
         kind,
         effectiveKind: effect,
         mark,

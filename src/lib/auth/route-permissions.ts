@@ -255,6 +255,12 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
     PUT: write("finance.manage"),
   },
   "/api/court-balance/month": { GET: read("finance.manage") },
+  "/api/court-balance/expense-note": { PATCH: write("finance.manage", "closures.daily") },
+  "/api/court-balance/manual-expenses": {
+    POST: write("finance.manage"),
+    PATCH: write("finance.manage"),
+    DELETE: write("finance.manage"),
+  },
   "/api/court-slots/pricing": { GET: read("courts.operate", "courts.pricing") },
   "/api/court-slots/pricing/[courtId]": { PUT: write("courts.pricing") },
   "/api/court-slot-day-notes": crud("courts.operate"),

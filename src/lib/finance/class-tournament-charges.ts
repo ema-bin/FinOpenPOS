@@ -41,16 +41,34 @@ export function missingSchema(error: DbError | null): boolean {
   return error != null && ["42703", "42P01", "PGRST200", "PGRST204", "PGRST205"].includes(error.code ?? "");
 }
 
-/** Cuenta de Mercado Pago donde entra cada medio. Los que no están en el mapa no se concilian. */
+function normalizedMethodName(name: string | null | undefined): string {
+  return (name ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/**
+ * Medio de canchas donde entra cada medio de clases o torneos: el vinculado a mano,
+ * o el de canchas que se llama igual (el mismo medio cargado en las dos listas).
+ * Los que no están en el mapa no se suman al balance.
+ */
 export function settlementAccounts(methods: AccountMethod[]): Map<number, number> {
-  const accounts = new Set(
-    methods.filter((method) => method.is_mercadopago && isCourtPaymentScope(method.scope)).map((method) => method.id),
-  );
+  const courtMethods = methods.filter((method) => isCourtPaymentScope(method.scope));
+  const courtIds = new Set(courtMethods.map((method) => method.id));
+  const byName = new Map<string, AccountMethod>();
+  for (const court of [...courtMethods].sort(
+    (a, b) => Number(b.scope === "COURT") - Number(a.scope === "COURT") || a.id - b.id,
+  )) {
+    const key = normalizedMethodName(court.name);
+    if (key && !byName.has(key)) byName.set(key, court);
+  }
   const result = new Map<number, number>();
   for (const method of methods) {
-    if (accounts.has(method.id)) result.set(method.id, method.id);
-    else if (method.settlement_method_id != null && accounts.has(method.settlement_method_id)) {
+    if (courtIds.has(method.id)) {
+      result.set(method.id, method.id);
+    } else if (method.settlement_method_id != null && courtIds.has(method.settlement_method_id)) {
       result.set(method.id, method.settlement_method_id);
+    } else {
+      const match = byName.get(normalizedMethodName(method.name));
+      if (match) result.set(method.id, match.id);
     }
   }
   return result;
@@ -110,7 +128,7 @@ type RegistrationRow = {
   tournament: TournamentRow | TournamentRow[] | null;
 };
 
-/** Cuotas de clases e inscripciones pagadas entre dos días, en la cuenta de Mercado Pago donde entran. */
+/** Cuotas de clases (por fecha de pago) e inscripciones de torneos (en la fecha del último partido del torneo). */
 export async function loadClassTournamentCharges(
   service: SupabaseClient,
   club: ClubSchedule,
@@ -121,7 +139,7 @@ export async function loadClassTournamentCharges(
   const from = businessDayRange(startDate, clock).start.toISOString();
   const to = businessDayRange(endDate, clock).end.toISOString();
 
-  const [methods, settings, classes, registrations, categories] = await Promise.all([
+  const [methods, settings, classes, matches, categories] = await Promise.all([
     service
       .from("payment_methods")
       .select("id, name, scope, is_mercadopago, settlement_method_id")
@@ -135,28 +153,64 @@ export async function loadClassTournamentCharges(
       .gte("paid_at", from)
       .lt("paid_at", to),
     service
-      .from("tournament_registration_payments")
-      .select(`
-        id, payment_method_id, is_registration_free, apply_registration_discount, paid_at,
-        team:tournament_team_id(is_substitute),
-        player:player_id(first_name, last_name, category_id, female_category_id),
-        tournament:tournament_id(
-          id, name, status, registration_fee, is_puntuable, is_category_specific,
-          is_suma_13_damas, category_id, prize_percent
-        )
-      `)
+      .from("tournament_matches")
+      .select("tournament_id, match_date")
       .eq("club_id", club.id)
-      .eq("has_paid", true)
-      .gte("paid_at", from)
-      .lt("paid_at", to),
+      .gte("match_date", startDate)
+      .lte("match_date", endDate),
     service.from("categories").select("id, type, display_order"),
   ]);
-  for (const result of [methods, settings, classes, registrations, categories]) {
+  for (const result of [methods, settings, classes, matches, categories]) {
     if (missingSchema(result.error)) {
       return { charges: [], prizes: [], cashPaymentMethodId: null, pendingScript: CLASSES_TOURNAMENTS_SCRIPT };
     }
     if (result.error) throw new Error(result.error.message);
   }
+
+  // Los que jugaron en el período y siguen después van en una fecha posterior.
+  const playedIds = Array.from(new Set((matches.data ?? []).map((row) => Number(row.tournament_id))));
+  const later = playedIds.length > 0
+    ? await service
+        .from("tournament_matches")
+        .select("tournament_id, match_date")
+        .eq("club_id", club.id)
+        .in("tournament_id", playedIds)
+        .gt("match_date", endDate)
+    : { data: [], error: null };
+  if (later.error) throw new Error(later.error.message);
+
+  const lastMatchByTournament = new Map<number, string>();
+  for (const row of [...(matches.data ?? []), ...(later.data ?? [])]) {
+    const tournamentId = Number(row.tournament_id);
+    const matchDate = row.match_date ? String(row.match_date).slice(0, 10) : "";
+    if (!tournamentId || !matchDate) continue;
+    const prev = lastMatchByTournament.get(tournamentId);
+    if (!prev || matchDate > prev) lastMatchByTournament.set(tournamentId, matchDate);
+  }
+  const tournamentIds = Array.from(lastMatchByTournament.entries())
+    .filter(([, lastDate]) => lastDate >= startDate && lastDate <= endDate)
+    .map(([tournamentId]) => tournamentId);
+
+  const registrations = tournamentIds.length > 0
+    ? await service
+        .from("tournament_registration_payments")
+        .select(`
+          id, payment_method_id, is_registration_free, apply_registration_discount, paid_at,
+          team:tournament_team_id(is_substitute),
+          player:player_id(first_name, last_name, category_id, female_category_id),
+          tournament:tournament_id(
+            id, name, status, registration_fee, is_puntuable, is_category_specific,
+            is_suma_13_damas, category_id, prize_percent
+          )
+        `)
+        .eq("club_id", club.id)
+        .eq("has_paid", true)
+        .in("tournament_id", tournamentIds)
+    : { data: [], error: null };
+  if (missingSchema(registrations.error)) {
+    return { charges: [], prizes: [], cashPaymentMethodId: null, pendingScript: CLASSES_TOURNAMENTS_SCRIPT };
+  }
+  if (registrations.error) throw new Error(registrations.error.message);
 
   const methodRows: AccountMethod[] = (methods.data ?? []).map((row) => ({
     id: Number(row.id),
@@ -167,7 +221,6 @@ export async function loadClassTournamentCharges(
   }));
   const accountOf = settlementAccounts(methodRows);
   const courtCash = methodRows.find((method) => isCourtPaymentScope(method.scope) && isCashMethod(method)) ?? null;
-  const cashMethodIds = new Set(methodRows.filter(isCashMethod).map((method) => method.id));
   const dateOf = (paidAt: string) => currentBusinessDate(utcInstant(paidAt), clock);
   const charges: ClassTournamentCharges["charges"] = [];
 
@@ -230,7 +283,7 @@ export async function loadClassTournamentCharges(
     }
 
     const methodId = Number(row.payment_method_id);
-    const account = accountOf.get(methodId) ?? (courtCash && cashMethodIds.has(methodId) ? courtCash.id : undefined);
+    const account = accountOf.get(methodId);
     if (account == null) continue;
     const tournamentPaymentId = Number(row.id);
     charges.push({
@@ -244,7 +297,7 @@ export async function loadClassTournamentCharges(
       orderId: null,
       tournamentPaymentId,
       label: `${tournament.name} · ${nameOf(player)}`,
-      date: dateOf(row.paid_at),
+      date: lastMatchByTournament.get(tournament.id) ?? dateOf(row.paid_at),
     });
   }
 

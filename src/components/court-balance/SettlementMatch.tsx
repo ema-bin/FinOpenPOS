@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { usePermissions } from "@/components/permissions-provider";
 import { ExpectedSources } from "@/components/court-balance/ExpectedSources";
-import { reconciliationTone, type ExpectedBySource, type ReconciliationTone } from "@/lib/finance/settlement-match";
+import { ExpensesSection, type ManualExpenseRow, type PaymentMethodOption } from "@/components/court-balance/ExpensesSection";
+import { reconciliationTone, type ExpectedBySource, type ExpenseCategory, type ReconciliationTone } from "@/lib/finance/settlement-match";
 import { cn } from "@/lib/utils";
 
 const GREEN = "border-emerald-400 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-100";
@@ -49,6 +50,9 @@ type MatchRow = {
   sourceId: string | null;
   at: string | null;
   amountCents: number;
+  description?: string | null;
+  expenseCategory?: ExpenseCategory;
+  linkedPaymentMethodId?: number | null;
   kind: "collection" | "yield" | "withdrawal" | "refund";
   effectiveKind: "collection" | "yield" | "withdrawal" | "refund" | "ignored";
   ambiguous: boolean;
@@ -72,7 +76,12 @@ type MatchMethod = {
   rows: MatchRow[];
 };
 
-type MatchResponse = { timezone: string; methods: MatchMethod[] };
+type MatchResponse = {
+  timezone: string;
+  methods: MatchMethod[];
+  paymentMethods?: PaymentMethodOption[];
+  manualExpenses?: ManualExpenseRow[];
+};
 
 function pesos(cents: number) {
   return (cents / 100).toLocaleString("es-AR", { style: "currency", currency: "ARS" });
@@ -244,7 +253,7 @@ export function SettlementMatch({
   const data = match.data;
   const [openId, setOpenId] = useState<number | null>(null);
   const expenses = data ? expenseRows(data.methods) : [];
-  const expenseCents = expenses.reduce((total, expense) => total + expense.amountCents, 0);
+  const allowManualExpenses = endpoint === "/api/court-balance/settlement-match";
 
   return (
     <>
@@ -371,56 +380,18 @@ export function SettlementMatch({
       })}
     </section>
     {data && (
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold">Gastos</h2>
-        <p className="text-xs text-muted-foreground">
-          {expenseNote}
-        </p>
-        <div className="rounded-lg border p-3">
-          <p className="text-xs text-muted-foreground">Total</p>
-          <p className="text-lg font-semibold">{pesos(expenseCents)}</p>
-        </div>
-        {expenses.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No hay gastos en el día.</p>
-        ) : (
-          <>
-            <div className="space-y-2 md:hidden">
-              {expenses.map((expense) => (
-                <div key={expense.id} className="space-y-1 rounded-lg border p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm whitespace-nowrap">{whenOf(expense.at, data.timezone)}</p>
-                    <p className="text-sm font-semibold">{pesos(expense.amountCents)}</p>
-                  </div>
-                  <p className="text-sm">{expense.paymentMethodName}</p>
-                  <p className="text-xs text-muted-foreground">{expense.sourceId ?? "Sin operación"}</p>
-                </div>
-              ))}
-            </div>
-            <div className="hidden rounded-lg border md:block">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Fecha</TableHead>
-                    <TableHead>Operación</TableHead>
-                    <TableHead>Medio</TableHead>
-                    <TableHead className="text-right">Monto</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {expenses.map((expense) => (
-                    <TableRow key={expense.id}>
-                      <TableCell className="whitespace-nowrap">{whenOf(expense.at, data.timezone)}</TableCell>
-                      <TableCell>{expense.sourceId ?? "Sin operación"}</TableCell>
-                      <TableCell>{expense.paymentMethodName}</TableCell>
-                      <TableCell className="text-right">{pesos(expense.amountCents)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </>
-        )}
-      </section>
+      <ExpensesSection
+        mpExpenses={expenses}
+        manualExpenses={data.manualExpenses ?? []}
+        paymentMethods={data.paymentMethods ?? []}
+        timeZone={data.timezone}
+        canWrite={canWrite}
+        invalidateKey={[queryKey, date]}
+        note={expenseNote}
+        emptyText="No hay gastos ni retiros en el día."
+        allowManualExpenses={allowManualExpenses}
+        defaultDate={date}
+      />
     )}
     </>
   );

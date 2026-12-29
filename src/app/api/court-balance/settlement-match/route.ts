@@ -161,7 +161,7 @@ async function dayContext(userId: string, date: string) {
     if (probe.error) return { error: NextResponse.json({ error: probe.error.message }, { status: 500 }) };
     const stored = await service
       .from("mp_settlement_rows")
-      .select("id, payment_method_id, source_id, transaction_type, payment_method_type, business_unit, sub_unit, transaction_amount, transaction_date")
+      .select("*")
       .eq("club_id", clubId)
       .in("payment_method_id", mpIds)
       .gte("transaction_date", start.toISOString())
@@ -183,6 +183,9 @@ async function dayContext(userId: string, date: string) {
         subUnit: row.sub_unit == null ? null : String(row.sub_unit),
         amountCents,
         at: row.transaction_date == null ? null : String(row.transaction_date),
+        description: row.description == null ? null : String(row.description),
+        expenseCategory: row.expense_category === "withdrawal" ? ("withdrawal" as const) : ("expense" as const),
+        linkedPaymentMethodId: row.linked_payment_method_id == null ? null : Number(row.linked_payment_method_id),
       }];
     });
   }
@@ -213,7 +216,41 @@ async function dayContext(userId: string, date: string) {
     };
   });
 
-  return { service, clubId, timezone: club.timezone, methods: methodsOut, charges, movements, marks };
+  const manualRes = await service
+    .from("court_manual_expenses")
+    .select("id, expense_date, payment_method_id, category, amount_cents, description")
+    .eq("club_id", clubId)
+    .eq("expense_date", date)
+    .order("id", { ascending: true });
+  const manualExpenses = missingTable(manualRes.error, "court_manual_expenses")
+    ? []
+    : (manualRes.data ?? []).map((row) => {
+        const paymentMethodId = Number(row.payment_method_id);
+        return {
+          id: Number(row.id),
+          expenseDate: String(row.expense_date),
+          paymentMethodId,
+          paymentMethodName: names.get(paymentMethodId) ?? "Medio",
+          category: row.category === "withdrawal" ? ("withdrawal" as const) : ("expense" as const),
+          amountCents: -Number(row.amount_cents),
+          description: row.description == null ? null : String(row.description),
+        };
+      });
+  if (manualRes.error && !missingTable(manualRes.error, "court_manual_expenses")) {
+    return { error: NextResponse.json({ error: manualRes.error.message }, { status: 500 }) };
+  }
+
+  return {
+    service,
+    clubId,
+    timezone: club.timezone,
+    methods: methodsOut,
+    paymentMethods: visible.map((method) => ({ id: method.id, name: method.name })),
+    manualExpenses,
+    charges,
+    movements,
+    marks,
+  };
 }
 
 export async function GET(request: Request) {
@@ -224,7 +261,12 @@ export async function GET(request: Request) {
     if (!DATE.test(date)) return NextResponse.json({ error: "La fecha no es válida." }, { status: 400 });
     const day = await dayContext(auth.userId, date);
     if ("error" in day) return day.error;
-    return NextResponse.json({ timezone: day.timezone, methods: day.methods });
+    return NextResponse.json({
+      timezone: day.timezone,
+      methods: day.methods,
+      paymentMethods: day.paymentMethods,
+      manualExpenses: day.manualExpenses,
+    });
   } catch (error) {
     return failure(error);
   }
