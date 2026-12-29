@@ -55,8 +55,8 @@ export function MercadoPagoTutorial() {
         <ol>
           <li>
             Entrá a{" "}
-            <a href="https://developers.mercadopago.com.ar" target="_blank" rel="noreferrer">
-              developers.mercadopago.com.ar
+            <a href="https://www.mercadopago.com.ar/developers" target="_blank" rel="noreferrer">
+              mercadopago.com.ar/developers
             </a>{" "}
             con la cuenta de Mercado Pago del complejo (la misma que cobra en canchas y cantina).
           </li>
