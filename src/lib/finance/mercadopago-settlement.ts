@@ -1,6 +1,22 @@
 const SEARCH_URL = "https://api.mercadopago.com/v1/account/settlement_report/search";
 const CREATE_URL = "https://api.mercadopago.com/v1/account/settlement_report";
+const CONFIG_URL = "https://api.mercadopago.com/v1/account/settlement_report/config";
 const SEARCH_PAGE = 50;
+
+const DEFAULT_REPORT_COLUMNS = [
+  "SOURCE_ID",
+  "PAYMENT_METHOD_TYPE",
+  "TRANSACTION_TYPE",
+  "TRANSACTION_AMOUNT",
+  "TRANSACTION_DATE",
+  "FEE_AMOUNT",
+  "SETTLEMENT_DATE",
+  "REAL_AMOUNT",
+  "TAXES_AMOUNT",
+  "BUSINESS_UNIT",
+  "SUB_UNIT",
+  "MONEY_RELEASE_DATE",
+] as const;
 
 export type MpSettlementReport = {
   id: string | null;
@@ -162,16 +178,13 @@ export type MpSettlementRequest = {
   fileName: string | null;
 };
 
-/** Pide un reporte manual. Mercado Pago lo arma después y recién entonces tiene file_name. */
-export async function requestSettlementReport(
+async function createDefaultSettlementConfig(
   token: string,
-  beginDate: string,
-  endDate: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<MpSettlementRequest> {
+  fetchImpl: typeof fetch,
+): Promise<void> {
   let response: Response;
   try {
-    response = await fetchImpl(CREATE_URL, {
+    response = await fetchImpl(CONFIG_URL, {
       method: "POST",
       cache: "no-store",
       headers: {
@@ -179,10 +192,50 @@ export async function requestSettlementReport(
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ begin_date: beginDate, end_date: endDate }),
+      body: JSON.stringify({
+        file_name_prefix: "settlement-report",
+        display_timezone: "GMT-03",
+        scheduled: false,
+        separator: ";",
+        columns: DEFAULT_REPORT_COLUMNS.map((key) => ({ key })),
+        frequency: { hour: 0, value: 0, type: "daily" },
+      }),
     });
   } catch (error) {
     throw fetchFailure(error, token);
+  }
+  await mpText(response, token);
+}
+
+/** Pide un reporte manual. Mercado Pago lo arma después y recién entonces tiene file_name. */
+export async function requestSettlementReport(
+  token: string,
+  beginDate: string,
+  endDate: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<MpSettlementRequest> {
+  const sendRequest = async (): Promise<Response> => {
+    try {
+      return await fetchImpl(CREATE_URL, {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ begin_date: beginDate, end_date: endDate }),
+      });
+    } catch (error) {
+      throw fetchFailure(error, token);
+    }
+  };
+
+  let response = await sendRequest();
+  if (response.status === 404) {
+    await response.body?.cancel().catch(() => undefined);
+    await createDefaultSettlementConfig(token, fetchImpl);
+    response = await sendRequest();
   }
   const body = await mpText(response, token);
   const parsed = JSON.parse(body) as unknown;

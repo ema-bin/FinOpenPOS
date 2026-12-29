@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+export function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2">
       <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -22,7 +22,11 @@ export function MercadoPagoTutorial() {
       <p className="text-sm leading-relaxed text-muted-foreground">
         Con el token de Mercado Pago guardado, PadelCentral baja todos los días las liquidaciones de tu
         cuenta y las cruza contra lo que registraste en canchas y en cantina. Así ves, por día, qué cobró
-        realmente Mercado Pago y qué quedó distinto. No hace falta cargar ningún archivo a mano.
+        realmente Mercado Pago y qué quedó distinto. No hace falta cargar ningún archivo a mano.{" "}
+        <strong className="text-foreground">
+          Este acceso se usa únicamente para pedir y descargar el reporte diario de movimientos:
+        </strong>{" "}
+        PadelCentral no mueve dinero, no hace transferencias, no emite pagos ni modifica nada en tu cuenta.
       </p>
 
       <Step n={1} title="Marcá el medio como Mercado Pago">
@@ -63,10 +67,11 @@ export function MercadoPagoTutorial() {
           <li>
             <strong>Si no tenés ninguna aplicación, creala ahora:</strong> andá a{" "}
             <strong>Tus integraciones</strong> y tocá <strong>Crear aplicación</strong>. Ponéle un nombre que
-            identifique al complejo, elegí la solución de pago <strong>Pagos online</strong> y un producto
-            (por ejemplo, <strong>Checkout Pro</strong>), aceptá la Declaración de Privacidad y los Términos y
-            condiciones, completá el “No soy un robot” y tocá <strong>Crear aplicación</strong>. Si Mercado Pago
-            te pide reautenticar tu identidad o verificar datos, completá ese paso: sin eso no deja crearla.
+            identifique al complejo, elegí la solución de pago <strong>Pagos online</strong> y el producto{" "}
+            <strong>Checkout Pro</strong>. En <strong>Otros datos → Tipo de API</strong>, dejá{" "}
+            <strong>API de Orders</strong>. Aceptá la Declaración de Privacidad y los Términos y condiciones,
+            completá el “No soy un robot” y tocá <strong>Crear aplicación</strong>. Si Mercado Pago te pide
+            reautenticar tu identidad o verificar datos, completá ese paso: sin eso no deja crearla.
             <br />
             Si ya tenés una aplicación del complejo, abrila directamente.
           </li>
@@ -178,6 +183,13 @@ export function MercadoPagoTutorial() {
           <p>
             <strong>“Traer liquidaciones” no encuentra nada.</strong> Mercado Pago todavía no armó el
             archivo. Generá primero el reporte del rango y volvé a traer pasadas unas horas.
+          </p>
+          <p>
+            <strong>“Mercado Pago respondió 404” al generar el reporte.</strong> La cuenta todavía no tenía
+            creada la configuración de reportes de liquidación. No hay que hacer nada a mano: la primera vez
+            que PadelCentral pide un reporte, crea esa configuración sola, con las columnas que usa la
+            conciliación, y vuelve a pedir el reporte. Después esperá a que Mercado Pago arme el archivo y
+            tocá <strong>Traer liquidaciones</strong>.
           </p>
           <p>
             <strong>La conciliación viene vacía pero el token está conectado.</strong> Casi seguro pegaste el

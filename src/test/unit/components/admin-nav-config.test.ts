@@ -14,12 +14,12 @@ describe("menú agrupado", () => {
   it("oculta lo que el usuario no puede leer y los grupos que quedan vacíos", () => {
     const readable = new Set<Permission>(["courts.operate", "courts.reservations"]);
     const groups = visibleNav(NAV_GROUPS, context({ canRead: (permission) => readable.has(permission) }));
-    expect(labels(groups)).toEqual(["Canchas: Turnos, Reservas", "Tutoriales: Mercado Pago"]);
+    expect(labels(groups)).toEqual(["Canchas: Turnos, Reservas", "Tutoriales: Primeros pasos, Mercado Pago"]);
   });
 
   it("los tutoriales se ven con cualquier usuario logueado, sin ningún permiso", () => {
     const groups = visibleNav(NAV_GROUPS, context({ canRead: () => false }));
-    expect(labels(groups)).toEqual(["Tutoriales: Mercado Pago"]);
+    expect(labels(groups)).toEqual(["Tutoriales: Primeros pasos, Mercado Pago"]);
   });
 
   it("un módulo apagado saca sus opciones, y Complejos es solo de la plataforma", () => {
@@ -35,14 +35,14 @@ describe("menú agrupado", () => {
       "Publicidades",
     ]);
     const platform = visibleNav(NAV_GROUPS, context({ platformScope: "full", canRead: () => false }));
-    expect(labels(platform)).toEqual(["Tutoriales: Mercado Pago", "PadelCentral: Complejos"]);
+    expect(labels(platform)).toEqual(["Tutoriales: Primeros pasos, Mercado Pago", "PadelCentral: Complejos"]);
     const whatsapp = visibleNav(NAV_GROUPS, context({ platformScope: "whatsapp", canRead: () => true }));
     expect(labels(whatsapp)).toEqual(["PadelCentral: WhatsApp"]);
   });
 
   it("el permiso de WhatsApp del complejo no abre el número central", () => {
     const groups = visibleNav(NAV_GROUPS, context({ canRead: (permission) => permission === "whatsapp.manage" }));
-    expect(labels(groups)).toEqual(["Tutoriales: Mercado Pago"]);
+    expect(labels(groups)).toEqual(["Tutoriales: Primeros pasos, Mercado Pago"]);
   });
 
   it("marca la opción más específica de la página abierta", () => {
