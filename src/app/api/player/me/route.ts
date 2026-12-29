@@ -26,8 +26,6 @@ export async function PATCH(request: Request) {
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const phone = typeof body.phone === "string" ? normalizePhone(body.phone).e164 ?? undefined : undefined;
     const account = await updatePlayerProfile(session.user.id, {
-      firstName: typeof body.firstName === "string" ? body.firstName : undefined,
-      lastName: typeof body.lastName === "string" ? body.lastName : undefined,
       city: typeof body.city === "string" ? body.city : undefined,
       province: typeof body.province === "string" ? body.province : undefined,
       phone,

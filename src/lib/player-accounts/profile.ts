@@ -47,12 +47,12 @@ export function toProfileDto(account: PlayerAccountRecord): PlayerProfileDto {
 
 export async function updatePlayerProfile(
   userId: string,
-  input: { firstName?: string; lastName?: string; city?: string; province?: string; phone?: string }
+  // El nombre y el apellido vienen del proveedor (Google/Facebook) y no se editan:
+  // son los datos contra los que se contrasta la ficha al vincular.
+  input: { city?: string; province?: string; phone?: string }
 ) {
   const service = createServiceClient();
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (input.firstName != null) patch.first_name = input.firstName.trim() || null;
-  if (input.lastName != null) patch.last_name = input.lastName.trim() || null;
   if (input.city != null) patch.city = input.city.trim() || null;
   if (input.province != null) patch.province = input.province.trim() || null;
   if (input.phone != null) {

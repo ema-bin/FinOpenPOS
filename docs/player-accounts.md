@@ -94,6 +94,7 @@ Revoca el acceso, guarda motivo, actor y fecha. No borra el Player ni su histori
 `/perfil` muestra, por cada ficha con vinculación `ACTIVE`, los datos de `GET /api/player/club-summaries`: próximos turnos, créditos de packs, ranking y torneos, clases y saldo pendiente.
 
 - El club y la ficha salen de la vinculación. La ruta no recibe parámetros.
+- El nombre y el apellido se muestran tal cual vienen del proveedor (Google/Facebook) y no se pueden editar desde `/perfil`: son los datos contra los que se contrasta la ficha al vincular. Solo son editables localidad y provincia.
 - Cada bloque respeta el módulo del complejo. Si está apagado, no aparece.
 - Si un bloque falla, los demás se muestran igual.
 - La posición usa `src/lib/category-ranking.ts`, el mismo cálculo que el ranking del admin.

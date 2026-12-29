@@ -61,8 +61,6 @@ export default function PlayerProfilePage() {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        firstName: form.get("firstName"),
-        lastName: form.get("lastName"),
         city: form.get("city"),
         province: form.get("province"),
       }),
@@ -107,14 +105,7 @@ export default function PlayerProfilePage() {
           <form onSubmit={save} className="space-y-3 rounded-3xl border border-white/10 bg-[#111827] p-4">
             <h2 className="text-lg font-semibold">Tus datos</h2>
             <p className="text-sm text-slate-400">{account.email}</p>
-            <label className="block text-sm">
-              Nombre
-              <input name="firstName" defaultValue={account.firstName ?? ""} className="mt-1 min-h-11 w-full rounded-xl border border-white/10 bg-transparent px-3" />
-            </label>
-            <label className="block text-sm">
-              Apellido
-              <input name="lastName" defaultValue={account.lastName ?? ""} className="mt-1 min-h-11 w-full rounded-xl border border-white/10 bg-transparent px-3" />
-            </label>
+            <p className="text-sm text-slate-300">Nombre: {[account.firstName, account.lastName].filter(Boolean).join(" ") || "Sin cargar"}</p>
             <p className="text-sm text-slate-300">
               Teléfono: {account.phone || "Sin cargar"} {account.phoneVerified ? "· verificado" : "· sin verificar"}
             </p>
