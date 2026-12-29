@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2Icon } from "lucide-react";
+import { Loader2Icon, ShieldIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,7 +15,9 @@ import {
   type Permission,
   type PermissionGrant,
 } from "@/lib/auth/permissions";
+import { NAV_GROUPS } from "@/components/admin-nav-config";
 import { usePermissions } from "@/components/permissions-provider";
+import { cn } from "@/lib/utils";
 
 type Role = {
   id: number;
@@ -46,6 +48,64 @@ const sameGrants = (a: readonly PermissionGrant[], b: readonly PermissionGrant[]
 
 function choiceOf(grants: readonly PermissionGrant[], permission: Permission): GrantChoice {
   return grants.find((grant) => grant.permission === permission)?.access ?? "none";
+}
+
+/** Las secciones de permisos se llaman igual que las del menú, así comparten ícono. */
+const GROUP_ICONS = new Map(NAV_GROUPS.map((group) => [group.label, group.icon]));
+
+const CHOICE_STYLES: Record<GrantChoice, string> = {
+  none: "bg-background text-foreground shadow-sm",
+  read: "bg-sky-600 text-white shadow-sm",
+  write: "bg-emerald-700 text-white shadow-sm",
+};
+
+function AccessPicker({
+  permission,
+  value,
+  disabled,
+  onChange,
+}: {
+  permission: Permission;
+  value: GrantChoice;
+  disabled: boolean;
+  onChange: (choice: GrantChoice) => void;
+}) {
+  const meta = PERMISSIONS[permission];
+  const writeOnly = meta.mode === "write";
+  const options: Array<{ value: GrantChoice; label: string }> = [
+    { value: "none", label: "Sin acceso" },
+    // Un rol viejo puede tener lectura guardada en un permiso de solo escritura: se muestra igual.
+    ...(!writeOnly || value === "read" ? [{ value: "read" as const, label: "Lectura" }] : []),
+    { value: "write", label: writeOnly ? "Permitido" : "Escritura" },
+  ];
+
+  return (
+    <div
+      role="group"
+      aria-label={meta.label}
+      className="inline-flex shrink-0 self-start rounded-md bg-muted p-0.5 sm:self-auto"
+    >
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={value === option.value}
+          disabled={disabled}
+          onClick={() => onChange(option.value)}
+          className={cn(
+            "whitespace-nowrap rounded px-2.5 py-1 text-xs font-medium transition-colors",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "disabled:cursor-not-allowed disabled:opacity-60",
+            value === option.value
+              ? CHOICE_STYLES[option.value]
+              : "text-muted-foreground enabled:hover:text-foreground"
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export default function RolesPage() {
@@ -211,34 +271,58 @@ export default function RolesPage() {
                   Este rol tiene acceso total, incluidos los permisos que se agreguen más adelante.
                 </p>
               ) : (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {groups.map((group) => (
-                    <div key={group.group} className="space-y-2">
-                      <div className="text-sm font-medium">{group.group}</div>
-                      {group.permissions.map((permission) => {
-                        const meta = PERMISSIONS[permission];
-                        const choice = choiceOf(permissions, permission);
-                        return (
-                          <div key={permission} className="flex items-center justify-between gap-2">
-                            <Label htmlFor={`perm-${permission}`} className="text-sm font-normal">
-                              {meta.label}
-                            </Label>
-                            <select
-                              id={`perm-${permission}`}
-                              className="h-8 rounded-md border bg-background px-2 text-sm"
-                              value={choice}
-                              disabled={!canWrite}
-                              onChange={(e) => setChoice(permission, e.target.value as GrantChoice)}
+                <div className="gap-4 xl:columns-2">
+                  {groups.map((group) => {
+                    const Icon = GROUP_ICONS.get(group.group) ?? ShieldIcon;
+                    const total = group.permissions.length;
+                    const active = group.permissions.filter(
+                      (permission) => choiceOf(permissions, permission) !== "none"
+                    ).length;
+                    return (
+                      <section
+                        key={group.group}
+                        aria-label={group.group}
+                        className="mb-4 break-inside-avoid overflow-hidden rounded-lg border bg-card shadow-sm"
+                      >
+                        <div className="flex items-center gap-3 border-b bg-muted/50 px-4 py-3">
+                          <span
+                            className={cn(
+                              "flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors",
+                              active > 0 ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+                            )}
+                          >
+                            <Icon className="h-4 w-4" />
+                          </span>
+                          <h3 className="flex-1 font-semibold">{group.group}</h3>
+                          <span
+                            className={cn(
+                              "rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
+                              active > 0 ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+                            )}
+                            title={`${active} de ${total} permisos activos`}
+                          >
+                            {active}/{total}
+                          </span>
+                        </div>
+                        <div className="divide-y">
+                          {group.permissions.map((permission) => (
+                            <div
+                              key={permission}
+                              className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                             >
-                              <option value="none">Sin acceso</option>
-                              {meta.mode !== "write" ? <option value="read">Lectura</option> : null}
-                              <option value="write">{meta.mode === "write" ? "Permitido" : "Escritura"}</option>
-                            </select>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ))}
+                              <span className="text-sm">{PERMISSIONS[permission].label}</span>
+                              <AccessPicker
+                                permission={permission}
+                                value={choiceOf(permissions, permission)}
+                                disabled={!canWrite}
+                                onChange={(choice) => setChoice(permission, choice)}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    );
+                  })}
                 </div>
               )}
 
