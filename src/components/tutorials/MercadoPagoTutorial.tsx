@@ -46,30 +46,58 @@ export function MercadoPagoTutorial() {
         </p>
       </Step>
 
-      <Step n={2} title="Copiá el Access Token de producción">
+      <Step n={2} title="Creá la aplicación en Mercado Pago y copiá el Access Token de producción">
+        <p>
+          El token sale de una <strong>aplicación de Mercado Pago Developers</strong> creada en la misma cuenta
+          que recibe los cobros del complejo. Si todavía no creaste ninguna, la primera vez hay que crearla:
+          sin aplicación no hay token.
+        </p>
         <ol>
           <li>
             Entrá a{" "}
-            <a href="https://developers.mercadopago.com.ar" target="_blank" rel="noreferrer">
-              developers.mercadopago.com.ar
+            <a href="https://www.mercadopago.com.ar/developers" target="_blank" rel="noreferrer">
+              mercadopago.com.ar/developers
             </a>{" "}
-            con la cuenta de Mercado Pago del complejo.
+            con la cuenta de Mercado Pago del complejo (la misma que cobra en canchas y cantina).
           </li>
           <li>
-            Andá a <strong>Mis aplicaciones</strong> y elegí la aplicación del complejo.
+            <strong>Si no tenés ninguna aplicación, creala ahora:</strong> andá a{" "}
+            <strong>Tus integraciones</strong> y tocá <strong>Crear aplicación</strong>. Ponéle un nombre que
+            identifique al complejo, elegí la solución de pago <strong>Pagos online</strong> y un producto
+            (por ejemplo, <strong>Checkout Pro</strong>), aceptá la Declaración de Privacidad y los Términos y
+            condiciones, completá el “No soy un robot” y tocá <strong>Crear aplicación</strong>. Si Mercado Pago
+            te pide reautenticar tu identidad o verificar datos, completá ese paso: sin eso no deja crearla.
+            <br />
+            Si ya tenés una aplicación del complejo, abrila directamente.
           </li>
           <li>
-            En el menú de la aplicación, entrá a <strong>Credenciales</strong> y elegí el entorno{" "}
-            <strong>Producción</strong>.
+            Dentro de la aplicación, entrá a <strong>Credenciales</strong> en el menú lateral y elegí el entorno{" "}
+            <strong>Producción</strong> en el selector de la parte superior.
           </li>
           <li>
-            Copiá el <strong>Access Token</strong> completo, sin espacios al principio ni al final.
+            <strong>La primera vez el entorno de producción viene desactivado:</strong> tocá{" "}
+            <strong>Activar ambiente de producción</strong>, completá el sector de actividad y el sitio web de tu
+            negocio, aceptá la Declaración de Privacidad y los Términos y condiciones y hacé clic en{" "}
+            <strong>Activar</strong>. Recién ahí Mercado Pago muestra las credenciales de producción. Si el
+            entorno ya estaba activo, ese botón no aparece.
+          </li>
+          <li>
+            Verificá que el selector diga <strong>Producción</strong> y copiá el <strong>Access Token</strong>{" "}
+            completo, sin espacios al principio ni al final.
           </li>
         </ol>
         <ul>
           <li>
-            Tiene que ser el de <strong>producción</strong>. El token de prueba no trae liquidaciones reales y
-            la conciliación queda vacía.
+            Para este uso alcanza con crear la aplicación: no hace falta integrar Checkout ni configurar
+            webhooks o URLs de redirección. PadelCentral solo usa el token para pedir y bajar los reportes de
+            liquidación de tu cuenta.
+          </li>
+          <li>
+            Tiene que ser el token de <strong>producción</strong>. El de prueba (entorno <strong>Prueba</strong>)
+            no trae liquidaciones reales y la conciliación queda vacía.
+          </li>
+          <li>
+            Pegá solo el <strong>Access Token</strong>: no hacen falta la Public Key ni el Client Secret.
           </li>
           <li>
             Es un secreto equivalente a una contraseña: no lo compartas por WhatsApp, mail ni capturas. Si se
@@ -154,6 +182,12 @@ export function MercadoPagoTutorial() {
           <p>
             <strong>La conciliación viene vacía pero el token está conectado.</strong> Casi seguro pegaste el
             token de prueba. Volvé al paso 2 y copiá el de producción.
+          </p>
+          <p>
+            <strong>No encuentro ninguna aplicación, o no aparece el Access Token de producción.</strong> Falta
+            crear la aplicación en <strong>Tus integraciones → Crear aplicación</strong> y después activar el
+            ambiente de producción, como explica el paso 2. Las credenciales de producción no existen hasta
+            activar ese entorno.
           </p>
           <p>
             <strong>Quiero desconectar Mercado Pago.</strong> En la misma tarjeta, <strong>Quitar</strong>{" "}
