@@ -237,7 +237,12 @@ function markKey(mark: SettlementMarkInput): string | null {
   return chargeKey({ ...mark, kind: mark.kind });
 }
 
-export type ExpectedBySource = { courtsCents: number; classesCents: number; tournamentsCents: number };
+export type ExpectedBySource = {
+  courtsCents: number;
+  classesCents: number;
+  tournamentsCents: number;
+  prizesCents?: number;
+};
 
 /** Separa lo que debía entrar en canchas (turnos y packs), clases y torneos. */
 export function expectedBySource(charges: Array<Pick<ExpectedCharge, "kind" | "amountCents">>): ExpectedBySource {

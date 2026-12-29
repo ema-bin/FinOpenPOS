@@ -270,6 +270,7 @@ export function SettlementMatch({
               <div>
                 <p className="text-xs text-muted-foreground">Registrado</p>
                 <p className="text-lg font-semibold">{pesos(method.expectedCents)}</p>
+                <ExpectedSources sources={method.sources} />
               </div>
               <p className="text-xs text-muted-foreground">Sin conciliación</p>
               {method.missingTariff > 0 && (

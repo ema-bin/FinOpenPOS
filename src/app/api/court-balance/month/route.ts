@@ -218,6 +218,8 @@ export async function GET(request: Request) {
       console.error("GET /court-balance/month occupancy:", error);
     }
 
+    const totalPrizeCents = extra.prizes.reduce((total, prize) => total + prize.prizeCents, 0);
+
     return NextResponse.json({
       month,
       balance: {
@@ -232,13 +234,15 @@ export async function GET(request: Request) {
       pendingScript: extra.pendingScript,
       methods: visible.map((method) => {
         const matched = byMethod.get(method.id);
+        const methodPrizes = method.id === extra.cashPaymentMethodId ? totalPrizeCents : 0;
+        const sources = expectedBySource(charges.filter((charge) => charge.paymentMethodId === method.id));
         return {
           paymentMethodId: method.id,
           paymentMethodName: names.get(method.id) ?? method.name,
-          expectedCents: matched?.expectedCents ?? registered.get(method.id) ?? 0,
+          expectedCents: (matched?.expectedCents ?? registered.get(method.id) ?? 0) - methodPrizes,
           collectedCents: matched?.collectedCents ?? 0,
           reconciles: method.is_mercadopago,
-          sources: expectedBySource(charges.filter((charge) => charge.paymentMethodId === method.id)),
+          sources: methodPrizes > 0 ? { ...sources, prizesCents: methodPrizes } : sources,
         };
       }),
       days: reconciled.days,

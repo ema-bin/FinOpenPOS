@@ -194,18 +194,24 @@ async function dayContext(userId: string, date: string) {
   }
   if (marksError) return { error: NextResponse.json({ error: marksError.message }, { status: 500 }) };
 
+  const totalPrizeCents = extra.prizes.reduce((total, prize) => total + prize.prizeCents, 0);
   const methodsOut = crossSettlements({
     paymentMethodIds: visibleIds,
     charges,
     rows: movements,
     marks,
-  }).map((method) => ({
-    ...method,
-    paymentMethodName: names.get(method.paymentMethodId) ?? `Método #${method.paymentMethodId}`,
-    missingTariff: missingTariff.get(method.paymentMethodId) ?? 0,
-    reconciles: reconciles.has(method.paymentMethodId),
-    sources: expectedBySource(charges.filter((charge) => charge.paymentMethodId === method.paymentMethodId)),
-  }));
+  }).map((method) => {
+    const methodPrizes = method.paymentMethodId === extra.cashPaymentMethodId ? totalPrizeCents : 0;
+    const sources = expectedBySource(charges.filter((charge) => charge.paymentMethodId === method.paymentMethodId));
+    return {
+      ...method,
+      expectedCents: method.expectedCents - methodPrizes,
+      paymentMethodName: names.get(method.paymentMethodId) ?? `Método #${method.paymentMethodId}`,
+      missingTariff: missingTariff.get(method.paymentMethodId) ?? 0,
+      reconciles: reconciles.has(method.paymentMethodId),
+      sources: methodPrizes > 0 ? { ...sources, prizesCents: methodPrizes } : sources,
+    };
+  });
 
   return { service, clubId, timezone: club.timezone, methods: methodsOut, charges, movements, marks };
 }

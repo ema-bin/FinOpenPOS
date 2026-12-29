@@ -151,6 +151,7 @@ export function MonthBalance({ month, onPickDay }: { month: string; onPickDay: (
                         <div>
                           <p className="text-xs text-muted-foreground">Registrado</p>
                           <p className="text-sm font-semibold">{pesos(method.expectedCents)}</p>
+                          <ExpectedSources sources={method.sources} />
                         </div>
                         <p className="text-xs text-muted-foreground">Sin conciliación</p>
                       </div>
@@ -197,7 +198,10 @@ export function MonthBalance({ month, onPickDay }: { month: string; onPickDay: (
                         return (
                           <TableRow key={method.paymentMethodId}>
                             <TableCell>{method.paymentMethodName}</TableCell>
-                            <TableCell className="text-right">{pesos(method.expectedCents)}</TableCell>
+                            <TableCell className="text-right">
+                              {pesos(method.expectedCents)}
+                              <ExpectedSources sources={method.sources} />
+                            </TableCell>
                             <TableCell className="text-right text-muted-foreground">—</TableCell>
                             <TableCell className="text-right text-muted-foreground">Sin conciliación</TableCell>
                           </TableRow>

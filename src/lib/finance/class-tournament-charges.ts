@@ -9,6 +9,7 @@ export const CLASSES_TOURNAMENTS_SCRIPT = "scripts/add-balance-classes-tournamen
 
 export type AccountMethod = {
   id: number;
+  name?: string;
   scope: string;
   is_mercadopago: boolean;
   settlement_method_id: number | null;
@@ -25,9 +26,14 @@ export type TournamentPrize = {
 export type ClassTournamentCharges = {
   charges: Array<ExpectedCharge & { date: string }>;
   prizes: TournamentPrize[];
+  cashPaymentMethodId: number | null;
   /** Script que falta correr. Mientras falte, el balance sigue solo con canchas. */
   pendingScript: string | null;
 };
+
+function isCashMethod(method: { name?: string | null; is_mercadopago: boolean }): boolean {
+  return !method.is_mercadopago && /efectivo/i.test(method.name ?? "");
+}
 
 type DbError = { code?: string; message: string };
 
@@ -118,7 +124,7 @@ export async function loadClassTournamentCharges(
   const [methods, settings, classes, registrations, categories] = await Promise.all([
     service
       .from("payment_methods")
-      .select("id, scope, is_mercadopago, settlement_method_id")
+      .select("id, name, scope, is_mercadopago, settlement_method_id")
       .eq("club_id", club.id),
     service.from("clubs").select("tournament_prize_percent").eq("id", club.id).maybeSingle(),
     service
@@ -146,18 +152,22 @@ export async function loadClassTournamentCharges(
     service.from("categories").select("id, type, display_order"),
   ]);
   for (const result of [methods, settings, classes, registrations, categories]) {
-    if (missingSchema(result.error)) return { charges: [], prizes: [], pendingScript: CLASSES_TOURNAMENTS_SCRIPT };
+    if (missingSchema(result.error)) {
+      return { charges: [], prizes: [], cashPaymentMethodId: null, pendingScript: CLASSES_TOURNAMENTS_SCRIPT };
+    }
     if (result.error) throw new Error(result.error.message);
   }
 
-  const accountOf = settlementAccounts(
-    (methods.data ?? []).map((row) => ({
-      id: Number(row.id),
-      scope: String(row.scope),
-      is_mercadopago: row.is_mercadopago === true,
-      settlement_method_id: row.settlement_method_id == null ? null : Number(row.settlement_method_id),
-    })),
-  );
+  const methodRows: AccountMethod[] = (methods.data ?? []).map((row) => ({
+    id: Number(row.id),
+    name: row.name == null ? "" : String(row.name),
+    scope: String(row.scope),
+    is_mercadopago: row.is_mercadopago === true,
+    settlement_method_id: row.settlement_method_id == null ? null : Number(row.settlement_method_id),
+  }));
+  const accountOf = settlementAccounts(methodRows);
+  const courtCash = methodRows.find((method) => isCourtPaymentScope(method.scope) && isCashMethod(method)) ?? null;
+  const cashMethodIds = new Set(methodRows.filter(isCashMethod).map((method) => method.id));
   const dateOf = (paidAt: string) => currentBusinessDate(utcInstant(paidAt), clock);
   const charges: ClassTournamentCharges["charges"] = [];
 
@@ -219,7 +229,8 @@ export async function loadClassTournamentCharges(
       prizes.set(tournament.id, prize);
     }
 
-    const account = accountOf.get(Number(row.payment_method_id));
+    const methodId = Number(row.payment_method_id);
+    const account = accountOf.get(methodId) ?? (courtCash && cashMethodIds.has(methodId) ? courtCash.id : undefined);
     if (account == null) continue;
     const tournamentPaymentId = Number(row.id);
     charges.push({
@@ -243,6 +254,7 @@ export async function loadClassTournamentCharges(
       .filter((prize) => prize.percent > 0)
       .map((prize) => ({ ...prize, prizeCents: prizeCents(prize.collectedCents, prize.percent) }))
       .sort((a, b) => a.tournamentName.localeCompare(b.tournamentName, "es")),
+    cashPaymentMethodId: courtCash?.id ?? null,
     pendingScript: null,
   };
 }
