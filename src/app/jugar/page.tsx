@@ -27,6 +27,8 @@ export default function PlayPortalPage() {
   const [offset, setOffset] = useState(0);
   const [loaded, setLoaded] = useState<PublicClubCard[]>([]);
   const [prefs, setPrefs] = useState(readPlayerPrefs);
+  const [linkedSlugs, setLinkedSlugs] = useState<string[]>([]);
+  const [browsing, setBrowsing] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(search.trim()), 300);
@@ -56,9 +58,35 @@ export default function PlayPortalPage() {
     setLoaded((current) => (offset === 0 ? list.data.clubs : [...current, ...list.data.clubs]));
   }, [list.data, offset]);
 
+  // Complejos vinculados de la sesión, si hay. Sin sesión o con las cuentas apagadas, no molesta.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/player/clubs", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const body = (await res.json().catch(() => null)) as {
+          clubs?: Array<{ slug: string | null; linkStatus: string }>;
+        } | null;
+        if (!cancelled) {
+          setLinkedSlugs(
+            (body?.clubs ?? [])
+              .filter((club) => club.linkStatus === "ACTIVE" && club.slug)
+              .map((club) => club.slug as string)
+          );
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const savedSlugs = useMemo(
-    () => Array.from(new Set([prefs.lastSlug, ...prefs.favorites, ...prefs.recent].filter(Boolean))) as string[],
-    [prefs]
+    () =>
+      Array.from(
+        new Set([prefs.lastSlug, ...linkedSlugs, ...prefs.favorites, ...prefs.recent].filter(Boolean))
+      ) as string[],
+    [prefs, linkedSlugs]
   );
   const saved = useQuery({
     queryKey: ["public-clubs-saved", savedSlugs.join(",")],
@@ -70,6 +98,27 @@ export default function PlayPortalPage() {
   const favorites = prefs.favorites.map((slug) => savedBySlug.get(slug)).filter(Boolean) as PublicClubCard[];
   const recent = prefs.recent.map((slug) => savedBySlug.get(slug)).filter(Boolean) as PublicClubCard[];
   const last = prefs.lastSlug ? savedBySlug.get(prefs.lastSlug) : null;
+  const linkedHome =
+    linkedSlugs
+      .map((slug) => savedBySlug.get(slug))
+      .find((club): club is PublicClubCard => Boolean(club)) ?? null;
+  // El complejo de siempre: el último visitado, o el vinculado si es la primera vez en este dispositivo.
+  const home = last ?? linkedHome;
+  const searching = Boolean(debounced || province || city || amenity);
+
+  // Cada complejo aparece una sola vez: primero el elegido, después favoritos, recientes y el resto.
+  const shown = new Set<string>();
+  const showHome = Boolean(home && !browsing && !searching);
+  if (showHome && home) shown.add(home.slug);
+  const visibleFavorites = searching ? [] : favorites.filter((club) => !shown.has(club.slug));
+  visibleFavorites.forEach((club) => shown.add(club.slug));
+  const visibleRecent = searching ? [] : recent.filter((club) => !shown.has(club.slug));
+  visibleRecent.forEach((club) => shown.add(club.slug));
+  const visibleClubs = searching ? loaded : loaded.filter((club) => !shown.has(club.slug));
+  const showList =
+    searching ||
+    visibleClubs.length > 0 ||
+    (!showHome && visibleFavorites.length === 0 && visibleRecent.length === 0);
 
   function onFavorite(slug: string) {
     setPrefs(toggleFavorite(slug));
@@ -132,39 +181,71 @@ export default function PlayPortalPage() {
           </div>
         </div>
 
-        {last ? (
+        {showHome && home ? (
           <section className="rounded-2xl border border-lime-400/30 bg-lime-400/10 p-4">
-            <p className="text-sm text-lime-200">Último complejo</p>
+            <p className="text-sm text-lime-200">
+              {linkedSlugs.includes(home.slug) ? "Tu complejo" : "Último complejo"}
+            </p>
             <div className="mt-1 flex items-center justify-between gap-3">
               <div>
-                <p className="font-semibold">{last.name}</p>
-                <p className="text-sm text-slate-300">{[last.city, last.province].filter(Boolean).join(", ")}</p>
+                <p className="font-semibold">{home.name}</p>
+                <p className="text-sm text-slate-300">{[home.city, home.province].filter(Boolean).join(", ")}</p>
               </div>
-              <Link href={`/${last.slug}`} className="inline-flex min-h-11 items-center rounded-full bg-lime-400 px-3 text-sm font-semibold text-slate-950">
+              <Link href={`/${home.slug}`} className="inline-flex min-h-11 items-center rounded-full bg-lime-400 px-3 text-sm font-semibold text-slate-950">
                 Entrar
               </Link>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 text-xs">
+              <Link href={`/${home.slug}/turnos`} className="inline-flex min-h-8 items-center text-lime-200">
+                Ver turnos
+              </Link>
+              {linkedSlugs.includes(home.slug) ? (
+                <>
+                  <Link href="/mis-turnos" className="inline-flex min-h-8 items-center text-lime-200">
+                    Mis turnos
+                  </Link>
+                  <Link href="/perfil" className="inline-flex min-h-8 items-center text-lime-200">
+                    Mi perfil
+                  </Link>
+                </>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setBrowsing(true)}
+                className="inline-flex min-h-8 items-center text-slate-400 underline underline-offset-2 hover:text-slate-200"
+              >
+                Cambiar de complejo
+              </button>
+            </div>
+          </section>
+        ) : browsing && home && !searching ? (
+          <p>
+            <button
+              type="button"
+              onClick={() => setBrowsing(false)}
+              className="inline-flex min-h-8 items-center text-xs text-slate-400 underline underline-offset-2 hover:text-slate-200"
+            >
+              Volver a mi complejo
+            </button>
+          </p>
+        ) : null}
+
+        {visibleFavorites.length > 0 ? (
+          <section id="favoritos" className="scroll-mt-20 space-y-3">
+            <h2 className="text-lg font-semibold">Favoritos</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {visibleFavorites.map((club) => (
+                <ClubCard key={club.slug} club={club} favorite onToggleFavorite={onFavorite} />
+              ))}
             </div>
           </section>
         ) : null}
 
-        <section id="favoritos" className="scroll-mt-20 space-y-3">
-          <h2 className="text-lg font-semibold">Favoritos</h2>
-          {favorites.length > 0 ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {favorites.map((club) => (
-                <ClubCard key={club.slug} club={club} favorite onToggleFavorite={onFavorite} />
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-slate-300">Todavía no marcaste complejos como favoritos.</p>
-          )}
-        </section>
-
-        {recent.length > 0 ? (
+        {visibleRecent.length > 0 ? (
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">Recientes</h2>
             <div className="grid gap-3 sm:grid-cols-2">
-              {recent.map((club) => (
+              {visibleRecent.map((club) => (
                 <ClubCard
                   key={club.slug}
                   club={club}
@@ -176,13 +257,14 @@ export default function PlayPortalPage() {
           </section>
         ) : null}
 
+        {showList ? (
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold">Complejos</h2>
+          <h2 className="text-lg font-semibold">{searching ? "Resultados" : "Complejos"}</h2>
           {list.isLoading ? <Loader2Icon className="h-5 w-5 animate-spin" /> : null}
           {list.isError ? (
             <p className="text-sm text-rose-300">{list.error instanceof Error ? list.error.message : "Error"}</p>
           ) : null}
-          {!list.isLoading && loaded.length === 0 ? (
+          {!list.isLoading && visibleClubs.length === 0 ? (
             <p className="text-sm text-slate-300">
               {debounced || province || city
                 ? "No encontramos complejos con esa búsqueda."
@@ -190,7 +272,7 @@ export default function PlayPortalPage() {
             </p>
           ) : null}
           <div className="grid gap-3 sm:grid-cols-2">
-            {loaded.map((club) => (
+            {visibleClubs.map((club) => (
               <ClubCard
                 key={club.slug}
                 club={club}
@@ -209,6 +291,7 @@ export default function PlayPortalPage() {
             </button>
           ) : null}
         </section>
+        ) : null}
       </div>
     </PublicShell>
   );
