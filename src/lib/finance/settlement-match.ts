@@ -16,6 +16,8 @@ export type ExpectedCharge = {
   label: string;
 };
 
+export type ExpenseCategory = "expense" | "withdrawal";
+
 export type SettlementMovement = {
   id: number;
   paymentMethodId: number;
@@ -27,6 +29,8 @@ export type SettlementMovement = {
   amountCents: number;
   at: string | null;
   description?: string | null;
+  expenseCategory?: ExpenseCategory;
+  linkedPaymentMethodId?: number | null;
 };
 
 export type SettlementMarkInput = {
@@ -47,6 +51,8 @@ export type SettlementCrossRow = {
   at: string | null;
   amountCents: number;
   description?: string | null;
+  expenseCategory?: ExpenseCategory;
+  linkedPaymentMethodId?: number | null;
   kind: SettlementKind;
   effectiveKind: SettlementKind | "ignored";
   mark: SettlementMarkInput | null;
@@ -159,6 +165,8 @@ export type MonthExpense = {
   amountCents: number;
   kind: SettlementKind;
   description?: string | null;
+  expenseCategory?: ExpenseCategory;
+  linkedPaymentMethodId?: number | null;
 };
 
 /** Todo monto negativo del mes. Sigue guardado y no entra en lo cobrado de canchas. */
@@ -173,6 +181,8 @@ export function monthExpenses(rows: SettlementMovement[]): MonthExpense[] {
       amountCents: row.amountCents,
       kind: settlementKind(row),
       description: row.description ?? null,
+      expenseCategory: row.expenseCategory ?? "expense",
+      linkedPaymentMethodId: row.linkedPaymentMethodId ?? null,
     }))
     .sort((a, b) => (a.at ?? "").localeCompare(b.at ?? "") || a.id - b.id);
 }
@@ -320,6 +330,8 @@ export function crossSettlements(input: {
         at: row.at,
         amountCents: row.amountCents,
         description: row.description ?? null,
+        expenseCategory: row.expenseCategory ?? "expense",
+        linkedPaymentMethodId: row.linkedPaymentMethodId ?? null,
         kind,
         effectiveKind: effect,
         mark,

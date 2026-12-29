@@ -204,6 +204,8 @@ describe("cruce de liquidaciones", () => {
         amountCents: -82_039_437,
         kind: "collection",
         description: null,
+        expenseCategory: "expense",
+        linkedPaymentMethodId: null,
       },
     ]);
   });

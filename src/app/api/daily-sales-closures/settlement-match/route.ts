@@ -123,9 +123,10 @@ async function dayContext(userId: string, date: string) {
       return { error: NextResponse.json({ error: `Falta aplicar ${MATCH_SCRIPT}` }, { status: 503 }) };
     }
     if (probe.error) return { error: NextResponse.json({ error: probe.error.message }, { status: 500 }) };
+    // Con "*", si la columna description todavía no existe, el cierre sigue andando.
     const stored = await service
       .from("mp_settlement_rows")
-      .select("id, payment_method_id, source_id, transaction_type, payment_method_type, business_unit, sub_unit, transaction_amount, transaction_date")
+      .select("*")
       .eq("club_id", clubId)
       .in("payment_method_id", mpIds)
       .gte("transaction_date", start.toISOString())
@@ -147,6 +148,9 @@ async function dayContext(userId: string, date: string) {
         subUnit: row.sub_unit == null ? null : String(row.sub_unit),
         amountCents,
         at: row.transaction_date == null ? null : String(row.transaction_date),
+        description: row.description == null ? null : String(row.description),
+        expenseCategory: row.expense_category === "withdrawal" ? ("withdrawal" as const) : ("expense" as const),
+        linkedPaymentMethodId: row.linked_payment_method_id == null ? null : Number(row.linked_payment_method_id),
       }];
     });
   }
@@ -188,7 +192,16 @@ async function dayContext(userId: string, date: string) {
     reconciles: reconciles.has(method.paymentMethodId),
   }));
 
-  return { service, clubId, timezone: club.timezone, methods: methodsOut, charges, movements, marks };
+  return {
+    service,
+    clubId,
+    timezone: club.timezone,
+    methods: methodsOut,
+    paymentMethods: visible.map((method) => ({ id: method.id, name: method.name })),
+    charges,
+    movements,
+    marks,
+  };
 }
 
 export async function GET(request: Request) {
@@ -199,7 +212,7 @@ export async function GET(request: Request) {
     if (!DATE.test(date)) return NextResponse.json({ error: "La fecha no es válida." }, { status: 400 });
     const day = await dayContext(auth.userId, date);
     if ("error" in day) return day.error;
-    return NextResponse.json({ timezone: day.timezone, methods: day.methods });
+    return NextResponse.json({ timezone: day.timezone, methods: day.methods, paymentMethods: day.paymentMethods });
   } catch (error) {
     return failure(error);
   }

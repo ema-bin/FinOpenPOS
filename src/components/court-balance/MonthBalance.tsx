@@ -8,7 +8,7 @@ import type { TournamentPrize } from "@/lib/finance/class-tournament-charges";
 import { cn } from "@/lib/utils";
 import { usePermissions } from "@/components/permissions-provider";
 import { ExpectedSources } from "@/components/court-balance/ExpectedSources";
-import { ExpenseNoteInput } from "@/components/court-balance/ExpenseNoteInput";
+import { ExpensesSection, type ManualExpenseRow, type MpExpenseRow, type PaymentMethodOption } from "@/components/court-balance/ExpensesSection";
 import { CourtOccupancyCard } from "@/components/court-balance/CourtOccupancyCard";
 import { TONE_CARD, TONE_TEXT } from "@/components/court-balance/SettlementMatch";
 import type { CourtOccupancy } from "@/lib/court-occupancy";
@@ -24,16 +24,6 @@ type MonthMethod = {
   sources?: ExpectedBySource;
 };
 
-type MonthExpense = {
-  id: number;
-  sourceId: string | null;
-  at: string | null;
-  amountCents: number;
-  kind: "collection" | "yield" | "withdrawal" | "refund";
-  paymentMethodName: string;
-  description?: string | null;
-};
-
 type MonthResponse = {
   balance: { slotRevenueCents: number; packRevenueCents: number; totalRevenueCents: number };
   expectedCents: number;
@@ -42,27 +32,16 @@ type MonthResponse = {
   prizes?: TournamentPrize[];
   pendingScript?: string | null;
   methods: MonthMethod[];
+  paymentMethods?: PaymentMethodOption[];
   days: MonthDay[];
   timezone?: string;
-  expenses?: MonthExpense[];
+  expenses?: MpExpenseRow[];
+  manualExpenses?: ManualExpenseRow[];
   occupancy?: CourtOccupancy | null;
 };
 
 function pesos(cents: number) {
   return (cents / 100).toLocaleString("es-AR", { style: "currency", currency: "ARS" });
-}
-
-function whenOf(iso: string | null, timeZone: string) {
-  if (!iso) return "Sin fecha";
-  return new Intl.DateTimeFormat("es-AR", {
-    timeZone,
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(iso));
 }
 
 function chip(cents: number) {
@@ -89,9 +68,12 @@ export function MonthBalance({ month, onPickDay }: { month: string; onPickDay: (
   const tone = reconciliationTone(difference);
   const lead = data && data.days.length > 0 ? (weekdayOf(data.days[0].date) + 6) % 7 : 0;
   const expenses = data?.expenses ?? [];
-  const expenseCents = expenses.reduce((total, expense) => total + expense.amountCents, 0);
+  const manualExpenses = data?.manualExpenses ?? [];
+  const paymentMethods = data?.paymentMethods ?? [];
   const prizes = data?.prizes ?? [];
   const timeZone = data?.timezone || "America/Argentina/Buenos_Aires";
+  const today = new Date().toISOString().slice(0, 10);
+  const defaultManualDate = today.startsWith(`${month}-`) ? today : `${month}-01`;
 
   return (
     <section className="space-y-4">
@@ -259,71 +241,18 @@ export function MonthBalance({ month, onPickDay }: { month: string; onPickDay: (
             </section>
           )}
 
-          <section className="space-y-2">
-            <h2 className="text-sm font-semibold">Gastos</h2>
-            <p className="text-xs text-muted-foreground">
-              Movimientos en los que salió plata. No entran en lo cobrado de canchas.
-            </p>
-            <div className="rounded-lg border p-3">
-              <p className="text-xs text-muted-foreground">Total</p>
-              <p className="text-lg font-semibold">{pesos(expenseCents)}</p>
-            </div>
-            {expenses.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No hay gastos en el mes.</p>
-            ) : (
-              <>
-                <div className="space-y-2 md:hidden">
-                  {expenses.map((expense) => (
-                    <div key={expense.id} className="space-y-1 rounded-lg border p-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm whitespace-nowrap">{whenOf(expense.at, timeZone)}</p>
-                        <p className="text-sm font-semibold">{pesos(expense.amountCents)}</p>
-                      </div>
-                      <p className="text-sm">{expense.paymentMethodName}</p>
-                      <p className="text-xs text-muted-foreground">{expense.sourceId ?? "Sin operación"}</p>
-                      <ExpenseNoteInput
-                        rowId={expense.id}
-                        initialValue={expense.description}
-                        canWrite={canWrite}
-                        invalidateKey={["court-balance-month", month]}
-                      />
-                    </div>
-                  ))}
-                </div>
-                <div className="hidden rounded-lg border md:block">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Fecha</TableHead>
-                        <TableHead>Operación</TableHead>
-                        <TableHead>Medio</TableHead>
-                        <TableHead>Descripción</TableHead>
-                        <TableHead className="text-right">Monto</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {expenses.map((expense) => (
-                        <TableRow key={expense.id}>
-                          <TableCell className="whitespace-nowrap">{whenOf(expense.at, timeZone)}</TableCell>
-                          <TableCell>{expense.sourceId ?? "Sin operación"}</TableCell>
-                          <TableCell>{expense.paymentMethodName}</TableCell>
-                          <TableCell>
-                            <ExpenseNoteInput
-                              rowId={expense.id}
-                              initialValue={expense.description}
-                              canWrite={canWrite}
-                              invalidateKey={["court-balance-month", month]}
-                            />
-                          </TableCell>
-                          <TableCell className="text-right whitespace-nowrap">{pesos(expense.amountCents)}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </>
-            )}
-          </section>
+          <ExpensesSection
+            mpExpenses={expenses}
+            manualExpenses={manualExpenses}
+            paymentMethods={paymentMethods}
+            timeZone={timeZone}
+            canWrite={canWrite}
+            invalidateKey={["court-balance-month", month]}
+            note="Movimientos en los que salió plata y gastos manuales del mes. No entran en lo cobrado de canchas."
+            emptyText="No hay gastos ni retiros en el mes."
+            allowManualExpenses
+            defaultDate={defaultManualDate}
+          />
 
           <div>
             <p className="mb-2 text-xs text-muted-foreground">Cada día: arriba lo que debía entrar, abajo lo que entró.</p>

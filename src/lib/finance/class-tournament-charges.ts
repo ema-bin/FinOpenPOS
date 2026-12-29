@@ -157,7 +157,7 @@ export async function loadClassTournamentCharges(
       .select("tournament_id, match_date")
       .eq("club_id", club.id)
       .gte("match_date", startDate)
-      .limit(10000),
+      .lte("match_date", endDate),
     service.from("categories").select("id, type, display_order"),
   ]);
   for (const result of [methods, settings, classes, matches, categories]) {
@@ -167,8 +167,20 @@ export async function loadClassTournamentCharges(
     if (result.error) throw new Error(result.error.message);
   }
 
+  // Los que jugaron en el período y siguen después van en una fecha posterior.
+  const playedIds = Array.from(new Set((matches.data ?? []).map((row) => Number(row.tournament_id))));
+  const later = playedIds.length > 0
+    ? await service
+        .from("tournament_matches")
+        .select("tournament_id, match_date")
+        .eq("club_id", club.id)
+        .in("tournament_id", playedIds)
+        .gt("match_date", endDate)
+    : { data: [], error: null };
+  if (later.error) throw new Error(later.error.message);
+
   const lastMatchByTournament = new Map<number, string>();
-  for (const row of matches.data ?? []) {
+  for (const row of [...(matches.data ?? []), ...(later.data ?? [])]) {
     const tournamentId = Number(row.tournament_id);
     const matchDate = row.match_date ? String(row.match_date).slice(0, 10) : "";
     if (!tournamentId || !matchDate) continue;

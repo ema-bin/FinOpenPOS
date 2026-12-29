@@ -19,7 +19,7 @@ function fakeService(tables: Record<string, Result>): SupabaseClient {
       const builder: Record<string, unknown> = {
         then: (resolve: (value: Result) => unknown) => Promise.resolve(result).then(resolve),
       };
-      for (const name of ["select", "eq", "gte", "lt", "in", "limit", "maybeSingle"]) builder[name] = () => builder;
+      for (const name of ["select", "eq", "gte", "gt", "lte", "lt", "in", "maybeSingle"]) builder[name] = () => builder;
       return builder;
     },
   } as unknown as SupabaseClient;
