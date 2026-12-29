@@ -1,4 +1,5 @@
 import {
+  BookOpenIcon,
   BoxesIcon,
   Building2Icon,
   CalendarCheckIcon,
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 import type { Permission } from "@/lib/auth/permissions";
 import type { PlatformScope } from "@/lib/clubs/session-club";
+import { TUTORIALS } from "@/components/tutorials/registry";
 
 export type NavModule = "reservations" | "classes" | "tournaments" | "packs" | "buffet";
 
@@ -32,7 +34,9 @@ export type NavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
-  permission: Permission | readonly Permission[];
+  permission?: Permission | readonly Permission[];
+  /** Visible para cualquier usuario logueado, sin permiso extra. */
+  authenticated?: boolean;
   module?: NavModule;
   /** Visible solo con la cartelería habilitada en el entorno. */
   signage?: boolean;
@@ -40,7 +44,13 @@ export type NavItem = {
   platform?: PlatformScope;
 };
 
-export type NavGroup = { id: string; label: string; icon: LucideIcon; items: NavItem[] };
+export type NavGroup = {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  collapsible?: boolean;
+  items: NavItem[];
+};
 
 export const NAV_GROUPS: readonly NavGroup[] = [
   {
@@ -105,6 +115,18 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     ],
   },
   {
+    id: "tutorials",
+    label: "Tutoriales",
+    icon: BookOpenIcon,
+    collapsible: true,
+    items: TUTORIALS.map((tutorial) => ({
+      href: `/admin/tutorials/${tutorial.slug}`,
+      label: tutorial.navLabel,
+      icon: BookOpenIcon,
+      authenticated: true,
+    })),
+  },
+  {
     id: "platform",
     label: "PadelCentral",
     icon: Building2Icon,
@@ -128,8 +150,10 @@ function allowed(item: NavItem, context: NavContext): boolean {
   if (item.platform && item.platform !== context.platformScope) return false;
   if (item.signage && !context.signageOn) return false;
   if (item.module && !context.moduleOn(item.module)) return false;
+  if (item.authenticated) return true;
   if (item.platform || !context.canRead) return true;
-  const required = typeof item.permission === "string" ? [item.permission] : item.permission;
+  const required =
+    typeof item.permission === "string" ? [item.permission] : (item.permission ?? []);
   return required.some((permission) => context.canRead!(permission));
 }
 

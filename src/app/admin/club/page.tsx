@@ -644,7 +644,7 @@ export default function ClubSettingsPage() {
         <CardHeader>
           <CardTitle>Mercado Pago</CardTitle>
           <CardDescription>
-            Access token de cada medio de canchas o cantina marcado como Mercado Pago. A las 03:00 se pide el reporte y a las 06:00 se baja.
+            Access token de cada medio de canchas o cantina marcado como Mercado Pago. A las 03:00 se pide el reporte y a las 09:00 se baja.
           </CardDescription>
         </CardHeader>
         <CardContent>

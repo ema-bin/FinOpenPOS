@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -136,8 +137,16 @@ export function MercadoPagoCredentials({ timeZone = DEFAULT_TIME_ZONE }: { timeZ
 
   return (
     <section className="space-y-2">
+      <p>
+        <Link
+          href="/admin/tutorials/mercado-pago"
+          className="text-sm text-lime-700 underline underline-offset-2 hover:text-lime-900 dark:text-lime-300 dark:hover:text-lime-100"
+        >
+          Ver tutorial: configurar Mercado Pago
+        </Link>
+      </p>
       <p className="text-sm text-muted-foreground">
-        El access token queda cifrado y esta pantalla no lo vuelve a mostrar. A las 03:00 se pide el reporte de ayer y de hoy. A las 06:00 se baja ese archivo y se guardan las filas. Generar reporte deja cambiar ese rango, hasta 60 días.
+        El access token queda cifrado y esta pantalla no lo vuelve a mostrar. A las 03:00 se pide el reporte de ayer y de hoy. A las 09:00 se baja ese archivo y se guardan las filas. Generar reporte deja cambiar ese rango, hasta 60 días.
       </p>
 
       {credentials.isLoading && <p className="text-sm text-muted-foreground">Cargando medios…</p>}
