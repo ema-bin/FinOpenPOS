@@ -19,7 +19,7 @@ function fakeService(tables: Record<string, Result>): SupabaseClient {
       const builder: Record<string, unknown> = {
         then: (resolve: (value: Result) => unknown) => Promise.resolve(result).then(resolve),
       };
-      for (const name of ["select", "eq", "gte", "lt", "maybeSingle"]) builder[name] = () => builder;
+      for (const name of ["select", "eq", "gte", "lt", "in", "limit", "maybeSingle"]) builder[name] = () => builder;
       return builder;
     },
   } as unknown as SupabaseClient;
@@ -52,11 +52,18 @@ const registration = {
   paid_at: "2026-12-10T15:00:00+00:00", team: { is_substitute: false }, player, tournament,
 };
 
-function tables(registrations: unknown[]): Record<string, Result> {
+function tables(registrations: unknown[], matchRows?: unknown[]): Record<string, Result> {
   return {
     payment_methods: { data: methods, error: null },
     clubs: { data: { tournament_prize_percent: 30 }, error: null },
     categories: { data: [], error: null },
+    tournament_matches: {
+      data: matchRows ?? [
+        { tournament_id: 9, match_date: "2026-12-12" },
+        { tournament_id: 9, match_date: "2026-12-14" },
+      ],
+      error: null,
+    },
     class_charges: {
       data: [
         { id: 50, year_month: "2026-12", amount: "40000", payment_method_id: 2, paid_at: "2026-12-10T15:00:00", player },
@@ -81,8 +88,8 @@ describe("clases y torneos en el balance", () => {
     expect(result.cashPaymentMethodId).toBe(5);
     expect(result.charges.map((charge) => [charge.key, charge.paymentMethodId, charge.amountCents, charge.date])).toEqual([
       ["class:50", 1, 4_000_000, "2026-12-10"],
-      ["tournament:70", 1, 1_000_000, "2026-12-10"],
-      ["tournament:71", 5, 1_000_000, "2026-12-10"],
+      ["tournament:70", 1, 1_000_000, "2026-12-14"],
+      ["tournament:71", 5, 1_000_000, "2026-12-14"],
     ]);
     expect(expectedBySource(result.charges.filter((c) => c.paymentMethodId === 1))).toEqual({
       courtsCents: 0,
@@ -99,6 +106,31 @@ describe("clases y torneos en el balance", () => {
     expect(result.prizes).toEqual([
       { tournamentId: 9, tournamentName: "Apertura", percent: 30, collectedCents: 2_000_000, prizeCents: 600_000 },
     ]);
+  });
+
+  it("un torneo que cruza de mes va entero al día de su último partido", async () => {
+    const crossMonthMatches = [
+      { tournament_id: 9, match_date: "2026-10-30" },
+      { tournament_id: 9, match_date: "2026-10-31" },
+      { tournament_id: 9, match_date: "2026-11-01" },
+    ];
+    const oct = await loadClassTournamentCharges(
+      fakeService(tables([registration], crossMonthMatches)),
+      club,
+      "2026-10-01",
+      "2026-10-31",
+    );
+    expect(oct.charges.filter((c) => c.kind === "tournament_payment")).toEqual([]);
+    expect(oct.prizes).toEqual([]);
+
+    const nov = await loadClassTournamentCharges(
+      fakeService(tables([registration], crossMonthMatches)),
+      club,
+      "2026-11-01",
+      "2026-11-30",
+    );
+    expect(nov.charges.filter((c) => c.kind === "tournament_payment").map((c) => c.date)).toEqual(["2026-11-01"]);
+    expect(nov.prizes).toHaveLength(1);
   });
 
   it("aplica gratis, descuento, suplentes y el porcentaje propio del torneo", async () => {

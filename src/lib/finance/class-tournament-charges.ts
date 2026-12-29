@@ -128,7 +128,7 @@ type RegistrationRow = {
   tournament: TournamentRow | TournamentRow[] | null;
 };
 
-/** Cuotas de clases e inscripciones pagadas entre dos días, en la cuenta de Mercado Pago donde entran. */
+/** Cuotas de clases (por fecha de pago) e inscripciones de torneos (en la fecha del último partido del torneo). */
 export async function loadClassTournamentCharges(
   service: SupabaseClient,
   club: ClubSchedule,
@@ -139,7 +139,7 @@ export async function loadClassTournamentCharges(
   const from = businessDayRange(startDate, clock).start.toISOString();
   const to = businessDayRange(endDate, clock).end.toISOString();
 
-  const [methods, settings, classes, registrations, categories] = await Promise.all([
+  const [methods, settings, classes, matches, categories] = await Promise.all([
     service
       .from("payment_methods")
       .select("id, name, scope, is_mercadopago, settlement_method_id")
@@ -153,28 +153,52 @@ export async function loadClassTournamentCharges(
       .gte("paid_at", from)
       .lt("paid_at", to),
     service
-      .from("tournament_registration_payments")
-      .select(`
-        id, payment_method_id, is_registration_free, apply_registration_discount, paid_at,
-        team:tournament_team_id(is_substitute),
-        player:player_id(first_name, last_name, category_id, female_category_id),
-        tournament:tournament_id(
-          id, name, status, registration_fee, is_puntuable, is_category_specific,
-          is_suma_13_damas, category_id, prize_percent
-        )
-      `)
+      .from("tournament_matches")
+      .select("tournament_id, match_date")
       .eq("club_id", club.id)
-      .eq("has_paid", true)
-      .gte("paid_at", from)
-      .lt("paid_at", to),
+      .gte("match_date", startDate)
+      .limit(10000),
     service.from("categories").select("id, type, display_order"),
   ]);
-  for (const result of [methods, settings, classes, registrations, categories]) {
+  for (const result of [methods, settings, classes, matches, categories]) {
     if (missingSchema(result.error)) {
       return { charges: [], prizes: [], cashPaymentMethodId: null, pendingScript: CLASSES_TOURNAMENTS_SCRIPT };
     }
     if (result.error) throw new Error(result.error.message);
   }
+
+  const lastMatchByTournament = new Map<number, string>();
+  for (const row of matches.data ?? []) {
+    const tournamentId = Number(row.tournament_id);
+    const matchDate = row.match_date ? String(row.match_date).slice(0, 10) : "";
+    if (!tournamentId || !matchDate) continue;
+    const prev = lastMatchByTournament.get(tournamentId);
+    if (!prev || matchDate > prev) lastMatchByTournament.set(tournamentId, matchDate);
+  }
+  const tournamentIds = Array.from(lastMatchByTournament.entries())
+    .filter(([, lastDate]) => lastDate >= startDate && lastDate <= endDate)
+    .map(([tournamentId]) => tournamentId);
+
+  const registrations = tournamentIds.length > 0
+    ? await service
+        .from("tournament_registration_payments")
+        .select(`
+          id, payment_method_id, is_registration_free, apply_registration_discount, paid_at,
+          team:tournament_team_id(is_substitute),
+          player:player_id(first_name, last_name, category_id, female_category_id),
+          tournament:tournament_id(
+            id, name, status, registration_fee, is_puntuable, is_category_specific,
+            is_suma_13_damas, category_id, prize_percent
+          )
+        `)
+        .eq("club_id", club.id)
+        .eq("has_paid", true)
+        .in("tournament_id", tournamentIds)
+    : { data: [], error: null };
+  if (missingSchema(registrations.error)) {
+    return { charges: [], prizes: [], cashPaymentMethodId: null, pendingScript: CLASSES_TOURNAMENTS_SCRIPT };
+  }
+  if (registrations.error) throw new Error(registrations.error.message);
 
   const methodRows: AccountMethod[] = (methods.data ?? []).map((row) => ({
     id: Number(row.id),
@@ -261,7 +285,7 @@ export async function loadClassTournamentCharges(
       orderId: null,
       tournamentPaymentId,
       label: `${tournament.name} · ${nameOf(player)}`,
-      date: dateOf(row.paid_at),
+      date: lastMatchByTournament.get(tournament.id) ?? dateOf(row.paid_at),
     });
   }
 

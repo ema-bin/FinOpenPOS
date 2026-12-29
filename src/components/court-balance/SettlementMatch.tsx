@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { usePermissions } from "@/components/permissions-provider";
 import { ExpectedSources } from "@/components/court-balance/ExpectedSources";
+import { ExpenseNoteInput } from "@/components/court-balance/ExpenseNoteInput";
 import { reconciliationTone, type ExpectedBySource, type ReconciliationTone } from "@/lib/finance/settlement-match";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +50,7 @@ type MatchRow = {
   sourceId: string | null;
   at: string | null;
   amountCents: number;
+  description?: string | null;
   kind: "collection" | "yield" | "withdrawal" | "refund";
   effectiveKind: "collection" | "yield" | "withdrawal" | "refund" | "ignored";
   ambiguous: boolean;
@@ -393,6 +395,12 @@ export function SettlementMatch({
                   </div>
                   <p className="text-sm">{expense.paymentMethodName}</p>
                   <p className="text-xs text-muted-foreground">{expense.sourceId ?? "Sin operación"}</p>
+                  <ExpenseNoteInput
+                    rowId={expense.id}
+                    initialValue={expense.description}
+                    canWrite={canWrite}
+                    invalidateKey={[queryKey, date]}
+                  />
                 </div>
               ))}
             </div>
@@ -403,6 +411,7 @@ export function SettlementMatch({
                     <TableHead>Fecha</TableHead>
                     <TableHead>Operación</TableHead>
                     <TableHead>Medio</TableHead>
+                    <TableHead>Descripción</TableHead>
                     <TableHead className="text-right">Monto</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -412,7 +421,15 @@ export function SettlementMatch({
                       <TableCell className="whitespace-nowrap">{whenOf(expense.at, data.timezone)}</TableCell>
                       <TableCell>{expense.sourceId ?? "Sin operación"}</TableCell>
                       <TableCell>{expense.paymentMethodName}</TableCell>
-                      <TableCell className="text-right">{pesos(expense.amountCents)}</TableCell>
+                      <TableCell>
+                        <ExpenseNoteInput
+                          rowId={expense.id}
+                          initialValue={expense.description}
+                          canWrite={canWrite}
+                          invalidateKey={[queryKey, date]}
+                        />
+                      </TableCell>
+                      <TableCell className="text-right whitespace-nowrap">{pesos(expense.amountCents)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

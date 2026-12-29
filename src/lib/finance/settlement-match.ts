@@ -26,6 +26,7 @@ export type SettlementMovement = {
   subUnit: string | null;
   amountCents: number;
   at: string | null;
+  description?: string | null;
 };
 
 export type SettlementMarkInput = {
@@ -45,6 +46,7 @@ export type SettlementCrossRow = {
   sourceId: string | null;
   at: string | null;
   amountCents: number;
+  description?: string | null;
   kind: SettlementKind;
   effectiveKind: SettlementKind | "ignored";
   mark: SettlementMarkInput | null;
@@ -156,6 +158,7 @@ export type MonthExpense = {
   at: string | null;
   amountCents: number;
   kind: SettlementKind;
+  description?: string | null;
 };
 
 /** Todo monto negativo del mes. Sigue guardado y no entra en lo cobrado de canchas. */
@@ -169,6 +172,7 @@ export function monthExpenses(rows: SettlementMovement[]): MonthExpense[] {
       at: row.at,
       amountCents: row.amountCents,
       kind: settlementKind(row),
+      description: row.description ?? null,
     }))
     .sort((a, b) => (a.at ?? "").localeCompare(b.at ?? "") || a.id - b.id);
 }
@@ -315,6 +319,7 @@ export function crossSettlements(input: {
         sourceId: row.sourceId,
         at: row.at,
         amountCents: row.amountCents,
+        description: row.description ?? null,
         kind,
         effectiveKind: effect,
         mark,

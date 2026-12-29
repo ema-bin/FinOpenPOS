@@ -284,13 +284,23 @@ async function monthRows(
   const clock = courtDayClock(timeZone);
   const start = businessDayRange(startDate, clock).start;
   const end = businessDayRange(endDate, clock).end;
-  const stored = await service
+  const baseCols = "id, payment_method_id, source_id, transaction_type, payment_method_type, business_unit, sub_unit, transaction_amount, transaction_date";
+  let stored = await service
     .from("mp_settlement_rows")
-    .select("id, payment_method_id, source_id, transaction_type, payment_method_type, business_unit, sub_unit, transaction_amount, transaction_date")
+    .select(`${baseCols}, description`)
     .eq("club_id", clubId)
     .in("payment_method_id", paymentMethodIds)
     .gte("transaction_date", start.toISOString())
     .lt("transaction_date", end.toISOString());
+  if (stored.error && (stored.error.code === "42703" || stored.error.code === "PGRST204" || /description/i.test(stored.error.message ?? ""))) {
+    stored = await service
+      .from("mp_settlement_rows")
+      .select(baseCols)
+      .eq("club_id", clubId)
+      .in("payment_method_id", paymentMethodIds)
+      .gte("transaction_date", start.toISOString())
+      .lt("transaction_date", end.toISOString()) as typeof stored;
+  }
   if (missingTable(stored.error, "mp_settlement_rows")) {
     return { error: NextResponse.json({ error: `Falta aplicar ${ROWS_SCRIPT}` }, { status: 503 }) };
   }
@@ -310,6 +320,7 @@ async function monthRows(
       subUnit: row.sub_unit == null ? null : String(row.sub_unit),
       amountCents,
       at,
+      description: row.description == null ? null : String(row.description),
       date: currentBusinessDate(new Date(at), clock),
     }];
   });

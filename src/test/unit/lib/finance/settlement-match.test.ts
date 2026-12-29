@@ -203,6 +203,7 @@ describe("cruce de liquidaciones", () => {
         at: "2026-11-02T13:43:00.000Z",
         amountCents: -82_039_437,
         kind: "collection",
+        description: null,
       },
     ]);
   });

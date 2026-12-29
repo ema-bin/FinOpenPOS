@@ -159,13 +159,23 @@ async function dayContext(userId: string, date: string) {
       return { error: NextResponse.json({ error: `Falta aplicar ${MATCH_SCRIPT}` }, { status: 503 }) };
     }
     if (probe.error) return { error: NextResponse.json({ error: probe.error.message }, { status: 500 }) };
-    const stored = await service
+    const baseCols = "id, payment_method_id, source_id, transaction_type, payment_method_type, business_unit, sub_unit, transaction_amount, transaction_date";
+    let stored = await service
       .from("mp_settlement_rows")
-      .select("id, payment_method_id, source_id, transaction_type, payment_method_type, business_unit, sub_unit, transaction_amount, transaction_date")
+      .select(`${baseCols}, description`)
       .eq("club_id", clubId)
       .in("payment_method_id", mpIds)
       .gte("transaction_date", start.toISOString())
       .lt("transaction_date", end.toISOString());
+    if (stored.error && (stored.error.code === "42703" || stored.error.code === "PGRST204" || /description/i.test(stored.error.message ?? ""))) {
+      stored = await service
+        .from("mp_settlement_rows")
+        .select(baseCols)
+        .eq("club_id", clubId)
+        .in("payment_method_id", mpIds)
+        .gte("transaction_date", start.toISOString())
+        .lt("transaction_date", end.toISOString()) as typeof stored;
+    }
     if (missingTable(stored.error, "mp_settlement_rows")) {
       return { error: NextResponse.json({ error: `Falta aplicar ${ROWS_SCRIPT}` }, { status: 503 }) };
     }
@@ -183,6 +193,7 @@ async function dayContext(userId: string, date: string) {
         subUnit: row.sub_unit == null ? null : String(row.sub_unit),
         amountCents,
         at: row.transaction_date == null ? null : String(row.transaction_date),
+        description: row.description == null ? null : String(row.description),
       }];
     });
   }

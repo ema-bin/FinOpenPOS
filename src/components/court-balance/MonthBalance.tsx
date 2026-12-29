@@ -6,7 +6,9 @@ import { weekdayOf } from "@/lib/class-time";
 import { reconciliationTone, type ExpectedBySource } from "@/lib/finance/settlement-match";
 import type { TournamentPrize } from "@/lib/finance/class-tournament-charges";
 import { cn } from "@/lib/utils";
+import { usePermissions } from "@/components/permissions-provider";
 import { ExpectedSources } from "@/components/court-balance/ExpectedSources";
+import { ExpenseNoteInput } from "@/components/court-balance/ExpenseNoteInput";
 import { CourtOccupancyCard } from "@/components/court-balance/CourtOccupancyCard";
 import { TONE_CARD, TONE_TEXT } from "@/components/court-balance/SettlementMatch";
 import type { CourtOccupancy } from "@/lib/court-occupancy";
@@ -29,6 +31,7 @@ type MonthExpense = {
   amountCents: number;
   kind: "collection" | "yield" | "withdrawal" | "refund";
   paymentMethodName: string;
+  description?: string | null;
 };
 
 type MonthResponse = {
@@ -69,6 +72,8 @@ function chip(cents: number) {
 const WEEKDAYS = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"];
 
 export function MonthBalance({ month, onPickDay }: { month: string; onPickDay: (date: string) => void }) {
+  const { can, loading: permissionsLoading } = usePermissions();
+  const canWrite = !permissionsLoading && can("finance.manage");
   const query = useQuery({
     queryKey: ["court-balance-month", month],
     enabled: /^\d{4}-\d{2}$/.test(month),
@@ -276,6 +281,12 @@ export function MonthBalance({ month, onPickDay }: { month: string; onPickDay: (
                       </div>
                       <p className="text-sm">{expense.paymentMethodName}</p>
                       <p className="text-xs text-muted-foreground">{expense.sourceId ?? "Sin operación"}</p>
+                      <ExpenseNoteInput
+                        rowId={expense.id}
+                        initialValue={expense.description}
+                        canWrite={canWrite}
+                        invalidateKey={["court-balance-month", month]}
+                      />
                     </div>
                   ))}
                 </div>
@@ -286,6 +297,7 @@ export function MonthBalance({ month, onPickDay }: { month: string; onPickDay: (
                         <TableHead>Fecha</TableHead>
                         <TableHead>Operación</TableHead>
                         <TableHead>Medio</TableHead>
+                        <TableHead>Descripción</TableHead>
                         <TableHead className="text-right">Monto</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -295,7 +307,15 @@ export function MonthBalance({ month, onPickDay }: { month: string; onPickDay: (
                           <TableCell className="whitespace-nowrap">{whenOf(expense.at, timeZone)}</TableCell>
                           <TableCell>{expense.sourceId ?? "Sin operación"}</TableCell>
                           <TableCell>{expense.paymentMethodName}</TableCell>
-                          <TableCell className="text-right">{pesos(expense.amountCents)}</TableCell>
+                          <TableCell>
+                            <ExpenseNoteInput
+                              rowId={expense.id}
+                              initialValue={expense.description}
+                              canWrite={canWrite}
+                              invalidateKey={["court-balance-month", month]}
+                            />
+                          </TableCell>
+                          <TableCell className="text-right whitespace-nowrap">{pesos(expense.amountCents)}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
