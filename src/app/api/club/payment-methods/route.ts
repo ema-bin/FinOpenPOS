@@ -13,6 +13,12 @@ export async function GET() {
     if (!auth.ok) return auth.response;
     const service = createServiceClient();
     const clubId = await clubIdForUser(service, auth.userId);
+    const linked = await service
+      .from("payment_methods")
+      .select("id, name, scope, is_active, is_mercadopago, settlement_method_id")
+      .eq("club_id", clubId)
+      .order("name", { ascending: true });
+    if (!linked.error) return NextResponse.json(linked.data ?? []);
     const { data, error } = await service
       .from("payment_methods")
       .select("id, name, scope, is_active, is_mercadopago")

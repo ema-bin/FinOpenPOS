@@ -3,8 +3,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { weekdayOf } from "@/lib/class-time";
-import { reconciliationTone } from "@/lib/finance/settlement-match";
+import { reconciliationTone, type ExpectedBySource } from "@/lib/finance/settlement-match";
+import type { TournamentPrize } from "@/lib/finance/class-tournament-charges";
 import { cn } from "@/lib/utils";
+import { ExpectedSources } from "@/components/court-balance/ExpectedSources";
 import { CourtOccupancyCard } from "@/components/court-balance/CourtOccupancyCard";
 import { TONE_CARD, TONE_TEXT } from "@/components/court-balance/SettlementMatch";
 import type { CourtOccupancy } from "@/lib/court-occupancy";
@@ -17,6 +19,7 @@ type MonthMethod = {
   expectedCents: number;
   collectedCents: number;
   reconciles?: boolean;
+  sources?: ExpectedBySource;
 };
 
 type MonthExpense = {
@@ -32,6 +35,9 @@ type MonthResponse = {
   balance: { slotRevenueCents: number; packRevenueCents: number; totalRevenueCents: number };
   expectedCents: number;
   collectedCents: number;
+  sources?: ExpectedBySource;
+  prizes?: TournamentPrize[];
+  pendingScript?: string | null;
   methods: MonthMethod[];
   days: MonthDay[];
   timezone?: string;
@@ -79,6 +85,7 @@ export function MonthBalance({ month, onPickDay }: { month: string; onPickDay: (
   const lead = data && data.days.length > 0 ? (weekdayOf(data.days[0].date) + 6) % 7 : 0;
   const expenses = data?.expenses ?? [];
   const expenseCents = expenses.reduce((total, expense) => total + expense.amountCents, 0);
+  const prizes = data?.prizes ?? [];
   const timeZone = data?.timezone || "America/Argentina/Buenos_Aires";
 
   return (
@@ -110,6 +117,7 @@ export function MonthBalance({ month, onPickDay }: { month: string; onPickDay: (
             <div>
               <p className="text-xs text-muted-foreground">Debía entrar</p>
               <p className="text-lg font-semibold">{pesos(data.expectedCents)}</p>
+              <ExpectedSources sources={data.sources} />
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Entró en la cuenta</p>
@@ -122,11 +130,17 @@ export function MonthBalance({ month, onPickDay }: { month: string; onPickDay: (
             </div>
           </div>
 
+          {data.pendingScript ? (
+            <p className="text-sm text-destructive">
+              Clases y torneos todavía no se suman. Falta aplicar {data.pendingScript}
+            </p>
+          ) : null}
+
           {data.methods.length > 0 && (
             <section className="space-y-2">
               <h2 className="text-sm font-semibold">Por medio de pago</h2>
               <p className="text-xs text-muted-foreground">
-                Cada medio de cancha. Solo Mercado Pago se compara con lo que entró en la cuenta.
+                Solo Mercado Pago se compara con lo que entró en la cuenta, y ahí se suman las clases y los torneos que entran en ese medio.
               </p>
               <div className="space-y-2 md:hidden">
                 {data.methods.map((method) => {
@@ -151,6 +165,7 @@ export function MonthBalance({ month, onPickDay }: { month: string; onPickDay: (
                         <div>
                           <p className="text-xs text-muted-foreground">Debía entrar</p>
                           <p className="text-sm font-semibold">{pesos(method.expectedCents)}</p>
+                          <ExpectedSources sources={method.sources} />
                         </div>
                         <div>
                           <p className="text-xs text-muted-foreground">Entró</p>
@@ -193,7 +208,10 @@ export function MonthBalance({ month, onPickDay }: { month: string; onPickDay: (
                       return (
                         <TableRow key={method.paymentMethodId} className={TONE_CARD[methodTone.tone]}>
                           <TableCell>{method.paymentMethodName}</TableCell>
-                          <TableCell className="text-right">{pesos(method.expectedCents)}</TableCell>
+                          <TableCell className="text-right">
+                            {pesos(method.expectedCents)}
+                            <ExpectedSources sources={method.sources} />
+                          </TableCell>
                           <TableCell className="text-right">{pesos(method.collectedCents)}</TableCell>
                           <TableCell className={cn("text-right", TONE_TEXT[methodTone.tone])}>
                             {pesos(methodDifference)}
@@ -204,6 +222,30 @@ export function MonthBalance({ month, onPickDay }: { month: string; onPickDay: (
                     })}
                   </TableBody>
                 </Table>
+              </div>
+            </section>
+          )}
+
+          {prizes.length > 0 && (
+            <section className="space-y-2">
+              <h2 className="text-sm font-semibold">Premios de torneos en efectivo</h2>
+              <p className="text-xs text-muted-foreground">
+                Sale de las inscripciones pagadas en el mes, con cualquier medio. No cambia lo que debía entrar en Mercado Pago.
+              </p>
+              <div className="space-y-2 rounded-lg border p-3">
+                {prizes.map((prize) => (
+                  <div key={prize.tournamentId} className="flex items-start justify-between gap-3 text-sm">
+                    <div>
+                      <p>{prize.tournamentName}</p>
+                      <p className="text-xs text-muted-foreground">{prize.percent}% de {pesos(prize.collectedCents)}</p>
+                    </div>
+                    <p className="font-semibold">{pesos(prize.prizeCents)}</p>
+                  </div>
+                ))}
+                <div className="flex justify-between gap-3 border-t pt-2 text-sm font-semibold">
+                  <p>Total a repartir</p>
+                  <p>{pesos(prizes.reduce((total, prize) => total + prize.prizeCents, 0))}</p>
+                </div>
               </div>
             </section>
           )}

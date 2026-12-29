@@ -1,6 +1,6 @@
 export type SettlementKind = "collection" | "yield" | "withdrawal" | "refund";
 
-export type ChargeKind = "court_seat" | "pack" | "order";
+export type ChargeKind = "court_seat" | "pack" | "order" | "class_charge" | "tournament_payment";
 
 export type ExpectedCharge = {
   key: string;
@@ -11,6 +11,8 @@ export type ExpectedCharge = {
   seatIndex: number | null;
   packId: number | null;
   orderId: number | null;
+  classChargeId?: number | null;
+  tournamentPaymentId?: number | null;
   label: string;
 };
 
@@ -33,6 +35,8 @@ export type SettlementMarkInput = {
   seatIndex: number | null;
   packId: number | null;
   orderId: number | null;
+  classChargeId?: number | null;
+  tournamentPaymentId?: number | null;
 };
 
 export type SettlementCrossRow = {
@@ -190,7 +194,11 @@ export function chargeKey(charge: {
   seatIndex: number | null;
   packId: number | null;
   orderId?: number | null;
+  classChargeId?: number | null;
+  tournamentPaymentId?: number | null;
 }): string {
+  if (charge.kind === "class_charge") return `class:${charge.classChargeId}`;
+  if (charge.kind === "tournament_payment") return `tournament:${charge.tournamentPaymentId}`;
   if (charge.kind === "pack") return `pack:${charge.packId}`;
   if (charge.kind === "order") return `order:${charge.orderId}`;
   return `seat:${charge.courtSlotId}:${charge.seatIndex}`;
@@ -221,20 +229,25 @@ export function chargeFromSeat(input: {
 }
 
 function isChargeMark(kind: SettlementMarkInput["kind"]): kind is ChargeKind {
-  return kind === "court_seat" || kind === "pack" || kind === "order";
+  return kind !== "yield" && kind !== "withdrawal" && kind !== "ignored";
 }
 
 function markKey(mark: SettlementMarkInput): string | null {
-  if (mark.kind === "pack") {
-    return chargeKey({ kind: "pack", courtSlotId: null, seatIndex: null, packId: mark.packId });
+  if (!isChargeMark(mark.kind)) return null;
+  return chargeKey({ ...mark, kind: mark.kind });
+}
+
+export type ExpectedBySource = { courtsCents: number; classesCents: number; tournamentsCents: number };
+
+/** Separa lo que debía entrar en canchas (turnos y packs), clases y torneos. */
+export function expectedBySource(charges: Array<Pick<ExpectedCharge, "kind" | "amountCents">>): ExpectedBySource {
+  const total: ExpectedBySource = { courtsCents: 0, classesCents: 0, tournamentsCents: 0 };
+  for (const charge of charges) {
+    if (charge.kind === "class_charge") total.classesCents += charge.amountCents;
+    else if (charge.kind === "tournament_payment") total.tournamentsCents += charge.amountCents;
+    else total.courtsCents += charge.amountCents;
   }
-  if (mark.kind === "order") {
-    return chargeKey({ kind: "order", courtSlotId: null, seatIndex: null, packId: null, orderId: mark.orderId });
-  }
-  if (mark.kind === "court_seat") {
-    return chargeKey({ kind: "court_seat", courtSlotId: mark.courtSlotId, seatIndex: mark.seatIndex, packId: null });
-  }
-  return null;
+  return total;
 }
 
 function effectiveKind(kind: SettlementKind, mark: SettlementMarkInput | null): SettlementCrossRow["effectiveKind"] {
@@ -244,7 +257,7 @@ function effectiveKind(kind: SettlementKind, mark: SettlementMarkInput | null): 
 }
 
 /**
- * Cruza cobros de Mercado Pago con turnos y packs del mismo medio.
+ * Cruza cobros de Mercado Pago con turnos, packs, clases e inscripciones del mismo medio.
  * No elige una cancha cuando el monto aparece más de una vez.
  * El rendimiento, los retiros, las devoluciones y los cobros negativos no entran en la suma.
  */

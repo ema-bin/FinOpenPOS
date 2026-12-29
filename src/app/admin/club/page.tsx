@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ClubPrizePercent } from "@/components/club/ClubPrizePercent";
 import { Switch } from "@/components/ui/switch";
 import { usePermissions } from "@/components/permissions-provider";
 import { WEEKDAY_LABELS } from "@/lib/class-time";
@@ -557,6 +558,7 @@ export default function ClubSettingsPage() {
               onChange={(event) => set("registration_discount_percent", Number(event.target.value))}
             />
           </div>
+          <ClubPrizePercent disabled={!canWrite || !draft.module_tournaments} />
           <div className="max-w-md space-y-2">
             <div className="space-y-1">
               <p className="text-sm font-medium">Puntos por ronda</p>
