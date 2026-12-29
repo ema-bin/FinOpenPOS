@@ -239,16 +239,18 @@ function markKey(mark: SettlementMarkInput): string | null {
 
 export type ExpectedBySource = {
   courtsCents: number;
+  packsCents: number;
   classesCents: number;
   tournamentsCents: number;
   prizesCents?: number;
 };
 
-/** Separa lo que debía entrar en canchas (turnos y packs), clases y torneos. */
+/** Separa lo que debía entrar por turnos, packs, clases y torneos. */
 export function expectedBySource(charges: Array<Pick<ExpectedCharge, "kind" | "amountCents">>): ExpectedBySource {
-  const total: ExpectedBySource = { courtsCents: 0, classesCents: 0, tournamentsCents: 0 };
+  const total: ExpectedBySource = { courtsCents: 0, packsCents: 0, classesCents: 0, tournamentsCents: 0 };
   for (const charge of charges) {
-    if (charge.kind === "class_charge") total.classesCents += charge.amountCents;
+    if (charge.kind === "pack") total.packsCents += charge.amountCents;
+    else if (charge.kind === "class_charge") total.classesCents += charge.amountCents;
     else if (charge.kind === "tournament_payment") total.tournamentsCents += charge.amountCents;
     else total.courtsCents += charge.amountCents;
   }

@@ -85,11 +85,13 @@ describe("clases y torneos en el balance", () => {
     ]);
     expect(expectedBySource(result.charges.filter((c) => c.paymentMethodId === 1))).toEqual({
       courtsCents: 0,
+      packsCents: 0,
       classesCents: 4_000_000,
       tournamentsCents: 1_000_000,
     });
     expect(expectedBySource(result.charges.filter((c) => c.paymentMethodId === 5))).toEqual({
       courtsCents: 0,
+      packsCents: 0,
       classesCents: 0,
       tournamentsCents: 1_000_000,
     });

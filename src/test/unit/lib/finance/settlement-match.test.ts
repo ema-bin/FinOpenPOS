@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   chargeFromSeat,
   crossSettlements,
+  expectedBySource,
   monthExpenses,
   reconcileDates,
   reconcileMonth,
@@ -226,6 +227,16 @@ describe("cruce de liquidaciones", () => {
     })[0];
     expect(marked.rows.find((row) => row.id === 1)?.matched?.label).toBe("Central");
     expect(marked.rows.find((row) => row.id === 2)?.suggestion?.label).toBe("Cancha 2");
+  });
+
+  it("separa los packs de los turnos en el desglose", () => {
+    expect(expectedBySource([
+      { kind: "court_seat", amountCents: 1_000_000 },
+      { kind: "pack", amountCents: 250_000 },
+      { kind: "pack", amountCents: 150_000 },
+      { kind: "class_charge", amountCents: 400_000 },
+      { kind: "tournament_payment", amountCents: 600_000 },
+    ])).toEqual({ courtsCents: 1_000_000, packsCents: 400_000, classesCents: 400_000, tournamentsCents: 600_000 });
   });
 
   it("cruza un cobro con la venta de cantina del mismo monto", () => {
