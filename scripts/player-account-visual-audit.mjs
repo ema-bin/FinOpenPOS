@@ -29,7 +29,6 @@ const authShots = [
   { id: "06-header-auth", path: "/jugar" },
   { id: "07-perfil", path: "/perfil" },
   { id: "08-mis-complejos", path: "/mis-complejos" },
-  { id: "09-mis-solicitudes", path: "/mis-solicitudes" },
   { id: "10-vincular-ficha", path: "/vincular/complejo/pcp" },
 ];
 

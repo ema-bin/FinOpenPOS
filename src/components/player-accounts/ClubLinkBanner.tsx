@@ -47,10 +47,7 @@ export function ClubLinkBanner({ slug }: { slug: string }) {
   if (status.pending) {
     return (
       <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-200">
-        {status.pendingMessage || "Tu solicitud está siendo revisada por el complejo."}{" "}
-        <Link href="/mis-solicitudes" className="underline">
-          Ver estado
-        </Link>
+        {status.pendingMessage || "Tu solicitud está siendo revisada por el complejo."}
       </div>
     );
   }
