@@ -12,6 +12,7 @@ export async function POST() {
   if (user) {
     await recordPlayerAccountAudit({ actorId: user.id, userId: user.id, action: "player_logout" });
   }
-  await supabase.auth.signOut();
+  // Sin "local", Supabase cierra la sesión en todos los dispositivos.
+  await supabase.auth.signOut({ scope: "local" });
   return NextResponse.json({ ok: true });
 }
