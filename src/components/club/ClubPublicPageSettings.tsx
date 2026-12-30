@@ -6,7 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CollapsibleSettingsSection } from "@/components/club/CollapsibleSettingsSection";
+import { ClubPlayerAccountSettings } from "@/components/club/ClubPlayerAccountSettings";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -146,14 +147,12 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>Publicación</CardTitle>
-          <CardDescription>
-            Estado actual: {publicationLabel}. Una página no listada sigue siendo pública para quien tenga el enlace o el QR, pero no aparece en el buscador.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <CollapsibleSettingsSection
+        title="Publicación"
+        description={`Estado actual: ${publicationLabel}. Una página no listada sigue siendo pública para quien tenga el enlace o el QR, pero no aparece en el buscador.`}
+        summary={draft.slug ? `/${draft.slug}` : undefined}
+        defaultOpen
+      >
           <div className="flex items-center justify-between gap-3">
             <div>
               <Label>Habilitar página pública</Label>
@@ -218,11 +217,11 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
                   </a>
                 </Button>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-4">
                 {qrHome ? (
                   <div className="space-y-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={qrHome} alt="QR de la página del complejo" className="h-36 w-36" />
+                    <img src={qrHome} alt="QR de la página del complejo" className="h-28 w-28 max-w-full" />
                     <div className="flex gap-2">
                       <Button type="button" size="sm" variant="outline" onClick={() => void downloadQr(homeUrl, `${slug}-pagina.png`, "png")}>
                         PNG
@@ -236,7 +235,7 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
                 {qrSlots ? (
                   <div className="space-y-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={qrSlots} alt="QR de turnos" className="h-36 w-36" />
+                    <img src={qrSlots} alt="QR de turnos" className="h-28 w-28 max-w-full" />
                     <div className="flex gap-2">
                       <Button type="button" size="sm" variant="outline" onClick={() => void downloadQr(slotsUrl, `${slug}-turnos.png`, "png")}>
                         PNG
@@ -250,17 +249,13 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
               </div>
             </div>
           ) : null}
-        </CardContent>
-      </Card>
+      </CollapsibleSettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Identidad visual</CardTitle>
-          <CardDescription>
-            Si dejás el nombre vacío, se usa el de la ficha. El nombre interno del complejo no cambia. El logo y la portada se toman de la configuración del complejo. Portada recomendada: 1600×900 px, horizontal, con el motivo principal visible al recortar.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <CollapsibleSettingsSection
+        title="Identidad visual"
+        description="Si dejás el nombre vacío, se usa el de la ficha. El nombre interno del complejo no cambia. El logo y la portada se toman de la configuración del complejo. Portada recomendada: 1600×900 px, horizontal, con el motivo principal visible al recortar."
+        summary={draft.public_name || "Nombre de la ficha"}
+      >
           <div className="grid gap-2">
             <Label>Nombre público</Label>
             <Input value={draft.public_name ?? ""} disabled={!canWrite} onChange={(event) => set("public_name", event.target.value)} placeholder={draft.clubName} />
@@ -303,15 +298,13 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
             <Label>Descripción ampliada</Label>
             <Textarea value={draft.description ?? ""} disabled={!canWrite} onChange={(event) => set("description", event.target.value)} />
           </div>
-        </CardContent>
-      </Card>
+      </CollapsibleSettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Información y contacto</CardTitle>
-          <CardDescription>Publicá solo teléfonos de atención del complejo. No uses números personales de empleados.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <CollapsibleSettingsSection
+        title="Información y contacto"
+        description="Publicá solo teléfonos de atención del complejo. No uses números personales de empleados."
+        summary={[draft.city, draft.province].filter(Boolean).join(", ") || "Sin localidad"}
+      >
           <div className="grid gap-2">
             <Label>Dirección</Label>
             <Input value={draft.address ?? ""} disabled={!canWrite} onChange={(event) => set("address", event.target.value)} />
@@ -369,7 +362,7 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
           </div>
           <div className="grid gap-2">
             <Label>Características y servicios</Label>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-2 sm:grid-cols-3">
               {PUBLIC_AMENITIES.map((item) => {
                 const checked = (draft.amenities ?? []).includes(item.id);
                 return (
@@ -390,15 +383,13 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
               })}
             </div>
           </div>
-        </CardContent>
-      </Card>
+      </CollapsibleSettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Disponibilidad</CardTitle>
-          <CardDescription>La consulta pública solo lee el calendario ya generado. No crea turnos ni reservas.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <CollapsibleSettingsSection
+        title="Disponibilidad"
+        description="La consulta pública solo lee el calendario ya generado. No crea turnos ni reservas."
+        summary={`${draft.availability_enabled ? "Consulta activada" : "Consulta apagada"}${draft.show_prices ? " · Precios" : ""}${draft.show_occupied ? " · Grilla completa" : ""}`}
+      >
           <ToggleRow label="Habilitar consulta pública de disponibilidad" checked={draft.availability_enabled} disabled={!canWrite} onChange={(value) => set("availability_enabled", value)} />
           <ToggleRow label="Mostrar precios" hint="Si está apagado, los precios no se envían al navegador." checked={draft.show_prices} disabled={!canWrite} onChange={(value) => set("show_prices", value)} />
           <ToggleRow label="Mostrar horarios ocupados" hint="Habilita la grilla completa. Los ocupados no muestran datos de jugadores." checked={draft.show_occupied} disabled={!canWrite} onChange={(value) => set("show_occupied", value)} />
@@ -446,17 +437,13 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
               );
             })}
           </div>
-        </CardContent>
-      </Card>
+      </CollapsibleSettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Galería</CardTitle>
-          <CardDescription>
-            Hasta {PUBLIC_GALLERY_MAX} fotos del complejo. Recomendado: 1200 px de ancho o más, JPG o WebP. Si no hay fotos, la sección no se muestra.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <CollapsibleSettingsSection
+        title="Galería"
+        description={`Hasta ${PUBLIC_GALLERY_MAX} fotos del complejo. Recomendado: 1200 px de ancho o más, JPG o WebP. Si no hay fotos, la sección no se muestra.`}
+        summary={`${draft.gallery.length} ${draft.gallery.length === 1 ? "foto" : "fotos"}`}
+      >
           {(draft.gallery ?? []).map((image, index) => (
             <div key={`${image.imageUrl}-${index}`} className="grid gap-2 rounded-md border p-3 sm:grid-cols-[6rem_1fr_auto] sm:items-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -536,15 +523,13 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
               }}
             />
           ) : null}
-        </CardContent>
-      </Card>
+      </CollapsibleSettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Publicidades</CardTitle>
-          <CardDescription>Marcá cuáles se ven en la página pública. Las inactivas no aparecen aunque estén marcadas.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <CollapsibleSettingsSection
+        title="Publicidades"
+        description="Marcá cuáles se ven en la página pública. Las inactivas no aparecen aunque estén marcadas."
+        summary={`${draft.ads.filter((ad) => ad.isActive).length} activas · ${draft.ads.filter((ad) => ad.isActive && ad.showOnPublicPage).length} visibles`}
+      >
           <ToggleRow label="Mostrar publicidades en la página pública" checked={draft.show_ads} disabled={!canWrite} onChange={(value) => set("show_ads", value)} />
           {canWrite && draft.ads.some((ad) => ad.isActive && !ad.showOnPublicPage) ? (
             <Button
@@ -562,8 +547,9 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
             </Button>
           ) : null}
           {draft.ads.length === 0 ? <p className="text-sm text-muted-foreground">No hay publicidades cargadas.</p> : null}
+          <div className="grid gap-2 sm:grid-cols-2">
           {draft.ads.map((ad) => (
-            <div key={ad.id} className="flex flex-wrap items-center gap-3 text-sm">
+            <div key={ad.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <label className="flex items-center gap-2">
                 <Checkbox
                   checked={ad.showOnPublicPage}
@@ -593,8 +579,10 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
               </select>
             </div>
           ))}
-        </CardContent>
-      </Card>
+          </div>
+      </CollapsibleSettingsSection>
+
+      <ClubPlayerAccountSettings canWrite={canWrite} />
 
       {canWrite ? (
         <Button type="button" onClick={() => save.mutate(draft)} disabled={save.isPending}>
