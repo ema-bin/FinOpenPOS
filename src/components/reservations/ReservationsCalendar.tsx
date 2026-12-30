@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CalendarOffIcon, ChevronLeftIcon, ChevronRightIcon, Loader2Icon } from "lucide-react";
+import { CalendarOffIcon, ChevronLeftIcon, ChevronRightIcon, Loader2Icon, RefreshCwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -197,10 +197,11 @@ export function ReservationsCalendar({
       return response.json() as Promise<CourtOption[]>;
     },
   });
-  const { data: fixedBookings = [] } = useQuery({
+  const { data: fixedBookings = [], isFetching: fetchingFixed } = useQuery({
     queryKey: ["court-fixed-bookings"],
     queryFn: () => courtReservationsService.fixedBookings(),
   });
+  const refreshing = dayQueries.some((q) => q.isFetching) || fetchingFixed;
 
   const slotsByDay = dayQueries.map((query) => query.data ?? []);
   const loading = dayQueries.some((query) => query.isLoading);
@@ -386,6 +387,17 @@ export function ReservationsCalendar({
         </Button>
         <Button type="button" variant="ghost" onClick={() => setMonday(mondayOfWeek(today))}>
           Esta semana
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={refresh}
+          disabled={refreshing}
+          aria-label="Actualizar reservas"
+          title="Actualizar"
+        >
+          <RefreshCwIcon className={cn("h-4 w-4", refreshing && "animate-spin")} />
         </Button>
         {canWrite ? (
           <Button type="button" variant="outline" onClick={() => generateWeek.mutate()} disabled={generateWeek.isPending}>
