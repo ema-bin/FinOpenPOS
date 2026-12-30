@@ -209,6 +209,73 @@ export async function linkedAccountForPlayer(clubId: number, playerId: number) {
   return data?.user_id ? String(data.user_id) : null;
 }
 
+export type PlayerFixedBooking = {
+  id: number;
+  weekday: number;
+  startTime: string;
+  endTime: string;
+  courtName: string;
+  nextDate: string | null;
+};
+
+/** Turnos fijos vigentes de la ficha vinculada. Nunca devuelve los de otros jugadores. */
+export async function listPlayerFixedBookings(userId: string, slug: string): Promise<PlayerFixedBooking[]> {
+  const club = await loadClubAccountContext(slug);
+  if (!club.flags.accounts || !isCourtReservationsEnabledServer()) return [];
+  const player = await getCurrentPlayerForClub(userId, club.clubId);
+  if (!player) return [];
+
+  const service = createServiceClient();
+  const { data: clubRow } = await service
+    .from("clubs")
+    .select("timezone, module_reservations")
+    .eq("id", club.clubId)
+    .maybeSingle();
+  if (clubRow?.module_reservations === false) return [];
+  const timeZone = clubRow?.timezone || "America/Argentina/Buenos_Aires";
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+
+  const { data: rules, error } = await service
+    .from("court_fixed_bookings")
+    .select("id, weekday, start_time, end_time, court:court_id(name)")
+    .eq("club_id", club.clubId)
+    .eq("player_id", player.playerId)
+    .eq("is_active", true)
+    .or(`valid_until.is.null,valid_until.gte.${today}`)
+    .order("weekday", { ascending: true })
+    .order("start_time", { ascending: true });
+  if (error) throw new PlayerAccountError("No pudimos leer tus turnos fijos.", 500, "fixed_bookings_read_failed");
+  if (!rules?.length) return [];
+
+  const { data: slots, error: slotsError } = await service
+    .from("court_slots")
+    .select("fixed_booking_id, slot_date, start_time")
+    .eq("club_id", club.clubId)
+    .eq("reserved_player_id", player.playerId)
+    .eq("reservation_status", "reserved")
+    .in("fixed_booking_id", rules.map((rule) => rule.id))
+    .gte("slot_date", today)
+    .order("slot_date", { ascending: true });
+  if (slotsError) throw new PlayerAccountError("No pudimos leer tus turnos fijos.", 500, "fixed_bookings_read_failed");
+
+  return rules.map((rule) => {
+    const court = Array.isArray(rule.court) ? rule.court[0] : (rule.court as { name?: string } | null);
+    const next = (slots ?? []).find(
+      (slot) =>
+        Number(slot.fixed_booking_id) === Number(rule.id) &&
+        minutesUntilSlot(String(slot.slot_date), String(slot.start_time), timeZone) > 0
+    );
+    return {
+      id: Number(rule.id),
+      weekday: Number(rule.weekday),
+      startTime: String(rule.start_time).slice(0, 5),
+      endTime: String(rule.end_time).slice(0, 5),
+      courtName: court?.name ?? "Cancha",
+      nextDate: next ? String(next.slot_date).slice(0, 10) : null,
+    };
+  });
+}
+
 export async function listPlayerBookings(userId: string) {
   const service = createServiceClient();
   const { data: links, error } = await service
@@ -255,7 +322,7 @@ export async function listPlayerBookings(userId: string) {
       const date = String(slot.slot_date).slice(0, 10);
       const startTime = String(slot.start_time).slice(0, 5);
       const endTime = String(slot.end_time).slice(0, 5);
-      const canCancel = canCancelClub && channel === "web" && slot.reservation_source === "manual";
+      const canCancel = canCancelClub;
       const minutesLeft = minutesUntilSlot(date, startTime, timeZone);
       bookings.push({
         slotId: Number(slot.id),
@@ -268,6 +335,7 @@ export async function listPlayerBookings(userId: string) {
         clubSlug: page?.slug ?? null,
         clubWhatsapp: page?.public_whatsapp ? String(page.public_whatsapp) : null,
         channel,
+        isFixed: slot.reservation_source === "fixed",
         canCancel,
         canCancelNow: canCancel && minutesLeft >= rules.minCancelNotice,
         minCancelNoticeMinutes: rules.minCancelNotice,

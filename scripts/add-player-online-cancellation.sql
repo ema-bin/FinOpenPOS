@@ -1,5 +1,8 @@
 -- Cancelación online de jugadores y bitácora de reservas.
 -- Correr después de add-player-online-booking.sql.
+-- Se puede correr más de una vez.
+-- El jugador cancela cualquier turno suyo (web, WhatsApp, cargado por el club o fijo).
+-- En un turno fijo se libera solo ese día.
 -- Aditivo: no borra reservas, turnos ni jugadores.
 -- La cancelación online queda apagada hasta activarla por complejo.
 
@@ -85,9 +88,7 @@ BEGIN
     RAISE EXCEPTION 'RESERVATION:No se encontró la reserva';
   END IF;
   IF v_slot.reservation_status <> 'reserved'
-     OR v_slot.reserved_player_id IS DISTINCT FROM p_player_id
-     OR v_slot.reservation_source IS DISTINCT FROM 'manual'
-     OR v_slot.reservation_channel IS DISTINCT FROM 'web' THEN
+     OR v_slot.reserved_player_id IS DISTINCT FROM p_player_id THEN
     RAISE EXCEPTION 'RESERVATION:NOT_ALLOWED';
   END IF;
   IF reservation_slot_has_record(v_slot) THEN
@@ -104,6 +105,13 @@ BEGIN
   END IF;
 
   SELECT c.name INTO v_court_name FROM courts c WHERE c.id = v_slot.court_id;
+
+  -- Turno fijo: se libera solo este día. La regla semanal sigue igual.
+  IF v_slot.fixed_booking_id IS NOT NULL THEN
+    INSERT INTO court_fixed_booking_exceptions (club_id, fixed_booking_id, slot_date)
+    VALUES (p_club_id, v_slot.fixed_booking_id, v_slot.slot_date)
+    ON CONFLICT (fixed_booking_id, slot_date) DO NOTHING;
+  END IF;
 
   INSERT INTO court_reservation_events (
     club_id, slot_id, player_id, action, channel, slot_date, start_time, end_time, court_id
