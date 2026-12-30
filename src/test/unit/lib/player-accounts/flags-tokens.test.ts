@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { resolvePlayerAccountFlags, playerAccountsTestAuthEnabled, playerAccountsMockMessaging, onlineBookingEnabled, onlineCancellationEnabled } from "@/lib/player-accounts/flags";
+import { resolvePlayerAccountFlags, playerAccountsTestAuthEnabled, playerAccountsMockMessaging, onlineBookingEnabled, onlineCancellationEnabled, parseClubPlayerAccountSettingsInput } from "@/lib/player-accounts/flags";
 import { bookingPublicMessage } from "@/lib/player-accounts/booking-messages";
 import { generateOpaqueToken, hashToken, hashOtp, safeEqualHex } from "@/lib/player-accounts/tokens";
 import { safePlayerReturnPath } from "@/lib/player-accounts/redirects";
@@ -43,6 +43,43 @@ describe("flags", () => {
     process.env.PLAYER_ONLINE_CANCELLATION_ENABLED = "true";
     expect(onlineCancellationEnabled("pcp", { accounts_enabled: true, online_cancellation_enabled: false })).toBe(false);
     expect(onlineCancellationEnabled("pcp", { accounts_enabled: true, online_cancellation_enabled: true })).toBe(true);
+  });
+
+  it("parsea los interruptores de la configuración del club y apaga todo si se apagan las cuentas", () => {
+    expect(
+      parseClubPlayerAccountSettingsInput({
+        accounts_enabled: true,
+        link_requests_enabled: true,
+        online_booking_enabled: true,
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        accountsEnabled: true,
+        linkRequestsEnabled: true,
+        invitationsEnabled: false,
+        qrEnabled: false,
+        onlineBookingEnabled: true,
+        onlineCancellationEnabled: false,
+      },
+    });
+    expect(
+      parseClubPlayerAccountSettingsInput({ accounts_enabled: false, online_booking_enabled: true }),
+    ).toEqual({
+      ok: true,
+      value: {
+        accountsEnabled: false,
+        linkRequestsEnabled: false,
+        invitationsEnabled: false,
+        qrEnabled: false,
+        onlineBookingEnabled: false,
+        onlineCancellationEnabled: false,
+      },
+    });
+    expect(parseClubPlayerAccountSettingsInput({ accounts_enabled: "sí" })).toEqual({
+      ok: false,
+      error: "Hay un interruptor inválido",
+    });
   });
 
   it("nunca habilita auth de prueba ni mock en producción", () => {

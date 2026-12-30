@@ -19,6 +19,68 @@ export type ClubPlayerAccountSettings = {
   qr_ttl_seconds?: number | null;
 };
 
+/** Interruptores que el club puede prender o apagar desde Configuración. */
+export type ClubPlayerAccountSettingsInput = {
+  accountsEnabled: boolean;
+  linkRequestsEnabled: boolean;
+  invitationsEnabled: boolean;
+  qrEnabled: boolean;
+  onlineBookingEnabled: boolean;
+  onlineCancellationEnabled: boolean;
+};
+
+export function parseClubPlayerAccountSettingsInput(
+  body: unknown,
+): { ok: true; value: ClubPlayerAccountSettingsInput } | { ok: false; error: string } {
+  const raw = (body ?? {}) as Record<string, unknown>;
+  const read = (key: string): boolean | null => {
+    const value = raw[key];
+    if (value == null) return false;
+    return typeof value === "boolean" ? value : null;
+  };
+  const accountsEnabled = read("accounts_enabled");
+  const linkRequestsEnabled = read("link_requests_enabled");
+  const invitationsEnabled = read("invitations_enabled");
+  const qrEnabled = read("qr_enabled");
+  const onlineBookingEnabled = read("online_booking_enabled");
+  const onlineCancellationEnabled = read("online_cancellation_enabled");
+  if (
+    accountsEnabled == null ||
+    linkRequestsEnabled == null ||
+    invitationsEnabled == null ||
+    qrEnabled == null ||
+    onlineBookingEnabled == null ||
+    onlineCancellationEnabled == null
+  ) {
+    return { ok: false, error: "Hay un interruptor inválido" };
+  }
+  // Sin cuentas de jugadores en el club, el resto no tiene efecto.
+  if (!accountsEnabled) {
+    return {
+      ok: true,
+      value: {
+        accountsEnabled: false,
+        linkRequestsEnabled: false,
+        invitationsEnabled: false,
+        qrEnabled: false,
+        onlineBookingEnabled: false,
+        onlineCancellationEnabled: false,
+      },
+    };
+  }
+  return {
+    ok: true,
+    value: {
+      accountsEnabled,
+      linkRequestsEnabled,
+      invitationsEnabled,
+      qrEnabled,
+      onlineBookingEnabled,
+      onlineCancellationEnabled,
+    },
+  };
+}
+
 function envFlag(name: string): boolean {
   return (process.env[name] ?? "").trim().toLowerCase() === "true";
 }

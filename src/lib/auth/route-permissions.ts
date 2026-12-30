@@ -408,6 +408,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/club/whatsapp/templates": { GET: { kind: "authenticated" }, POST: { kind: "authenticated" } },
   "/api/club/whatsapp/settings": { GET: read("users.manage"), PUT: write("users.manage") },
   "/api/club/public-page": { GET: read("users.manage"), PUT: write("users.manage") },
+  "/api/club/player-accounts/settings": { GET: read("users.manage"), PUT: write("users.manage") },
   "/api/club/public-gallery": { POST: write("users.manage") },
   "/api/public/clubs": { GET: PUBLIC },
   "/api/public/clubs/[slug]": { GET: PUBLIC },
