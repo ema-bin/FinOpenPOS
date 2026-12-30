@@ -169,6 +169,16 @@ export async function cancelPlayerBooking(input: {
   const player = await getCurrentPlayerForClub(input.userId, club.clubId);
   if (!player) throw new PlayerAccountError("Primero tenés que vincular tu ficha en este complejo.", 409, "not_linked");
 
+  const { data: slotRow } = await service
+    .from("court_slots")
+    .select("reservation_source")
+    .eq("id", input.slotId)
+    .eq("club_id", club.clubId)
+    .maybeSingle();
+  if (slotRow?.reservation_source === "fixed") {
+    throw new PlayerAccountError("Los turnos fijos no se cancelan desde acá. Avisale al complejo.", 409, "fixed_not_cancellable");
+  }
+
   const rules = await clubBookingRules(club.clubId);
   const { data, error } = await service.rpc("player_cancel_court_reservation", {
     p_confirmation_key: input.confirmationKey,
@@ -211,6 +221,10 @@ export async function linkedAccountForPlayer(clubId: number, playerId: number) {
 
 export type PlayerFixedBooking = {
   id: number;
+  clubId: number;
+  clubName: string;
+  clubSlug: string | null;
+  clubWhatsapp: string | null;
   weekday: number;
   startTime: string;
   endTime: string;
@@ -218,28 +232,22 @@ export type PlayerFixedBooking = {
   nextDate: string | null;
 };
 
-/** Turnos fijos vigentes de la ficha vinculada. Nunca devuelve los de otros jugadores. */
-export async function listPlayerFixedBookings(userId: string, slug: string): Promise<PlayerFixedBooking[]> {
-  const club = await loadClubAccountContext(slug);
-  if (!club.flags.accounts || !isCourtReservationsEnabledServer()) return [];
-  const player = await getCurrentPlayerForClub(userId, club.clubId);
-  if (!player) return [];
-
+async function loadClubFixedBookingsForPlayer(input: {
+  clubId: number;
+  playerId: number;
+  timeZone: string;
+  clubName: string;
+  clubSlug: string | null;
+  clubWhatsapp: string | null;
+}): Promise<PlayerFixedBooking[]> {
   const service = createServiceClient();
-  const { data: clubRow } = await service
-    .from("clubs")
-    .select("timezone, module_reservations")
-    .eq("id", club.clubId)
-    .maybeSingle();
-  if (clubRow?.module_reservations === false) return [];
-  const timeZone = clubRow?.timezone || "America/Argentina/Buenos_Aires";
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: input.timeZone }).format(new Date());
 
   const { data: rules, error } = await service
     .from("court_fixed_bookings")
     .select("id, weekday, start_time, end_time, court:court_id(name)")
-    .eq("club_id", club.clubId)
-    .eq("player_id", player.playerId)
+    .eq("club_id", input.clubId)
+    .eq("player_id", input.playerId)
     .eq("is_active", true)
     .or(`valid_until.is.null,valid_until.gte.${today}`)
     .order("weekday", { ascending: true })
@@ -250,8 +258,8 @@ export async function listPlayerFixedBookings(userId: string, slug: string): Pro
   const { data: slots, error: slotsError } = await service
     .from("court_slots")
     .select("fixed_booking_id, slot_date, start_time")
-    .eq("club_id", club.clubId)
-    .eq("reserved_player_id", player.playerId)
+    .eq("club_id", input.clubId)
+    .eq("reserved_player_id", input.playerId)
     .eq("reservation_status", "reserved")
     .in("fixed_booking_id", rules.map((rule) => rule.id))
     .gte("slot_date", today)
@@ -263,10 +271,14 @@ export async function listPlayerFixedBookings(userId: string, slug: string): Pro
     const next = (slots ?? []).find(
       (slot) =>
         Number(slot.fixed_booking_id) === Number(rule.id) &&
-        minutesUntilSlot(String(slot.slot_date), String(slot.start_time), timeZone) > 0
+        minutesUntilSlot(String(slot.slot_date), String(slot.start_time), input.timeZone) > 0
     );
     return {
       id: Number(rule.id),
+      clubId: input.clubId,
+      clubName: input.clubName,
+      clubSlug: input.clubSlug,
+      clubWhatsapp: input.clubWhatsapp,
       weekday: Number(rule.weekday),
       startTime: String(rule.start_time).slice(0, 5),
       endTime: String(rule.end_time).slice(0, 5),
@@ -274,6 +286,66 @@ export async function listPlayerFixedBookings(userId: string, slug: string): Pro
       nextDate: next ? String(next.slot_date).slice(0, 10) : null,
     };
   });
+}
+
+/** Turnos fijos vigentes de la ficha vinculada en un complejo. */
+export async function listPlayerFixedBookings(userId: string, slug: string): Promise<PlayerFixedBooking[]> {
+  const club = await loadClubAccountContext(slug);
+  if (!club.flags.accounts || !isCourtReservationsEnabledServer()) return [];
+  const player = await getCurrentPlayerForClub(userId, club.clubId);
+  if (!player) return [];
+
+  const service = createServiceClient();
+  const [{ data: clubRow }, { data: page }] = await Promise.all([
+    service.from("clubs").select("timezone, module_reservations").eq("id", club.clubId).maybeSingle(),
+    service.from("club_public_pages").select("slug, public_name, public_whatsapp").eq("club_id", club.clubId).maybeSingle(),
+  ]);
+  if (clubRow?.module_reservations === false) return [];
+  return loadClubFixedBookingsForPlayer({
+    clubId: club.clubId,
+    playerId: player.playerId,
+    timeZone: clubRow?.timezone || "America/Argentina/Buenos_Aires",
+    clubName: page?.public_name ?? club.name,
+    clubSlug: page?.slug ?? club.slug,
+    clubWhatsapp: page?.public_whatsapp ? String(page.public_whatsapp) : null,
+  });
+}
+
+/** Todos los turnos fijos vigentes del jugador en sus complejos vinculados. */
+export async function listAllPlayerFixedBookings(userId: string): Promise<PlayerFixedBooking[]> {
+  if (!isCourtReservationsEnabledServer()) return [];
+  const service = createServiceClient();
+  const { data: links, error } = await service
+    .from("player_account_links")
+    .select("player_id, club_id")
+    .eq("user_id", userId)
+    .eq("status", "ACTIVE");
+  if (error) {
+    if (error.code === "42P01" || error.code === "PGRST205") return [];
+    throw new PlayerAccountError("No pudimos leer tus turnos fijos.", 500, "fixed_bookings_read_failed");
+  }
+
+  const fixedBookings: PlayerFixedBooking[] = [];
+  for (const link of links ?? []) {
+    const clubId = Number(link.club_id);
+    const [{ data: clubRow }, { data: page }] = await Promise.all([
+      service.from("clubs").select("timezone, module_reservations").eq("id", clubId).maybeSingle(),
+      service.from("club_public_pages").select("slug, public_name, public_whatsapp").eq("club_id", clubId).maybeSingle(),
+    ]);
+    if (clubRow?.module_reservations === false) continue;
+    const rows = await loadClubFixedBookingsForPlayer({
+      clubId,
+      playerId: Number(link.player_id),
+      timeZone: clubRow?.timezone || "America/Argentina/Buenos_Aires",
+      clubName: page?.public_name ?? "Complejo",
+      clubSlug: page?.slug ?? null,
+      clubWhatsapp: page?.public_whatsapp ? String(page.public_whatsapp) : null,
+    });
+    fixedBookings.push(...rows);
+  }
+  return fixedBookings.sort(
+    (a, b) => ((a.weekday + 6) % 7) - ((b.weekday + 6) % 7) || a.startTime.localeCompare(b.startTime)
+  );
 }
 
 export async function listPlayerBookings(userId: string) {
@@ -322,7 +394,7 @@ export async function listPlayerBookings(userId: string) {
       const date = String(slot.slot_date).slice(0, 10);
       const startTime = String(slot.start_time).slice(0, 5);
       const endTime = String(slot.end_time).slice(0, 5);
-      const canCancel = canCancelClub;
+      const canCancel = canCancelClub && slot.reservation_source !== "fixed";
       const minutesLeft = minutesUntilSlot(date, startTime, timeZone);
       bookings.push({
         slotId: Number(slot.id),
