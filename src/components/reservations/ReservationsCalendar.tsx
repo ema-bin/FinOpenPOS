@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CalendarOffIcon, ChevronLeftIcon, ChevronRightIcon, Loader2Icon } from "lucide-react";
+import { CalendarOffIcon, ChevronLeftIcon, ChevronRightIcon, Loader2Icon, RefreshCwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,7 +38,7 @@ const calendarCell =
   "relative flex h-8 max-h-8 w-full flex-col items-center justify-center overflow-hidden rounded-sm px-0.5 text-[9px] leading-tight transition-colors sm:h-9 sm:max-h-9 sm:rounded-md sm:px-1 sm:text-[10px] md:h-11 md:max-h-11 md:text-[11px]";
 const calendarEmptyCell = "h-8 sm:h-9 md:h-11";
 
-type CellTone = "free" | "reserved" | "fixed" | "class" | "tournament" | "missing";
+type CellTone = "free" | "reserved" | "online" | "fixed" | "class" | "tournament" | "missing";
 
 type CourtOption = { id: number; name: string };
 
@@ -54,6 +54,7 @@ type CellTarget = {
 const TONE_CLASS: Record<CellTone, string> = {
   free: "bg-green-600 text-white hover:bg-green-700",
   reserved: "bg-orange-500 text-white hover:bg-orange-600",
+  online: "bg-sky-600 text-white hover:bg-sky-700",
   fixed: "bg-red-600 text-white hover:bg-red-700",
   class: "bg-yellow-400 text-yellow-950 hover:bg-yellow-300",
   tournament: "bg-[#b24a32] text-white hover:bg-[#9a3e2a]",
@@ -63,6 +64,7 @@ const TONE_CLASS: Record<CellTone, string> = {
 const LEGEND: Array<{ tone: CellTone; label: string }> = [
   { tone: "free", label: "Disponible" },
   { tone: "reserved", label: "Reservado" },
+  { tone: "online", label: "Online" },
   { tone: "fixed", label: "Fijo" },
   { tone: "class", label: "Clase" },
   { tone: "tournament", label: "Torneo" },
@@ -119,7 +121,9 @@ function activeFixedBooking(
 function calendarTone(slot: ReservationSlotView | null, _booking?: CourtFixedBooking | undefined): CellTone {
   if (slot?.tournament_block) return "tournament";
   if (slot?.class_block) return "class";
-  if (slot?.reservation_status === "reserved" && slot.reservation_source !== "fixed") return "reserved";
+  if (slot?.reservation_status === "reserved" && slot.reservation_source !== "fixed") {
+    return slot.reservation_channel === "web" ? "online" : "reserved";
+  }
   if (slot?.reservation_source === "fixed") return "fixed";
   return "free";
 }
@@ -193,10 +197,11 @@ export function ReservationsCalendar({
       return response.json() as Promise<CourtOption[]>;
     },
   });
-  const { data: fixedBookings = [] } = useQuery({
+  const { data: fixedBookings = [], isFetching: fetchingFixed } = useQuery({
     queryKey: ["court-fixed-bookings"],
     queryFn: () => courtReservationsService.fixedBookings(),
   });
+  const refreshing = dayQueries.some((q) => q.isFetching) || fetchingFixed;
 
   const slotsByDay = dayQueries.map((query) => query.data ?? []);
   const loading = dayQueries.some((query) => query.isLoading);
@@ -358,7 +363,7 @@ export function ReservationsCalendar({
     : "free";
   const blocked = tone === "class" || tone === "tournament";
   const fixedLocked = mode === "calendar" && tone === "fixed";
-  const occasional = mode === "calendar" && tone === "reserved";
+  const occasional = mode === "calendar" && (tone === "reserved" || tone === "online");
   const weekdayLabel = target ? DAY_SHORT[weekdayOf(target.date)] : "";
 
   const dayColPercent = (100 - HOUR_COL_PERCENT) / dayColumnCount;
@@ -382,6 +387,17 @@ export function ReservationsCalendar({
         </Button>
         <Button type="button" variant="ghost" onClick={() => setMonday(mondayOfWeek(today))}>
           Esta semana
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={refresh}
+          disabled={refreshing}
+          aria-label="Actualizar reservas"
+          title="Actualizar"
+        >
+          <RefreshCwIcon className={cn("h-4 w-4", refreshing && "animate-spin")} />
         </Button>
         {canWrite ? (
           <Button type="button" variant="outline" onClick={() => generateWeek.mutate()} disabled={generateWeek.isPending}>
@@ -688,7 +704,7 @@ export function ReservationsCalendar({
                   {shortDate(target.date)}; la regla semanal no se toca. Para cambiar quién lo tiene siempre, usá Turnos
                   fijos.
                 </p>
-              ) : canWrite && !blocked ? (
+              ) : canWrite && !blocked && !occasional ? (
                 <PlayerSearchSelect
                   players={players}
                   value={playerId}
@@ -719,9 +735,9 @@ export function ReservationsCalendar({
                 Liberar este día
               </Button>
             ) : null}
-            {canWrite && !blocked && !fixedLocked ? (
+            {canWrite && !blocked && !fixedLocked && !occasional ? (
               <Button type="button" onClick={() => save.mutate()} disabled={save.isPending || playerId == null}>
-                {mode === "fixed" ? "Guardar" : occasional ? "Guardar jugador" : "Reservar"}
+                {mode === "fixed" ? "Guardar" : "Reservar"}
               </Button>
             ) : null}
           </DialogFooter>
@@ -776,9 +792,5 @@ async function saveOccasionalCell(target: CellTarget, playerId: number) {
     )?.id;
   }
   if (!slotId) throw new Error("No se encontró el turno");
-  if (target.slot?.reservation_status === "reserved") {
-    await courtReservationsService.setPlayer(slotId, playerId);
-    return;
-  }
   await courtReservationsService.reserve(slotId, playerId);
 }

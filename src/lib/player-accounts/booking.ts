@@ -23,6 +23,8 @@ type BookingRpcResult = {
   end_time?: string;
 };
 
+const MIN_WEB_CANCEL_NOTICE_MINUTES = 24 * 60;
+
 async function clubBookingRules(clubId: number) {
   const service = createServiceClient();
   const { data, error } = await service
@@ -31,13 +33,41 @@ async function clubBookingRules(clubId: number) {
     .eq("club_id", clubId)
     .maybeSingle();
   if (error || !data) {
-    return { minNotice: 30, minCancelNotice: 720, maxFuture: 3 as number | null };
+    return { minNotice: 30, minCancelNotice: MIN_WEB_CANCEL_NOTICE_MINUTES, maxFuture: 3 as number | null };
   }
+  const configuredCancel = Number.isFinite(Number(data.min_cancel_notice_minutes))
+    ? Number(data.min_cancel_notice_minutes)
+    : MIN_WEB_CANCEL_NOTICE_MINUTES;
   return {
     minNotice: Number.isFinite(Number(data.min_booking_notice_minutes)) ? Number(data.min_booking_notice_minutes) : 30,
-    minCancelNotice: Number.isFinite(Number(data.min_cancel_notice_minutes)) ? Number(data.min_cancel_notice_minutes) : 720,
+    minCancelNotice: Math.max(configuredCancel, MIN_WEB_CANCEL_NOTICE_MINUTES),
     maxFuture: data.max_future_bookings == null ? null : Number(data.max_future_bookings),
   };
+}
+
+/** Calcula cuántos minutos faltan para un turno (slot_date + start_time) en la zona horaria del club. */
+function minutesUntilSlot(slotDate: string, startTime: string, timeZone: string, now = new Date()): number {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+  const nowLocalMs = Date.UTC(
+    Number(get("year")),
+    Number(get("month")) - 1,
+    Number(get("day")),
+    Number(get("hour")),
+    Number(get("minute")),
+  );
+  const [y, m, d] = slotDate.slice(0, 10).split("-").map(Number);
+  const [hh, mm] = startTime.slice(0, 5).split(":").map(Number);
+  const slotLocalMs = Date.UTC(y, (m || 1) - 1, d || 1, hh || 0, mm || 0);
+  return Math.floor((slotLocalMs - nowLocalMs) / 60_000);
 }
 
 async function courtName(courtId: number | null | undefined) {
@@ -203,6 +233,7 @@ export async function listPlayerBookings(userId: string) {
       onlineCancellationEnabled(club.slug, club.settings) &&
       isCourtReservationsEnabledServer() &&
       clubRow?.module_reservations !== false;
+    const rules = await clubBookingRules(Number(link.club_id));
     const { data: slots, error: slotsError } = await service
       .from("court_slots")
       .select("id, slot_date, start_time, end_time, reservation_channel, reservation_source, court:court_id(name)")
@@ -213,21 +244,33 @@ export async function listPlayerBookings(userId: string) {
       .order("slot_date", { ascending: true })
       .limit(40);
     if (slotsError) throw new PlayerAccountError("No pudimos leer tus turnos.", 500, "bookings_read_failed");
-    const { data: page } = await service.from("club_public_pages").select("slug, public_name").eq("club_id", link.club_id).maybeSingle();
+    const { data: page } = await service
+      .from("club_public_pages")
+      .select("slug, public_name, public_whatsapp")
+      .eq("club_id", link.club_id)
+      .maybeSingle();
     for (const slot of slots ?? []) {
       const court = Array.isArray(slot.court) ? slot.court[0] : slot.court;
       const channel = slot.reservation_channel ? String(slot.reservation_channel) : null;
+      const date = String(slot.slot_date).slice(0, 10);
+      const startTime = String(slot.start_time).slice(0, 5);
+      const endTime = String(slot.end_time).slice(0, 5);
+      const canCancel = canCancelClub && channel === "web" && slot.reservation_source === "manual";
+      const minutesLeft = minutesUntilSlot(date, startTime, timeZone);
       bookings.push({
         slotId: Number(slot.id),
         clubId: Number(link.club_id),
-        date: String(slot.slot_date).slice(0, 10),
-        startTime: String(slot.start_time).slice(0, 5),
-        endTime: String(slot.end_time).slice(0, 5),
+        date,
+        startTime,
+        endTime,
         courtName: court?.name ?? "Cancha",
         clubName: page?.public_name ?? "Complejo",
         clubSlug: page?.slug ?? null,
+        clubWhatsapp: page?.public_whatsapp ? String(page.public_whatsapp) : null,
         channel,
-        canCancel: canCancelClub && channel === "web" && slot.reservation_source === "manual",
+        canCancel,
+        canCancelNow: canCancel && minutesLeft >= rules.minCancelNotice,
+        minCancelNoticeMinutes: rules.minCancelNotice,
       });
     }
   }
