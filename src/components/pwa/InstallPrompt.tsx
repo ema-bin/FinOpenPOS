@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { CheckIcon, PlusSquareIcon } from "lucide-react";
 import {
   BOOKING_CONFIRMED_EVENT,
   INSTALL_DISMISSED_KEY,
@@ -24,6 +25,25 @@ type InstallInfo = {
   platform: InstallPlatform;
   embedded: boolean;
 };
+
+function IosShareIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M12 3v12" />
+      <path d="m7 8 5-5 5 5" />
+      <path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+    </svg>
+  );
+}
 
 /**
  * Invitación a instalar PadelCentral como app.
@@ -149,6 +169,7 @@ export function InstallPrompt() {
   };
 
   const hints = installHint(info.platform, info.embedded);
+  const isIosSafari = info.platform === "ios" && !info.embedded && !deferred;
 
   return (
     <div
@@ -167,7 +188,34 @@ export function InstallPrompt() {
         </div>
       </div>
 
-      {!deferred ? (
+      {isIosSafari ? (
+        <ol className="mt-3 space-y-2 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-slate-200">
+          <li className="flex items-center gap-2.5">
+            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/20 text-sky-300">
+              <IosShareIcon className="h-4 w-4" />
+            </span>
+            <span>
+              Tocá <strong className="text-white">Compartir</strong> en la barra de abajo de Safari.
+            </span>
+          </li>
+          <li className="flex items-center gap-2.5">
+            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 text-slate-100">
+              <PlusSquareIcon className="h-4 w-4" />
+            </span>
+            <span>
+              Elegí <strong className="text-white">Agregar a pantalla de inicio</strong>.
+            </span>
+          </li>
+          <li className="flex items-center gap-2.5">
+            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-lime-400/20 text-lime-300">
+              <CheckIcon className="h-4 w-4" />
+            </span>
+            <span>
+              Tocá <strong className="text-white">Agregar</strong> arriba a la derecha.
+            </span>
+          </li>
+        </ol>
+      ) : !deferred ? (
         <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-slate-300">
           {hints.map((hint) => (
             <li key={hint}>{hint}</li>
