@@ -65,7 +65,8 @@ export async function loginAction(prevState: any, formData: FormData) {
 export async function logout() {
   const supabase = createClient()
   
-  const { error } = await supabase.auth.signOut()
+  // Sin "local", Supabase cierra la sesión en todos los dispositivos.
+  const { error } = await supabase.auth.signOut({ scope: "local" })
   
   if (error) {
     console.log(error)
