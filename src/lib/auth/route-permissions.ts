@@ -428,6 +428,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/player/clubs/[slug]/link-request": { POST: { kind: "authenticated" } },
   "/api/player/clubs/[slug]/link-request/confirm": { POST: { kind: "authenticated" } },
   "/api/player/clubs/[slug]/booking-status": { GET: PUBLIC },
+  "/api/player/clubs/[slug]/fixed-bookings": { GET: PUBLIC },
   "/api/player/clubs/[slug]/bookings": { POST: { kind: "authenticated" } },
   "/api/player/bookings": { GET: { kind: "authenticated" } },
   "/api/player/bookings/cancel": { POST: { kind: "authenticated" } },

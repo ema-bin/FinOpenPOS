@@ -202,7 +202,7 @@ export function ClubPlayerAccountSettings({ canWrite }: { canWrite: boolean }) {
           label="Cancelación online"
           hint={
             data.onlineCancellationColumnAvailable
-              ? "El jugador puede cancelar sus reservas web desde Mis turnos."
+              ? "El jugador puede cancelar sus turnos desde Mis turnos, con 24 hs de anticipación. En un turno fijo libera solo ese día."
               : `Falta aplicar ${CANCELLATION_SCRIPT}`
           }
           checked={draft.onlineCancellationEnabled}

@@ -19,6 +19,7 @@ type Booking = {
   clubSlug: string | null;
   clubWhatsapp?: string | null;
   channel: string | null;
+  isFixed?: boolean;
   canCancel: boolean;
   canCancelNow?: boolean;
   minCancelNoticeMinutes?: number;
@@ -110,9 +111,9 @@ export default function MyBookingsPage() {
         <div className="flex items-start gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-xs text-slate-300 sm:text-sm">
           <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-lime-300" />
           <p>
-            Podés cancelar tus reservas web desde la app con un mínimo de{" "}
+            Podés cancelar tus turnos desde la app con un mínimo de{" "}
             <span className="font-semibold text-white">24 horas de anticipación</span>. Si falta menos tiempo, avisale
-            directamente al complejo.
+            directamente al complejo. En un turno fijo se libera solo ese día.
           </p>
         </div>
 
@@ -176,6 +177,11 @@ export default function MyBookingsPage() {
                       <span className="rounded-md border border-white/15 bg-white/5 px-2 py-0.5 text-xs font-medium text-slate-200">
                         {booking.courtName}
                       </span>
+                      {booking.isFixed ? (
+                        <span className="rounded-md border border-lime-400/25 bg-lime-400/10 px-2 py-0.5 text-xs font-medium text-lime-200">
+                          Turno fijo
+                        </span>
+                      ) : null}
                     </div>
                     <p className="flex items-center gap-1.5 text-sm font-medium text-slate-200">
                       <ClockIcon className="h-3.5 w-3.5 text-lime-300" />
@@ -214,7 +220,7 @@ export default function MyBookingsPage() {
                           onClick={() => void cancel(booking)}
                           className="inline-flex min-h-9 items-center rounded-xl bg-rose-500 px-3 text-xs font-semibold text-white hover:bg-rose-600 disabled:opacity-60"
                         >
-                          {busyId === booking.slotId ? "Cancelando…" : "Sí, cancelar"}
+                          {busyId === booking.slotId ? "Cancelando…" : booking.isFixed ? "Sí, liberar" : "Sí, cancelar"}
                         </button>
                         <button
                           type="button"
@@ -233,7 +239,7 @@ export default function MyBookingsPage() {
                         className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-rose-400/35 bg-rose-500/10 px-3 text-xs font-medium text-rose-200 hover:bg-rose-500/20 disabled:opacity-60"
                       >
                         <XCircleIcon className="h-3.5 w-3.5" />
-                        Cancelar turno
+                        {booking.isFixed ? "Liberar este día" : "Cancelar turno"}
                       </button>
                     )
                   ) : waHref ? (

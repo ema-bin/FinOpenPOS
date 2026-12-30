@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CalendarDaysIcon, HeartIcon, InfoIcon, MapPinIcon } from "lucide-react";
 import { AvailabilityBoard } from "@/components/public-portal/AvailabilityBoard";
 import { ClubLinkBanner } from "@/components/player-accounts/ClubLinkBanner";
+import { PlayerFixedBookings } from "@/components/player-accounts/PlayerFixedBookings";
 import { ClubInfoView } from "@/components/public-portal/ClubInfoView";
 import { ShareButton } from "@/components/public-portal/ShareButton";
 import { SponsorsMarquee } from "@/components/public-portal/SponsorsMarquee";
@@ -196,6 +197,8 @@ export function ClubPublicView({
           </Link>
         </div>
       </nav>
+
+      {!preview && section !== "informacion" ? <PlayerFixedBookings slug={club.slug} /> : null}
 
       {showAvailability ? (
         <AvailabilityBoard
