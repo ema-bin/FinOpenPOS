@@ -25,6 +25,7 @@
     "audit:all": "node scripts/audit-run.mjs all",
     "audit:report": "node scripts/audit-report.mjs",
     "audit:zip": "node scripts/audit-zip.mjs",
+    "test:pwa": "playwright test -c playwright.pwa.config.ts",
     "postinstall": "node scripts/patch-next-font-loader.js"
   },
   "dependencies": {

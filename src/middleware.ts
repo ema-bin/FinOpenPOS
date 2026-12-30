@@ -14,6 +14,6 @@ export const config = {
      * - favicon.ico (favicon file)
      * /api entra: el middleware responde 401/403 según el permiso de la ruta.
      */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|offline.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }

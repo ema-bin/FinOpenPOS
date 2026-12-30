@@ -57,6 +57,16 @@ export function rememberClubVisit(slug: string, locality?: string | null): Playe
   });
 }
 
+/** Borra favoritos, recientes y último complejo guardados en este dispositivo. */
+export function clearPlayerPrefs(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(KEY);
+  } catch {
+    // Sin almacenamiento no hay nada que limpiar.
+  }
+}
+
 export function toggleFavorite(slug: string): PlayerPrefs {
   const current = readPlayerPrefs();
   const favorites = current.favorites.includes(slug)
