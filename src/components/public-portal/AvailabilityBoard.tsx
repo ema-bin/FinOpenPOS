@@ -15,6 +15,7 @@ import {
   RefreshCwIcon,
   XIcon,
 } from "lucide-react";
+import { BOOKING_CONFIRMED_EVENT } from "@/lib/pwa/install";
 import { ShareButton } from "@/components/public-portal/ShareButton";
 import { WhatsAppIcon } from "@/components/public-portal/WhatsAppIcon";
 import {
@@ -328,17 +329,29 @@ export function AvailabilityBoard({
     }
     setBookingBusy(true);
     setBookingMessage("");
-    const response = await fetch(`/api/player/clubs/${club.slug}/bookings`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        slotId: slot.slotId,
-        startTime: slot.startTime,
-        endTime: slot.endTime,
-        pricePerPlayer: club.showPrices ? slot.pricePerPlayer ?? null : null,
-        confirmationKey,
-      }),
-    });
+    let response: Response;
+    try {
+      response = await fetch(`/api/player/clubs/${club.slug}/bookings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slotId: slot.slotId,
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+          pricePerPlayer: club.showPrices ? slot.pricePerPlayer ?? null : null,
+          confirmationKey,
+        }),
+      });
+    } catch {
+      // Sin conexión no se reserva nada: el turno no queda confirmado a medias.
+      setBookingBusy(false);
+      setBookingMessage(
+        navigator.onLine
+          ? "No pudimos reservar el turno. Probá de nuevo en un momento."
+          : "Sin conexión: no pudimos reservar el turno. Cuando vuelva la señal, probá de nuevo."
+      );
+      return;
+    }
     const body = await response.json().catch(() => ({}));
     setBookingBusy(false);
     if (!response.ok) {
@@ -346,6 +359,7 @@ export function AvailabilityBoard({
       await query.refetch();
       return;
     }
+    window.dispatchEvent(new Event(BOOKING_CONFIRMED_EVENT));
     setBookingDone(true);
     setBookingMessage(body.message || "Tu turno quedó reservado.");
     await query.refetch();

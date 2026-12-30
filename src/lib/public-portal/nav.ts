@@ -56,6 +56,17 @@ export function writeClubNav(slug: string, patch: Partial<ClubNavState>): ClubNa
   return next;
 }
 
+/** Borra la navegación recordada de todos los complejos (al cerrar sesión). */
+export function clearClubNavCache(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const keys = Object.keys(window.sessionStorage).filter((key) => key.startsWith(PREFIX));
+    for (const key of keys) window.sessionStorage.removeItem(key);
+  } catch {
+    // Sin almacenamiento no hay nada que limpiar.
+  }
+}
+
 export function parseVistaParam(value: string | null | undefined): "available" | "grid" | null {
   if (value === "grilla" || value === "grid") return "grid";
   if (value === "disponibles" || value === "available") return "available";

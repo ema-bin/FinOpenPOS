@@ -3,6 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { DownloadIcon } from "lucide-react";
+import { clearClubNavCache } from "@/lib/public-portal/nav";
+import { clearPlayerPrefs } from "@/lib/public-portal/prefs";
+import { SHOW_INSTALL_EVENT, isStandaloneDisplay } from "@/lib/pwa/install";
 
 type SessionState = {
   enabled: boolean;
@@ -13,8 +18,17 @@ type SessionState = {
 export function PlayerAccountNav() {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [session, setSession] = useState<SessionState | null>(null);
   const [open, setOpen] = useState(false);
+  const [standalone, setStandalone] = useState(false);
+
+  useEffect(() => {
+    const nav = navigator as Navigator & { standalone?: boolean };
+    setStandalone(
+      isStandaloneDisplay(window.matchMedia("(display-mode: standalone)").matches, nav.standalone)
+    );
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,11 +92,33 @@ export function PlayerAccountNav() {
           <Link href="/mis-turnos" className="flex min-h-11 items-center rounded-xl px-3 text-sm hover:bg-white/10" onClick={() => setOpen(false)}>
             Mis turnos
           </Link>
+          {!standalone ? (
+            <button
+              type="button"
+              className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-white/10"
+              onClick={() => {
+                setOpen(false);
+                window.dispatchEvent(new Event(SHOW_INSTALL_EVENT));
+              }}
+            >
+              <DownloadIcon className="h-4 w-4 shrink-0" />
+              Instalar aplicación
+            </button>
+          ) : null}
           <button
             type="button"
             className="flex min-h-11 w-full items-center rounded-xl px-3 text-left text-sm hover:bg-white/10"
             onClick={async () => {
-              await fetch("/api/player/auth/logout", { method: "POST" });
+              try {
+                await fetch("/api/player/auth/logout", { method: "POST" });
+              } catch {
+                // Sin conexión el logout remoto puede fallar: se limpia igual.
+              }
+              // Nada de la sesión anterior queda en este dispositivo: ni la
+              // caché de consultas ni favoritos/recientes guardados.
+              queryClient.clear();
+              clearPlayerPrefs();
+              clearClubNavCache();
               setOpen(false);
               router.push("/jugar");
               router.refresh();
