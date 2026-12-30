@@ -88,7 +88,8 @@ BEGIN
     RAISE EXCEPTION 'RESERVATION:No se encontró la reserva';
   END IF;
   IF v_slot.reservation_status <> 'reserved'
-     OR v_slot.reserved_player_id IS DISTINCT FROM p_player_id THEN
+     OR v_slot.reserved_player_id IS DISTINCT FROM p_player_id
+     OR v_slot.reservation_source IS DISTINCT FROM 'manual' THEN
     RAISE EXCEPTION 'RESERVATION:NOT_ALLOWED';
   END IF;
   IF reservation_slot_has_record(v_slot) THEN
