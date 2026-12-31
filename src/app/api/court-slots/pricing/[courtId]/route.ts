@@ -19,8 +19,8 @@ export async function PUT(request: Request, { params }: RouteParams) {
       valid_from?: string;
     };
 
-    const courtId = parseInt(params.courtId, 10);
-    if (isNaN(courtId)) {
+    const courtId = Number(params.courtId);
+    if (!Number.isInteger(courtId) || courtId <= 0) {
       return NextResponse.json(
         { error: "Invalid court ID" },
         { status: 400 }

@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
+import { isSecureRequest } from '@/lib/supabase/secure-cookies'
 import { clubIdFromAuthCookies } from '@/lib/clubs/session-club'
 import { scopeClubClient } from '@/lib/clubs/scope-club-client'
 
@@ -22,8 +23,9 @@ export function createClient() {
           }>
         ) {
           try {
+            const secure = isSecureRequest(headers())
             cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
+              cookieStore.set(name, value, { ...options, secure })
             )
           } catch {
             // Called from a Server Component – safe to ignore

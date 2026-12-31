@@ -31,8 +31,9 @@ export async function GET(request: Request) {
     });
     return NextResponse.json(result);
   } catch (error) {
+    console.error("GET /api/public/clubs error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "No se pudieron cargar los complejos" },
+      { error: "No se pudieron cargar los complejos" },
       { status: 500 }
     );
   }

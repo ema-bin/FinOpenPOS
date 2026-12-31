@@ -3,6 +3,8 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requirePermission } from "@/lib/auth/require-permission";
+import { ClubContextError } from "@/lib/clubs/actor-club";
+import { requireClubUser } from "@/lib/auth/club-users";
 import { parseTemporaryPassword } from "@/lib/auth/create-user-input";
 
 type RouteParams = { params: { id: string } };
@@ -20,6 +22,8 @@ export async function POST(request: Request, { params }: RouteParams) {
     }
 
     const service = createServiceClient();
+    const target = await requireClubUser(service, auth.userId, params.id);
+    if (!target.ok) return target.response;
     const { error } = await service.auth.admin.updateUserById(params.id, {
       password: parsed.password,
     });
@@ -31,6 +35,9 @@ export async function POST(request: Request, { params }: RouteParams) {
 
     return NextResponse.json({ userId: params.id });
   } catch (error) {
+    if (error instanceof ClubContextError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error("POST /api/users/[id]/password error:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Internal server error" },

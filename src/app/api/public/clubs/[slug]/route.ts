@@ -32,8 +32,9 @@ export async function GET(request: Request, { params }: { params: { slug: string
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (error) {
+    console.error("GET /api/public/clubs error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "No se pudo cargar el complejo" },
+      { error: "No se pudo cargar el complejo" },
       { status: 500 }
     );
   }

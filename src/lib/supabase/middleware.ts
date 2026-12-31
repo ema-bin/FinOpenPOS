@@ -2,13 +2,14 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import type { CookieOptions } from "@supabase/ssr";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { FULL_ACCESS, type EffectiveAccess } from "@/lib/auth/permissions";
+import { EMPTY_ACCESS, FULL_ACCESS, type EffectiveAccess } from "@/lib/auth/permissions";
 import { loadRolePermissions } from "@/lib/auth/load-role-permissions";
 import { decideApiAccess, restrictWhatsAppPlatform } from "@/lib/auth/route-permissions";
 import { platformScopeFromClaims } from "@/lib/clubs/session-club";
 import { isPublicPlayerPath } from "@/lib/public-portal/slug";
 import { isPlayerAccountPath } from "@/lib/player-accounts/redirects";
 import { PERMISSION_DENIED_MESSAGE } from "@/lib/api-error";
+import { isSecureRequest } from "@/lib/supabase/secure-cookies";
 import {
   decodeJwtPayload,
   permissionsFromClaims,
@@ -20,21 +21,17 @@ import {
  * no hay consulta a la DB. No verificamos la firma acá: getClaims/getUser pegan al
  * Auth server y el middleware, corriendo en Edge lejos de esa región, se queda sin
  * tiempo. Las rutas de API igual llaman a getUser(), que rechaza un token falso.
- * Si el token es anterior al hook, se leen de la DB; si esa lectura falla, se deja
- * pasar para no dejar a nadie afuera por un error de red.
+ * Si el token es anterior al hook, se leen de la DB; null = esa lectura falló.
  */
 async function permissionsForSession(
   supabase: SupabaseClient,
   session: Session
-): Promise<EffectiveAccess> {
+): Promise<EffectiveAccess | null> {
   const fromToken = permissionsFromClaims(decodeJwtPayload(session.access_token));
   if (fromToken !== null) return fromToken;
 
   const fromDb = await loadRolePermissions(supabase, session.user.id);
-  if (fromDb === null) {
-    console.error("No se pudieron leer los permisos; se permite el acceso para no bloquear.");
-    return FULL_ACCESS;
-  }
+  if (fromDb === null) console.error("No se pudieron leer los permisos de la sesión.");
   return fromDb;
 }
 
@@ -75,7 +72,7 @@ export async function updateSession(request: NextRequest) {
           });
         
           cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
+            supabaseResponse.cookies.set(name, value, { ...options, secure: isSecureRequest(request.headers) })
           );
         }        
       },
@@ -98,9 +95,16 @@ export async function updateSession(request: NextRequest) {
     if (whatsappOnly === "forbidden") {
       return withSessionCookies(NextResponse.json({ error: "No disponible" }, { status: 404 }), supabaseResponse)
     }
-    const permissions = user && session ? await permissionsForSession(supabase, session) : { read: [], write: [] }
-    const decision = decideApiAccess(pathname, request.method, Boolean(user), permissions)
+    const permissions = user && session ? await permissionsForSession(supabase, session) : EMPTY_ACCESS
+    const decision = decideApiAccess(pathname, request.method, Boolean(user), permissions ?? EMPTY_ACCESS)
     if (decision === "allow") return supabaseResponse
+    // Muchas rutas dependen solo de este control: sin permisos confirmados no pasan.
+    if (decision === "forbidden" && permissions === null) {
+      return withSessionCookies(
+        NextResponse.json({ error: "No pudimos verificar tus permisos. Probá de nuevo." }, { status: 503 }),
+        supabaseResponse
+      )
+    }
     const status = decision === "unauthorized" ? 401 : 403
     const error = decision === "unauthorized" ? "Unauthorized" : PERMISSION_DENIED_MESSAGE
     return withSessionCookies(NextResponse.json({ error }, { status }), supabaseResponse)
@@ -132,7 +136,8 @@ export async function updateSession(request: NextRequest) {
   if (user && session) {
     const scope = platformScopeFromClaims(decodeJwtPayload(session.access_token))
     const whatsappOnly = restrictWhatsAppPlatform(pathname, request.method, scope)
-    const permissions = await permissionsForSession(supabase, session)
+    // En las páginas un error de red no deja a nadie afuera: los datos los protege la API.
+    const permissions = (await permissionsForSession(supabase, session)) ?? FULL_ACCESS
     const dest = whatsappOnly === "platform" ? "/admin/platform" : redirectForPermissions(pathname, permissions)
     if (dest) {
       const url = request.nextUrl.clone()
