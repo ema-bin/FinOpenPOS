@@ -375,19 +375,16 @@ export interface DiffAnalysisResult {
   proximosPasos: string[];
 }
 
-/** Esquema estricto que se le pide a OpenAI. */
+/** Esquema OpenAPI que se le pide a Gemini (responseSchema). */
 export const DIFF_ANALYSIS_JSON_SCHEMA = {
-  type: "object",
-  additionalProperties: false,
+  type: "OBJECT",
   required: ["resumen", "hallazgos", "crucesPorTurno", "proximosPasos"],
   properties: {
-    resumen: { type: "string" },
+    resumen: { type: "STRING" },
     hallazgos: {
-      type: "array",
-      maxItems: 8,
+      type: "ARRAY",
       items: {
-        type: "object",
-        additionalProperties: false,
+        type: "OBJECT",
         required: [
           "titulo",
           "explicacion",
@@ -401,25 +398,23 @@ export const DIFF_ANALYSIS_JSON_SCHEMA = {
           "revisionSugerida",
         ],
         properties: {
-          titulo: { type: "string" },
-          explicacion: { type: "string" },
-          confianza: { type: "string", enum: ["alta", "media", "baja"] },
-          medioPago: { type: ["string", "null"] },
-          cancha: { type: ["string", "null"] },
-          turnoDesde: { type: ["string", "null"] },
-          turnoHasta: { type: ["string", "null"] },
-          operacion: { type: ["string", "null"] },
-          montoCents: { type: ["integer", "null"] },
-          revisionSugerida: { type: "string" },
+          titulo: { type: "STRING" },
+          explicacion: { type: "STRING" },
+          confianza: { type: "STRING", enum: ["alta", "media", "baja"] },
+          medioPago: { type: "STRING", nullable: true },
+          cancha: { type: "STRING", nullable: true },
+          turnoDesde: { type: "STRING", nullable: true },
+          turnoHasta: { type: "STRING", nullable: true },
+          operacion: { type: "STRING", nullable: true },
+          montoCents: { type: "INTEGER", nullable: true },
+          revisionSugerida: { type: "STRING" },
         },
       },
     },
     crucesPorTurno: {
-      type: "array",
-      maxItems: 40,
+      type: "ARRAY",
       items: {
-        type: "object",
-        additionalProperties: false,
+        type: "OBJECT",
         required: [
           "medioPago",
           "cancha",
@@ -431,18 +426,18 @@ export const DIFF_ANALYSIS_JSON_SCHEMA = {
           "detalle",
         ],
         properties: {
-          medioPago: { type: "string" },
-          cancha: { type: "string" },
-          turnoDesde: { type: "string" },
-          turnoHasta: { type: "string" },
-          pagosEsperados: { type: "integer" },
-          transferencias: { type: "array", maxItems: 12, items: { type: "string" } },
-          diferenciaCents: { type: "integer" },
-          detalle: { type: "string" },
+          medioPago: { type: "STRING" },
+          cancha: { type: "STRING" },
+          turnoDesde: { type: "STRING" },
+          turnoHasta: { type: "STRING" },
+          pagosEsperados: { type: "INTEGER" },
+          transferencias: { type: "ARRAY", items: { type: "STRING" } },
+          diferenciaCents: { type: "INTEGER" },
+          detalle: { type: "STRING" },
         },
       },
     },
-    proximosPasos: { type: "array", maxItems: 8, items: { type: "string" } },
+    proximosPasos: { type: "ARRAY", items: { type: "STRING" } },
   },
 } as const;
 
@@ -673,6 +668,7 @@ function upstreamMessage(status: number, detail: string): string {
   if (status === 404) return "Gemini no encontró el modelo (404). Revisá GEMINI_MODEL en el servidor.";
   if (status === 429) return "Se alcanzó el límite de uso de Gemini (429). Probá más tarde o revisá la cuota de la clave.";
   if (status >= 500) return `Gemini no está disponible en este momento (${status}). Probá de nuevo en un rato.`;
+  if (detail) return `Gemini rechazó la consulta (${status}): ${truncate(detail, 200)}`;
   return `Gemini rechazó la consulta (${status}). El detalle está en el log del servidor.`;
 }
 
@@ -705,7 +701,7 @@ export async function analyzeDayDiff(
         ],
         generationConfig: {
           responseMimeType: "application/json",
-          responseJsonSchema: DIFF_ANALYSIS_JSON_SCHEMA,
+          responseSchema: DIFF_ANALYSIS_JSON_SCHEMA,
           // El razonamiento del modelo también consume este límite.
           maxOutputTokens: 16_000,
         },
