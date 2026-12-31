@@ -4,7 +4,11 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { ClubContextError } from "@/lib/clubs/actor-club";
-import { requireClubUser } from "@/lib/auth/club-users";
+import {
+  actorCanManageSystemAccounts,
+  requireClubUser,
+  userHasSystemRole,
+} from "@/lib/auth/club-users";
 import { parseTemporaryPassword } from "@/lib/auth/create-user-input";
 
 type RouteParams = { params: { id: string } };
@@ -24,6 +28,18 @@ export async function POST(request: Request, { params }: RouteParams) {
     const service = createServiceClient();
     const target = await requireClubUser(service, auth.userId, params.id);
     if (!target.ok) return target.response;
+
+    // Resetear la contraseña de una cuenta Admin: solo otro Admin de sistema.
+    if (
+      (await userHasSystemRole(service, params.id, target.clubId)) &&
+      !(await actorCanManageSystemAccounts(service, auth.userId, target.clubId))
+    ) {
+      return NextResponse.json(
+        { error: "Solo un administrador del sistema puede modificar esta cuenta." },
+        { status: 403 }
+      );
+    }
+
     const { error } = await service.auth.admin.updateUserById(params.id, {
       password: parsed.password,
     });

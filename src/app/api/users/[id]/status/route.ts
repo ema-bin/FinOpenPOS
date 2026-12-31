@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { ClubContextError } from "@/lib/clubs/actor-club";
-import { requireClubUser } from "@/lib/auth/club-users";
+import { actorCanManageSystemAccounts, requireClubUser } from "@/lib/auth/club-users";
 import { validateUserActiveChange } from "@/lib/auth/role-edit";
 
 type RouteParams = { params: { id: string } };
@@ -40,12 +40,24 @@ export async function POST(request: Request, { params }: RouteParams) {
     );
     const assignments = assignmentsResult.data ?? [];
     const currentRoleId = assignments.find((row) => row.user_id === params.id)?.role_id ?? null;
+    const targetIsSystem = currentRoleId != null && systemRoleIds.has(currentRoleId as number);
+
+    // Tocar una cuenta Admin: solo otro Admin de sistema (o la plataforma).
+    if (
+      targetIsSystem &&
+      !(await actorCanManageSystemAccounts(service, auth.userId, clubId))
+    ) {
+      return NextResponse.json(
+        { error: "Solo un administrador del sistema puede modificar esta cuenta." },
+        { status: 403 }
+      );
+    }
 
     const decision = validateUserActiveChange({
       actorId: auth.userId,
       targetId: params.id,
       active: body.active,
-      targetIsSystem: currentRoleId != null && systemRoleIds.has(currentRoleId as number),
+      targetIsSystem,
       systemAdminCount: assignments.filter((row) => systemRoleIds.has(row.role_id as number)).length,
     });
     if (!decision.ok) return NextResponse.json({ error: decision.error }, { status: 400 });

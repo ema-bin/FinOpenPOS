@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { ClubContextError } from "@/lib/clubs/actor-club";
-import { requireClubUser } from "@/lib/auth/club-users";
+import { actorCanManageSystemAccounts, requireClubUser } from "@/lib/auth/club-users";
 import { validateRoleChange } from "@/lib/auth/assign-user-role";
 
 type RouteParams = { params: { id: string } };
@@ -53,6 +53,19 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     const systemRoleIds = new Set(roles.filter((role) => role.is_system).map((role) => role.id));
     const currentRoleId =
       assignments.find((row) => row.user_id === targetId)?.role_id ?? null;
+
+    // Asignar el rol Admin o tocar una cuenta que lo tiene: solo otro Admin de sistema.
+    const involvesSystemRole =
+      nextRole.is_system || (currentRoleId != null && systemRoleIds.has(currentRoleId));
+    if (
+      involvesSystemRole &&
+      !(await actorCanManageSystemAccounts(service, auth.userId, clubId))
+    ) {
+      return NextResponse.json(
+        { error: "Solo un administrador del sistema puede asignar el rol Admin o modificar esta cuenta." },
+        { status: 403 }
+      );
+    }
 
     const decision = validateRoleChange({
       actorId: auth.userId,
