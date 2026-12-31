@@ -5,15 +5,19 @@ import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { ClubContextError } from "@/lib/clubs/actor-club";
 import {
-  analyzeDayDiff,
-  buildDiffDayPayload,
+  buildDiffPayload,
   DiffAnalysisAIError,
   diffSummary,
-  validateDiffAnalysis,
-  type DayForDiffAnalysis,
+  explainDayDiff,
+  parseDiffExplanation,
+  reservationNames,
+  type DiffExplanation,
+  type DiffPayload,
 } from "@/lib/finance/diff-analysis";
+import { crossByTime } from "@/lib/finance/diff-crossing";
 import { loadDaySettlement } from "@/lib/finance/load-day-settlement";
 import { createRepositories } from "@/lib/repository-factory";
+import type { CourtReservationSlot } from "@/repositories/court-reservations.repository";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
@@ -27,20 +31,24 @@ function failure(error: unknown) {
   return NextResponse.json({ error: message }, { status });
 }
 
+/** La explicación es un extra: si Gemini falla, el cruce se muestra igual. */
+async function explain(payload: DiffPayload, model: string): Promise<{ explanation: DiffExplanation | null; aiError: string | null }> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return { explanation: null, aiError: "Falta configurar GEMINI_API_KEY en el servidor." };
+  try {
+    const explanation = parseDiffExplanation(await explainDayDiff(payload, { apiKey, model }));
+    return { explanation, aiError: explanation ? null : "Gemini no devolvió una explicación legible." };
+  } catch (error) {
+    if (!(error instanceof DiffAnalysisAIError)) throw error;
+    console.error("POST /court-balance/analyze-diff Gemini:", error.code, error.message);
+    return { explanation: null, aiError: error.message };
+  }
+}
+
 export async function POST(request: Request) {
   try {
-    // Cuesta plata y es de finanzas: solo escritura de finance.manage.
     const auth = await requirePermission("finance.manage");
     if (!auth.ok) return auth.response;
-
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
-    if (!apiKey) {
-      return NextResponse.json(
-        { error: "Falta configurar GEMINI_API_KEY en el servidor para usar el análisis con IA." },
-        { status: 503 },
-      );
-    }
-    const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
 
     const body = (await request.json().catch(() => null)) as { date?: unknown } | null;
     const date = String(body?.date ?? "");
@@ -50,76 +58,52 @@ export async function POST(request: Request) {
 
     const day = await loadDaySettlement(auth.userId, date);
     if ("error" in day) return day.error;
-
-    const summary = diffSummary(day.methods);
-    if (!summary.anyDiff) {
+    if (!diffSummary(day.methods).anyDiff) {
       return NextResponse.json(
         { error: "Este día no tiene diferencias para analizar en los medios que concilian." },
         { status: 400 },
       );
     }
 
-    // Reserva de cada turno y notas del día: suman contexto, pero si esa carga
-    // falla el análisis sigue con lo demás.
-    let reservations: DayForDiffAnalysis["reservations"] = [];
-    let dayNotes: string | null = null;
-    try {
-      const repos = await createRepositories();
-      const [reservationRows, note] = await Promise.all([
-        repos.courtReservations.listDay(date).catch(() => []),
-        repos.courtSlotDayNotes.findByDate(date).catch(() => null),
-      ]);
-      reservations = reservationRows;
-      dayNotes = note?.notes ?? null;
-    } catch (error) {
-      console.error("POST /court-balance/analyze-diff contexto del día:", error);
-    }
+    // Reservas y notas suman contexto. Si esa carga falla, el análisis sigue.
+    const repos = await createRepositories();
+    const [reservations, note] = await Promise.all([
+      repos.courtReservations.listDay(date).catch((error): CourtReservationSlot[] => {
+        console.error("POST /court-balance/analyze-diff reservas:", error);
+        return [];
+      }),
+      repos.courtSlotDayNotes.findByDate(date).catch((error) => {
+        console.error("POST /court-balance/analyze-diff notas:", error);
+        return null;
+      }),
+    ]);
 
-    const payload = buildDiffDayPayload({
+    const crossings = crossByTime({
       date,
       timezone: day.timezone,
       methods: day.methods,
       charges: day.charges,
       slots: day.slots,
-      packs: day.packs,
-      prizes: day.prizes,
-      manualExpenses: day.manualExpenses,
-      reservations,
-      dayNotes,
-      pendingScript: day.pendingScript,
+      reservationNames: reservationNames(reservations),
     });
-
-    const raw = await analyzeDayDiff(payload, { apiKey, model });
-    const analysis = validateDiffAnalysis(raw, payload);
-    if (!analysis) {
-      return NextResponse.json(
-        { error: "Gemini devolvió un análisis que no se pudo verificar contra los datos del día. Probá de nuevo." },
-        { status: 502 },
-      );
-    }
-
-    return NextResponse.json({
-      date,
-      model,
-      generatedAt: new Date().toISOString(),
-      summary: {
-        totalDifferenceCents: summary.totalDifferenceCents,
-        compensatesBetweenMethods: summary.compensatesBetweenMethods,
-        differences: summary.differences,
+    const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
+    const payload = buildDiffPayload(
+      {
+        date,
+        timezone: day.timezone,
+        methods: day.methods,
+        charges: day.charges,
+        slots: day.slots,
+        packs: day.packs,
+        manualExpenses: day.manualExpenses,
+        reservations,
+        dayNotes: note?.notes ?? null,
       },
-      analysis,
-    });
+      crossings,
+    );
+    const { explanation, aiError } = await explain(payload, model);
+    return NextResponse.json({ date, model, crossings, explanation, aiError });
   } catch (error) {
-    if (error instanceof DiffAnalysisAIError) {
-      console.error("POST /court-balance/analyze-diff Gemini:", error.code, error.message);
-      if (error.code === "timeout") {
-        return NextResponse.json(
-          { error: "La consulta a Gemini tardó demasiado. Probá de nuevo en un rato." },
-          { status: 504 },
-        );
-      }
-      return NextResponse.json({ error: error.message }, { status: 502 });
-    }
     console.error("POST /court-balance/analyze-diff error:", error);
     return failure(error);
   }

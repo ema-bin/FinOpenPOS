@@ -6,7 +6,7 @@ import type {
 import type { CourtSlotWithCourt } from "@/models/db/court";
 import type { CourtReservationSlot } from "@/repositories/court-reservations.repository";
 import type { SlotPackSaleRow } from "@/repositories/slot-credits.repository";
-import type { TournamentPrize } from "@/lib/finance/class-tournament-charges";
+import type { CrossingTransfer, MethodCrossing } from "@/lib/finance/diff-crossing";
 
 export type DiffMethod = SettlementCrossMethod & {
   paymentMethodName: string;
@@ -29,93 +29,9 @@ export type DayForDiffAnalysis = {
   charges: ExpectedCharge[];
   slots: CourtSlotWithCourt[];
   packs: SlotPackSaleRow[];
-  prizes?: TournamentPrize[];
   manualExpenses: DiffManualExpense[];
   reservations?: CourtReservationSlot[];
   dayNotes?: string | null;
-  pendingScript?: string | null;
-};
-
-export type DiffPayloadSeat = {
-  puesto: number;
-  jugador: string | null;
-  medioPago: string | null;
-  usaCredito: boolean;
-  montoEsperadoCents: number | null;
-  nota: string | null;
-};
-
-export type DiffPayloadTurno = {
-  cancha: string;
-  desde: string;
-  hasta: string;
-  reserva: string | null;
-  tipoReserva: string | null;
-  nota: string | null;
-  puestos: DiffPayloadSeat[];
-};
-
-export type DiffDayPayload = {
-  fecha: string;
-  zonaHoraria: string;
-  resumenPorMedio: Array<{
-    medioPago: string;
-    concilia: boolean;
-    registradoCents: number;
-    entroEnLaCuentaCents: number;
-    diferenciaCents: number;
-    rendimientoCents: number;
-    retirosCents: number;
-    devolucionesCents: number;
-    pagosSinTarifa: number;
-    desgloseRegistrado: ExpectedBySource;
-  }>;
-  totalGeneral: {
-    registradoCents: number;
-    entroEnLaCuentaCents: number;
-    diferenciaCents: number;
-    seCompensaEntreMedios: boolean;
-  };
-  turnosJugados: DiffPayloadTurno[];
-  sinMedioDePago: Array<{ cancha: string; horario: string; puestos: number }>;
-  packsVendidos: Array<{
-    jugador: string;
-    pack: string;
-    creditos: number;
-    medioPago: string | null;
-    montoCents: number;
-    nota: string | null;
-  }>;
-  cargosQueNoSonTurnos: Array<{
-    tipo: string;
-    etiqueta: string;
-    medioPago: string;
-    montoCents: number;
-  }>;
-  premiosTorneosDescontados: Array<{ torneo: string; montoCents: number }>;
-  movimientos: Array<{
-    id: number;
-    operacion: string | null;
-    medioPago: string;
-    fechaHoraLocal: string;
-    horaLocal: string;
-    montoCents: number;
-    clase: string;
-    claseEfectiva: string;
-    descripcion: string | null;
-    cruceConfirmado: string | null;
-    sugerencia: string | null;
-    ambiguo: boolean;
-    candidatos: string[];
-  }>;
-  gastosManuales: Array<{
-    medioPago: string;
-    categoria: string;
-    montoCents: number;
-    descripcion: string | null;
-  }>;
-  notasDelDia: string | null;
-  aclaraciones: string[];
 };
 
 /** Diferencia por medio (entró menos lo registrado). Los medios que no concilian no entran. */
@@ -143,10 +59,6 @@ export function diffSummary(
   };
 }
 
-function clock(value: string): string {
-  return value.slice(0, 5);
-}
-
 function truncate(value: string | null | undefined, max: number): string | null {
   const text = (value ?? "").trim();
   if (!text) return null;
@@ -158,306 +70,124 @@ function personName(person: { first_name: string; last_name: string } | null | u
   return name || null;
 }
 
-function reservationLabel(row: CourtReservationSlot | undefined): { nombre: string | null; tipo: string | null } {
-  if (!row || row.reservation_status !== "reserved") return { nombre: null, tipo: null };
-  const tipo = row.reservation_source === "fixed"
-    ? "Fijo"
-    : row.reservation_channel === "whatsapp"
-      ? "WhatsApp"
-      : row.reservation_channel === "web"
-        ? "Online"
-        : row.reservation_channel === "admin"
-          ? "Administración"
-          : "Reserva";
-  return { nombre: row.reserved_player_name?.trim() || null, tipo };
+function pesosText(cents: number): string {
+  const amount = (Math.abs(cents) / 100).toLocaleString("es-AR", { maximumFractionDigits: 2 });
+  return `${cents < 0 ? "-" : ""}$${amount}`;
 }
 
-function localTimes(iso: string | null, timeZone: string): { fechaHoraLocal: string; horaLocal: string } {
-  if (!iso) return { fechaHoraLocal: "Sin fecha", horaLocal: "Sin fecha" };
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return { fechaHoraLocal: "Sin fecha", horaLocal: "Sin fecha" };
-  const parts = new Intl.DateTimeFormat("es-AR", {
-    timeZone,
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(date);
-  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
-  const horaLocal = `${part("hour")}:${part("minute")}`;
-  return {
-    fechaHoraLocal: `${part("day")}/${part("month")}/${part("year")} ${horaLocal}`,
-    horaLocal,
-  };
-}
-
-/** Pasa el día cargado por la conciliación a un payload compacto para el modelo. */
-export function buildDiffDayPayload(input: DayForDiffAnalysis): DiffDayPayload {
-  const chargeByKey = new Map(input.charges.map((charge) => [charge.key, charge]));
-  const nameByMethodId = new Map(input.methods.map((method) => [method.paymentMethodId, method.paymentMethodName]));
-  const reservationBySlot = new Map((input.reservations ?? []).map((row) => [row.id, row]));
-
-  const played = [...input.slots]
-    .filter((slot) => slot.was_played)
-    .sort((a, b) => a.start_time.localeCompare(b.start_time) || (a.court?.name ?? "").localeCompare(b.court?.name ?? "", "es"));
-
-  const turnosJugados: DiffPayloadTurno[] = [];
-  const sinMedioDePago: DiffDayPayload["sinMedioDePago"] = [];
-
-  for (const slot of played) {
-    const courtName = slot.court?.name ?? "Sin cancha";
-    const reserva = reservationLabel(reservationBySlot.get(slot.id));
-    const playerSlots: Array<{
-      player: CourtSlotWithCourt["player1"];
-      method: CourtSlotWithCourt["player1_payment_method"];
-      note: string | null;
-    }> = [
-      { player: slot.player1, method: slot.player1_payment_method, note: slot.player1_note },
-      { player: slot.player2, method: slot.player2_payment_method, note: slot.player2_note },
-      { player: slot.player3, method: slot.player3_payment_method, note: slot.player3_note },
-      { player: slot.player4, method: slot.player4_payment_method, note: slot.player4_note },
-    ];
-    const puestos: DiffPayloadSeat[] = playerSlots.map((seat, index) => {
-      const charge = chargeByKey.get(`seat:${slot.id}:${index + 1}`);
-      return {
-        puesto: index + 1,
-        jugador: personName(seat.player),
-        medioPago: seat.method?.name ?? null,
-        usaCredito: seat.method?.consumes_slot_credit === true,
-        montoEsperadoCents: charge?.amountCents ?? null,
-        nota: truncate(seat.note, 200),
-      };
-    });
-    turnosJugados.push({
-      cancha: courtName,
-      desde: clock(slot.start_time),
-      hasta: clock(slot.end_time),
-      reserva: reserva.nombre,
-      tipoReserva: reserva.tipo,
-      nota: truncate(slot.notes, 240),
-      puestos,
-    });
-    const unpaidSeats = puestos.filter((seat) => seat.medioPago == null).length;
-    if (unpaidSeats > 0) {
-      sinMedioDePago.push({
-        cancha: courtName,
-        horario: `${clock(slot.start_time)}–${clock(slot.end_time)}`,
-        puestos: unpaidSeats,
-      });
-    }
+export function reservationNames(rows: CourtReservationSlot[]): Map<number, string> {
+  const names = new Map<number, string>();
+  for (const row of rows) {
+    const name = row.reservation_status === "reserved" ? row.reserved_player_name?.trim() : null;
+    if (name) names.set(row.id, name);
   }
+  return names;
+}
 
-  const summary = diffSummary(input.methods);
-  const reconciling = input.methods.filter((method) => method.reconciles);
-
-  const movimientos = input.methods
-    .flatMap((method) =>
-      method.rows.map((row) => {
-        const { fechaHoraLocal, horaLocal } = localTimes(row.at, input.timezone);
-        return {
-          id: row.id,
-          operacion: row.sourceId,
-          medioPago: method.paymentMethodName,
-          fechaHoraLocal,
-          horaLocal,
-          montoCents: row.amountCents,
-          clase: row.kind,
-          claseEfectiva: row.effectiveKind,
-          descripcion: truncate(row.description ?? null, 200),
-          cruceConfirmado: row.matched?.label ?? null,
-          sugerencia: row.suggestion?.label ?? null,
-          ambiguo: row.ambiguous,
-          candidatos: row.candidates.slice(0, 8).map((candidate) => candidate.label),
-        };
-      }),
-    )
-    .sort((a, b) => a.fechaHoraLocal.localeCompare(b.fechaHoraLocal) || a.id - b.id);
-
+/** El cruce ya resuelto por el sistema, más el detalle que ayuda a explicarlo. Todo en pesos. */
+export function buildDiffPayload(input: DayForDiffAnalysis, crossings: MethodCrossing[]) {
+  const names = reservationNames(input.reservations ?? []);
+  const withDiff = new Set(crossings.map((crossing) => crossing.medioPago));
+  const transfer = (row: CrossingTransfer) => ({
+    hora: row.hora,
+    monto: pesosText(row.montoCents),
+    operacion: row.operacion,
+    cruceConfirmadoAMano: row.confirmada,
+  });
   return {
     fecha: input.date,
-    zonaHoraria: input.timezone,
-    resumenPorMedio: input.methods.map((method) => ({
-      medioPago: method.paymentMethodName,
-      concilia: method.reconciles,
-      registradoCents: method.expectedCents,
-      entroEnLaCuentaCents: method.collectedCents,
-      diferenciaCents: method.collectedCents - method.expectedCents,
-      rendimientoCents: method.yieldCents,
-      retirosCents: method.withdrawalCents,
-      devolucionesCents: method.refundCents,
-      pagosSinTarifa: method.missingTariff,
-      desgloseRegistrado: method.sources,
-    })),
-    totalGeneral: {
-      registradoCents: reconciling.reduce((sum, method) => sum + method.expectedCents, 0),
-      entroEnLaCuentaCents: reconciling.reduce((sum, method) => sum + method.collectedCents, 0),
-      diferenciaCents: summary.totalDifferenceCents,
-      seCompensaEntreMedios: summary.compensatesBetweenMethods,
-    },
-    turnosJugados,
-    sinMedioDePago,
-    packsVendidos: [...input.packs]
-      .sort((a, b) => a.id - b.id)
-      .map((pack) => ({
-        jugador: `${pack.first_name} ${pack.last_name}`.trim() || "Sin jugador",
-        pack: pack.name,
-        creditos: pack.credits,
-        medioPago: pack.payment_method_name,
-        montoCents: Math.round(Number(pack.amount_paid) * 100),
-        nota: truncate(pack.notes, 200),
+    mediosConDiferencia: crossings.map((crossing) => ({
+      medioPago: crossing.medioPago,
+      registrado: pesosText(crossing.esperadoCents),
+      entroEnLaCuenta: pesosText(crossing.entroCents),
+      diferencia: pesosText(crossing.diferenciaCents),
+      crucePorTurno: crossing.turnos.map((turno) => ({
+        turno: `${turno.cancha} ${turno.desde}–${turno.hasta}`,
+        reserva: turno.reserva,
+        pagosEsperados: turno.pagosEsperados,
+        transferencias: turno.transferencias.map(transfer),
+        diferencia: pesosText(turno.diferenciaCents),
       })),
-    cargosQueNoSonTurnos: input.charges
-      .filter((charge) => charge.kind !== "court_seat")
-      .map((charge) => ({
-        tipo: charge.kind,
-        etiqueta: charge.label,
-        medioPago: nameByMethodId.get(charge.paymentMethodId) ?? `Método #${charge.paymentMethodId}`,
-        montoCents: charge.amountCents,
+      packsClasesYTorneos: crossing.otrosCargos.map((charge) => ({
+        concepto: charge.etiqueta,
+        monto: pesosText(charge.montoCents),
+        transferencia: charge.transferencia ? transfer(charge.transferencia) : null,
       })),
-    premiosTorneosDescontados: (input.prizes ?? []).map((prize) => ({
-      torneo: prize.tournamentName,
-      montoCents: prize.prizeCents,
+      cobrosSinAsignar: crossing.cobrosSinAsignar.map(transfer),
     })),
-    movimientos,
+    turnosJugados: input.slots
+      .filter((slot) => slot.was_played)
+      .map((slot) => ({
+        turno: `${slot.court?.name ?? "Sin cancha"} ${slot.start_time.slice(0, 5)}–${slot.end_time.slice(0, 5)}`,
+        reserva: names.get(slot.id) ?? null,
+        nota: truncate(slot.notes, 240),
+        puestos: [
+          { player: slot.player1, method: slot.player1_payment_method, note: slot.player1_note },
+          { player: slot.player2, method: slot.player2_payment_method, note: slot.player2_note },
+          { player: slot.player3, method: slot.player3_payment_method, note: slot.player3_note },
+          { player: slot.player4, method: slot.player4_payment_method, note: slot.player4_note },
+        ].map((seat) => ({
+          jugador: personName(seat.player),
+          medioPago: seat.method?.name ?? "SIN MEDIO CARGADO",
+          usaCredito: seat.method?.consumes_slot_credit === true,
+          nota: truncate(seat.note, 200),
+        })),
+      })),
+    packsVendidos: input.packs.map((pack) => ({
+      jugador: `${pack.first_name} ${pack.last_name}`.trim() || "Sin jugador",
+      pack: pack.name,
+      medioPago: pack.payment_method_name,
+      monto: pesosText(Math.round(Number(pack.amount_paid) * 100)),
+      nota: truncate(pack.notes, 200),
+    })),
+    otrosMovimientos: input.methods
+      .filter((method) => withDiff.has(method.paymentMethodName))
+      .flatMap((method) =>
+        method.rows
+          .filter((row) => row.effectiveKind !== "collection" || row.amountCents <= 0)
+          .map((row) => ({
+            medioPago: method.paymentMethodName,
+            tipo: row.effectiveKind,
+            monto: pesosText(row.amountCents),
+            operacion: row.sourceId,
+            descripcion: truncate(row.description, 200),
+          })),
+      ),
     gastosManuales: input.manualExpenses.map((expense) => ({
       medioPago: expense.paymentMethodName,
-      categoria: expense.category,
-      montoCents: expense.amountCents,
+      monto: pesosText(expense.amountCents),
       descripcion: truncate(expense.description, 200),
     })),
-    notasDelDia: truncate(input.dayNotes ?? null, 600),
-    aclaraciones: [
-      "Todos los montos están en centavos de ARS (100 = $1).",
-      "Los jugadores suelen transferir al finalizar el turno: la horaLocal de un cobro suele estar cerca del fin del turno (hasta).",
-      "Cada medio de pago se analiza por separado: un sobrante en un medio no explica un faltante en otro, aunque el total general dé cero.",
-      "Un puesto con usaCredito=true no genera un cobro esperado; uno con medioPago pero montoEsperadoCents=null quedó sin tarifa.",
-      "clase/claseEfectiva yield, withdrawal, refund o ignored no son cobros de turnos; los montos negativos son gastos o retiros.",
-      "cruceConfirmado es una marca manual ya guardada; sugerencia es el único cargo del mismo monto; ambiguo significa que hay más de un cargo con ese monto y no se puede asegurar cuál es.",
-      ...(input.pendingScript
-        ? [`Falta aplicar ${input.pendingScript}: las clases y torneos pueden no estar en lo registrado.`]
-        : []),
-    ],
+    notasDelDia: truncate(input.dayNotes, 600),
   };
 }
 
-export type DiffConfidence = "alta" | "media" | "baja";
+export type DiffPayload = ReturnType<typeof buildDiffPayload>;
 
-export interface DiffFinding {
-  titulo: string;
+export interface DiffExplanation {
   explicacion: string;
-  confianza: DiffConfidence;
-  medioPago: string | null;
-  cancha: string | null;
-  turnoDesde: string | null;
-  turnoHasta: string | null;
-  operacion: string | null;
-  montoCents: number | null;
-  revisionSugerida: string;
-}
-
-export interface DiffSlotCrossing {
-  medioPago: string;
-  cancha: string;
-  turnoDesde: string;
-  turnoHasta: string;
-  pagosEsperados: number;
-  transferencias: string[];
-  diferenciaCents: number;
-  detalle: string;
-}
-
-export interface DiffAnalysisResult {
-  resumen: string;
-  hallazgos: DiffFinding[];
-  crucesPorTurno: DiffSlotCrossing[];
   proximosPasos: string[];
 }
 
 /** Esquema OpenAPI que se le pide a Gemini (responseSchema). */
-export const DIFF_ANALYSIS_JSON_SCHEMA = {
+const DIFF_ANALYSIS_SCHEMA = {
   type: "OBJECT",
-  required: ["resumen", "hallazgos", "crucesPorTurno", "proximosPasos"],
+  required: ["explicacion", "proximosPasos"],
   properties: {
-    resumen: { type: "STRING" },
-    hallazgos: {
-      type: "ARRAY",
-      items: {
-        type: "OBJECT",
-        required: [
-          "titulo",
-          "explicacion",
-          "confianza",
-          "medioPago",
-          "cancha",
-          "turnoDesde",
-          "turnoHasta",
-          "operacion",
-          "montoCents",
-          "revisionSugerida",
-        ],
-        properties: {
-          titulo: { type: "STRING" },
-          explicacion: { type: "STRING" },
-          confianza: { type: "STRING", enum: ["alta", "media", "baja"] },
-          medioPago: { type: "STRING", nullable: true },
-          cancha: { type: "STRING", nullable: true },
-          turnoDesde: { type: "STRING", nullable: true },
-          turnoHasta: { type: "STRING", nullable: true },
-          operacion: { type: "STRING", nullable: true },
-          montoCents: { type: "INTEGER", nullable: true },
-          revisionSugerida: { type: "STRING" },
-        },
-      },
-    },
-    crucesPorTurno: {
-      type: "ARRAY",
-      items: {
-        type: "OBJECT",
-        required: [
-          "medioPago",
-          "cancha",
-          "turnoDesde",
-          "turnoHasta",
-          "pagosEsperados",
-          "transferencias",
-          "diferenciaCents",
-          "detalle",
-        ],
-        properties: {
-          medioPago: { type: "STRING" },
-          cancha: { type: "STRING" },
-          turnoDesde: { type: "STRING" },
-          turnoHasta: { type: "STRING" },
-          pagosEsperados: { type: "INTEGER" },
-          transferencias: { type: "ARRAY", items: { type: "STRING" } },
-          diferenciaCents: { type: "INTEGER" },
-          detalle: { type: "STRING" },
-        },
-      },
-    },
+    explicacion: { type: "STRING" },
     proximosPasos: { type: "ARRAY", items: { type: "STRING" } },
   },
 } as const;
 
 export const DIFF_ANALYSIS_INSTRUCTIONS = [
-  "Sos un analista de conciliación de un club de pádel. Te paso el registro de un día y los movimientos que entraron en las cuentas.",
-  "Usá SOLO los datos enviados. No inventes turnos, horarios, nombres, operaciones ni montos. Cada hallazgo debe citar un turno, una operación o un cargo con referencia (en el schema) para que el sistema lo verifique; lo que no se pueda referenciar, no se afirma.",
-  "Analizá cada medio de pago por separado y nunca compensés un medio con otro, aunque el total general cierre.",
-  "Cruzá los puestos de cada turno con montoEsperadoCents contra los cobros recibidos: los jugadores suelen transferir al terminar el partido, así que compará la horaLocal del cobro con el fin del turno, y tené en cuenta el monto y si el cruce está confirmado, sugerido o es ambiguo.",
-  "Explicaciones posibles, en este orden de chequeo: pago recibido sin registrar en el sistema; cobro registrado en un medio pero que entró en otro; turno marcado como jugado con un medio equivocado; monto sin registrar por diferencia de tarifa o seña; movimiento que en realidad es de un pack, una clase o un torneo; rendimiento, retiro o devolución mal clasificado o marcado para ignorar; pago de otro día por el horario de cierre; crédito usado como si fuera cobro.",
-  "En crucesPorTurno incluí, por turno y medio que concilia con pagos esperados, una fila con: pagosEsperados = cantidad de puestos de ese turno con montoEsperadoCents en ese medio, transferencias = horas locales (HH:mm) de los cobros atribuibles a ese turno, y diferenciaCents = suma de esas transferencias menos la suma esperada. Solo filas con datos reales.",
-  "Escribí en español rioplatense, claro y breve, como para que el encargado del club sepa qué turno o movimiento revisar primero. En resumen, decilo en 2 o 3 frases. En proximosPasos, acciones concretas y ordenadas.",
+  "Ayudás al encargado de un club de pádel a encontrar por qué lo registrado en un medio de pago no coincide con lo que entró en la cuenta.",
+  "El sistema ya cruzó cada transferencia con un turno, por monto y por cercanía al final del partido (los jugadores suelen transferir al terminar). Está en crucePorTurno. No rehagas el cruce ni las cuentas: explicá los turnos cuya diferencia no es $0 y los cobrosSinAsignar.",
+  "Usá solo los datos enviados. No inventes turnos, nombres, operaciones ni montos.",
+  "Hablá solo de los medios de mediosConDiferencia. Los demás, como el efectivo, no se concilian contra una cuenta: no son un faltante.",
+  "Buscá pistas en turnosJugados: notas, jugadores, puestos sin medio cargado o puestos del mismo turno con otro medio. Si falta una transferencia, las causas habituales son que no se pagó, que se pagó en efectivo o a otra cuenta, o que el medio se cargó mal. Si sobra, que falta registrar un pago.",
+  "El cruce es una estimación por horario: decí 'probablemente', salvo en cruces confirmados a mano.",
+  "Escribí en español rioplatense, breve y con montos en pesos. explicacion: 2 a 4 frases, nombrando el turno y la reserva. proximosPasos: de 1 a 3 acciones concretas.",
 ].join("\n");
-
-export function buildDiffAnalysisInput(payload: DiffDayPayload): string {
-  return `Datos del día:\n${JSON.stringify(payload)}\n\nAnalizá dónde está la diferencia de este día y completá el schema.`;
-}
-
-function normalizeName(value: string): string {
-  return value.trim().toLowerCase().replace(/\s+/g, " ");
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -465,169 +195,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function textOrNull(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const text = value.trim();
-  return text || null;
+  return value.trim() || null;
 }
 
-function intOrNull(value: unknown): number | null {
-  return typeof value === "number" && Number.isInteger(value) ? value : null;
-}
-
-/**
- * Normaliza la respuesta del modelo y descarta lo que cita datos que no están
- * en el payload (turno, medio, operación o monto inexistentes). La diferencia
- * de cada cruce se recalcula desde los montos reales.
- */
-export function validateDiffAnalysis(raw: unknown, payload: DiffDayPayload): DiffAnalysisResult | null {
+export function parseDiffExplanation(raw: unknown): DiffExplanation | null {
   if (!isRecord(raw)) return null;
-  const resumen = textOrNull(raw.resumen);
-  if (!resumen) return null;
-
-  const slotByKey = new Map<string, DiffPayloadTurno>();
-  for (const turno of payload.turnosJugados) {
-    slotByKey.set(`${normalizeName(turno.cancha)}|${turno.desde}|${turno.hasta}`, turno);
-  }
-  const methodByNormalized = new Map<string, string>();
-  for (const method of payload.resumenPorMedio) {
-    methodByNormalized.set(normalizeName(method.medioPago), method.medioPago);
-  }
-  const operations = new Set(
-    payload.movimientos.map((row) => row.operacion).filter((value): value is string => value != null),
-  );
-  const amounts = new Set<number>();
-  for (const turno of payload.turnosJugados) {
-    for (const seat of turno.puestos) {
-      if (seat.montoEsperadoCents != null) amounts.add(seat.montoEsperadoCents);
-    }
-  }
-  for (const row of payload.movimientos) {
-    amounts.add(row.montoCents);
-    amounts.add(Math.abs(row.montoCents));
-  }
-  for (const charge of payload.cargosQueNoSonTurnos) amounts.add(charge.montoCents);
-  for (const pack of payload.packsVendidos) amounts.add(pack.montoCents);
-
-  const collectionsByMethodTime = new Map<string, Map<string, number[]>>();
-  for (const row of payload.movimientos) {
-    if (row.claseEfectiva !== "collection" || row.montoCents <= 0) continue;
-    const byTime = collectionsByMethodTime.get(row.medioPago) ?? new Map<string, number[]>();
-    const list = byTime.get(row.horaLocal) ?? [];
-    list.push(row.montoCents);
-    byTime.set(row.horaLocal, list);
-    collectionsByMethodTime.set(row.medioPago, byTime);
-  }
-
-  const hallazgos: DiffFinding[] = [];
-  if (Array.isArray(raw.hallazgos)) {
-    for (const item of raw.hallazgos) {
-      if (!isRecord(item) || hallazgos.length >= 8) continue;
-      const titulo = textOrNull(item.titulo);
-      const explicacion = textOrNull(item.explicacion);
-      const revisionSugerida = textOrNull(item.revisionSugerida);
-      if (!titulo || !explicacion || !revisionSugerida) continue;
-
-      const medioRaw = textOrNull(item.medioPago);
-      const medioPago = medioRaw ? methodByNormalized.get(normalizeName(medioRaw)) ?? null : null;
-      if (medioRaw && !medioPago) continue;
-
-      const canchaRaw = textOrNull(item.cancha);
-      const turnoDesde = textOrNull(item.turnoDesde);
-      const turnoHasta = textOrNull(item.turnoHasta);
-      let cancha: string | null = null;
-      if (canchaRaw || turnoDesde || turnoHasta) {
-        if (!canchaRaw || !turnoDesde || !turnoHasta) continue;
-        const turno = slotByKey.get(`${normalizeName(canchaRaw)}|${turnoDesde}|${turnoHasta}`);
-        if (!turno) continue;
-        cancha = turno.cancha;
-      }
-
-      const operacion = textOrNull(item.operacion);
-      if (operacion && !operations.has(operacion)) continue;
-
-      const montoCents = intOrNull(item.montoCents);
-      if (item.montoCents != null && montoCents == null) continue;
-      if (montoCents != null && !amounts.has(montoCents) && !amounts.has(Math.abs(montoCents))) continue;
-
-      const confianza = item.confianza === "alta" || item.confianza === "media" ? item.confianza : "baja";
-      hallazgos.push({
-        titulo: truncate(titulo, 160) ?? titulo,
-        explicacion: truncate(explicacion, 600) ?? explicacion,
-        confianza,
-        medioPago,
-        cancha,
-        turnoDesde: cancha ? turnoDesde : null,
-        turnoHasta: cancha ? turnoHasta : null,
-        operacion,
-        montoCents,
-        revisionSugerida: truncate(revisionSugerida, 300) ?? revisionSugerida,
-      });
-    }
-  }
-
-  const crucesPorTurno: DiffSlotCrossing[] = [];
-  const seenCrossings = new Set<string>();
-  if (Array.isArray(raw.crucesPorTurno)) {
-    for (const item of raw.crucesPorTurno) {
-      if (!isRecord(item) || crucesPorTurno.length >= 40) continue;
-      const medioRaw = textOrNull(item.medioPago);
-      const canchaRaw = textOrNull(item.cancha);
-      const turnoDesde = textOrNull(item.turnoDesde);
-      const turnoHasta = textOrNull(item.turnoHasta);
-      const pagosEsperados = intOrNull(item.pagosEsperados);
-      if (!medioRaw || !canchaRaw || !turnoDesde || !turnoHasta || pagosEsperados == null) continue;
-      const medioPago = methodByNormalized.get(normalizeName(medioRaw));
-      const turno = slotByKey.get(`${normalizeName(canchaRaw)}|${turnoDesde}|${turnoHasta}`);
-      if (!medioPago || !turno) continue;
-
-      const expectedSeats = turno.puestos.filter(
-        (seat) => seat.medioPago != null && normalizeName(seat.medioPago) === normalizeName(medioPago) && seat.montoEsperadoCents != null,
-      );
-      if (pagosEsperados !== expectedSeats.length) continue;
-      const expectedSum = expectedSeats.reduce((sum, seat) => sum + (seat.montoEsperadoCents ?? 0), 0);
-
-      const seenKey = `${normalizeName(medioPago)}|${normalizeName(turno.cancha)}|${turnoDesde}|${turnoHasta}`;
-      if (seenCrossings.has(seenKey)) continue;
-
-      const rawTimes = Array.isArray(item.transferencias)
-        ? item.transferencias.filter((value): value is string => typeof value === "string")
-        : [];
-      const queues = new Map<string, number[]>(
-        Array.from((collectionsByMethodTime.get(medioPago) ?? new Map<string, number[]>()).entries()).map(
-          ([hora, montos]) => [hora, [...montos]] as const,
-        ),
-      );
-      let attributedSum = 0;
-      let valid = true;
-      for (const hora of rawTimes) {
-        const queue = queues.get(hora);
-        const monto = queue?.shift();
-        if (monto == null) {
-          valid = false;
-          break;
-        }
-        attributedSum += monto;
-      }
-      if (!valid) continue;
-      seenCrossings.add(seenKey);
-      crucesPorTurno.push({
-        medioPago,
-        cancha: turno.cancha,
-        turnoDesde: turno.desde,
-        turnoHasta: turno.hasta,
-        pagosEsperados,
-        transferencias: rawTimes,
-        diferenciaCents: attributedSum - expectedSum,
-        detalle: truncate(textOrNull(item.detalle), 240) ?? "",
-      });
-    }
-  }
-
+  const explicacion = truncate(textOrNull(raw.explicacion), 1500);
+  if (!explicacion) return null;
   const proximosPasos = (Array.isArray(raw.proximosPasos) ? raw.proximosPasos : [])
     .map((value) => truncate(textOrNull(value), 300))
     .filter((value): value is string => value != null)
-    .slice(0, 8);
-
-  return { resumen: truncate(resumen, 1200) ?? resumen, hallazgos, crucesPorTurno, proximosPasos };
+    .slice(0, 3);
+  return { explicacion, proximosPasos };
 }
 
 export class DiffAnalysisAIError extends Error {
@@ -660,7 +239,7 @@ function finishReason(body: unknown): string | null {
   return isRecord(feedback) && typeof feedback.blockReason === "string" ? feedback.blockReason : null;
 }
 
-/** Motivo que puede ver el usuario. El detalle de Google queda solo en el log. */
+/** Motivo que puede ver el usuario. */
 function upstreamMessage(status: number, detail: string): string {
   if (status === 401 || status === 403 || /api key/i.test(detail)) {
     return `Gemini rechazó la clave (${status}). Revisá GEMINI_API_KEY en el servidor.`;
@@ -672,14 +251,14 @@ function upstreamMessage(status: number, detail: string): string {
   return `Gemini rechazó la consulta (${status}). El detalle está en el log del servidor.`;
 }
 
-/** Consulta a Google Gemini con salida JSON validada por schema. Devuelve el JSON ya parseado, sin validar referencias. */
-export async function analyzeDayDiff(
-  payload: DiffDayPayload,
+/** Le pide a Google Gemini que explique el cruce. Devuelve el JSON ya parseado, sin validar. */
+export async function explainDayDiff(
+  payload: DiffPayload,
   options: { apiKey: string; model: string; fetchFn?: typeof fetch; timeoutMs?: number },
 ): Promise<unknown> {
   const fetchFn = options.fetchFn ?? fetch;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 55_000);
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 40_000);
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(options.model)}:generateContent`;
   let response: Response;
   try {
@@ -696,12 +275,12 @@ export async function analyzeDayDiff(
         contents: [
           {
             role: "user",
-            parts: [{ text: buildDiffAnalysisInput(payload) }],
+            parts: [{ text: `Datos del día:\n${JSON.stringify(payload)}` }],
           },
         ],
         generationConfig: {
           responseMimeType: "application/json",
-          responseSchema: DIFF_ANALYSIS_JSON_SCHEMA,
+          responseSchema: DIFF_ANALYSIS_SCHEMA,
           // El razonamiento del modelo también consume este límite.
           maxOutputTokens: 16_000,
         },
