@@ -4,45 +4,108 @@ import { useMutation } from "@tanstack/react-query";
 import { Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { DiffAnalysisResult, DiffConfidence } from "@/lib/finance/diff-analysis";
+import type { DiffExplanation } from "@/lib/finance/diff-analysis";
+import type { CrossingSlot, CrossingTransfer, MethodCrossing } from "@/lib/finance/diff-crossing";
 import { cn } from "@/lib/utils";
 
 type AnalyzeResponse = {
   date: string;
   model: string;
-  generatedAt: string;
-  summary: {
-    totalDifferenceCents: number;
-    compensatesBetweenMethods: boolean;
-    differences: Array<{ paymentMethodName: string; differenceCents: number }>;
-  };
-  analysis: DiffAnalysisResult;
+  crossings: MethodCrossing[];
+  explanation: DiffExplanation | null;
+  aiError: string | null;
 };
 
 function pesos(cents: number) {
   return (cents / 100).toLocaleString("es-AR", { style: "currency", currency: "ARS" });
 }
 
-const CONFIDENCE_STYLE: Record<DiffConfidence, string> = {
-  alta: "border-emerald-400 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-100",
-  media: "border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100",
-  baja: "border-border bg-muted text-muted-foreground",
-};
+function transferText(row: CrossingTransfer, seatCents: number) {
+  return row.montoCents === seatCents ? row.hora : `${row.hora} (${pesos(row.montoCents)})`;
+}
 
-const CONFIDENCE_LABEL: Record<DiffConfidence, string> = {
-  alta: "Probable",
-  media: "Posible",
-  baja: "A revisar",
-};
+function transfersText(turno: CrossingSlot) {
+  if (turno.transferencias.length === 0) return "Ninguna";
+  const seatCents = turno.esperadoCents / turno.pagosEsperados;
+  return turno.transferencias.map((row) => transferText(row, seatCents)).join(", ");
+}
 
-function whenOf(iso: string) {
-  return new Intl.DateTimeFormat("es-AR", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(iso));
+function CrossingBlock({ crossing }: { crossing: MethodCrossing }) {
+  const open = crossing.turnos.filter((turno) => turno.diferenciaCents !== 0);
+  const openCharges = crossing.otrosCargos.filter((charge) => charge.transferencia == null);
+  const expectedCount = crossing.turnos.reduce((sum, turno) => sum + turno.pagosEsperados, 0) + crossing.otrosCargos.length;
+  return (
+    <div className="space-y-2">
+      <h3 className="text-sm font-semibold">
+        {crossing.medioPago}: {crossing.diferenciaCents < 0 ? "faltan" : "sobran"} {pesos(Math.abs(crossing.diferenciaCents))}
+      </h3>
+      <ul className="space-y-1 text-sm">
+        {open.map((turno) => (
+          <li key={turno.courtSlotId}>
+            Revisá <strong>{turno.cancha} de {turno.desde} a {turno.hasta}</strong>
+            {turno.reserva ? `, reserva de ${turno.reserva}` : ""}: {turno.diferenciaCents < 0 ? "faltarían" : "sobrarían"}{" "}
+            {pesos(Math.abs(turno.diferenciaCents))}.
+          </li>
+        ))}
+        {openCharges.map((charge, index) => (
+          <li key={`charge-${index}`}>
+            No apareció el cobro de <strong>{charge.etiqueta}</strong> por {pesos(charge.montoCents)}.
+          </li>
+        ))}
+        {crossing.cobrosSinAsignar.map((row, index) => (
+          <li key={`loose-${index}`}>
+            Entraron <strong>{pesos(row.montoCents)} a las {row.hora}</strong>
+            {row.operacion ? ` (operación ${row.operacion})` : ""} sin un turno que coincida.
+          </li>
+        ))}
+      </ul>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Turno</TableHead>
+            <TableHead className="text-right">Pagos esperados</TableHead>
+            <TableHead>Transferencias</TableHead>
+            <TableHead className="text-right">Diferencia</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {crossing.turnos.map((turno) => (
+            <TableRow key={turno.courtSlotId} className={cn(turno.diferenciaCents !== 0 && "font-semibold")}>
+              <TableCell>
+                {turno.cancha} {turno.desde} – {turno.hasta}
+                {turno.reserva && <span className="block text-xs font-normal text-muted-foreground">{turno.reserva}</span>}
+              </TableCell>
+              <TableCell className="text-right">{turno.pagosEsperados}</TableCell>
+              <TableCell>{transfersText(turno)}</TableCell>
+              <TableCell className="text-right">{pesos(turno.diferenciaCents)}</TableCell>
+            </TableRow>
+          ))}
+          {crossing.otrosCargos.map((charge, index) => (
+            <TableRow key={`other-${index}`} className={cn(!charge.transferencia && "font-semibold")}>
+              <TableCell>{charge.etiqueta}</TableCell>
+              <TableCell className="text-right">1</TableCell>
+              <TableCell>{charge.transferencia?.hora ?? "Ninguna"}</TableCell>
+              <TableCell className="text-right">{pesos(charge.transferencia ? 0 : -charge.montoCents)}</TableCell>
+            </TableRow>
+          ))}
+          {crossing.cobrosSinAsignar.map((row, index) => (
+            <TableRow key={`loose-${index}`} className="font-semibold">
+              <TableCell>Sin turno que coincida</TableCell>
+              <TableCell className="text-right">0</TableCell>
+              <TableCell>{row.hora}</TableCell>
+              <TableCell className="text-right">{pesos(row.montoCents)}</TableCell>
+            </TableRow>
+          ))}
+          <TableRow className="font-semibold">
+            <TableCell>Total</TableCell>
+            <TableCell className="text-right">{expectedCount}</TableCell>
+            <TableCell>{pesos(crossing.entroCents)}</TableCell>
+            <TableCell className="text-right">{pesos(crossing.diferenciaCents)}</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </div>
+  );
 }
 
 export function DiffAnalysis({
@@ -64,9 +127,7 @@ export function DiffAnalysis({
       return body as AnalyzeResponse;
     },
   });
-
   const data = analyze.data;
-  const analysis = data?.analysis;
 
   return (
     <div className="space-y-3 rounded-lg border p-3">
@@ -74,8 +135,7 @@ export function DiffAnalysis({
         <div className="min-w-0">
           <p className="font-medium">Análisis de la diferencia</p>
           <p className="text-sm text-muted-foreground">
-            Le manda a Gemini los turnos jugados, los packs y los movimientos del día, y busca
-            dónde está la diferencia.
+            Cruza cada transferencia con el turno que terminó cerca de esa hora y le pide a Gemini que explique lo que no cierra.
             {compensatesBetweenMethods
               ? " Entre medios el total se compensa, pero cada medio se analiza por separado."
               : ""}
@@ -91,119 +151,36 @@ export function DiffAnalysis({
         </Button>
       </div>
 
-      {analyze.isPending && (
-        <p className="text-xs text-muted-foreground">
-          Consultando a Gemini con los datos del día. Puede tardar hasta un minuto.
-        </p>
-      )}
       {analyze.isError && (
         <p className="text-sm text-destructive">
           {analyze.error instanceof Error ? analyze.error.message : "No se pudo analizar la diferencia."}
         </p>
       )}
 
-      {analysis && (
+      {data && (
         <div className="space-y-4">
-          <p className="text-sm">{analysis.resumen}</p>
-
-          {analysis.hallazgos.length > 0 && (
+          {data.crossings.map((crossing) => (
+            <CrossingBlock key={crossing.medioPago} crossing={crossing} />
+          ))}
+          {data.explanation && (
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold">Qué revisar primero</h3>
-              <ul className="space-y-2">
-                {analysis.hallazgos.map((finding, index) => (
-                  <li key={`${finding.titulo}-${index}`} className="rounded-md border p-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium">{finding.titulo}</p>
-                      <span
-                        className={cn(
-                          "rounded-full border px-2 py-0.5 text-xs font-medium",
-                          CONFIDENCE_STYLE[finding.confianza],
-                        )}
-                      >
-                        {CONFIDENCE_LABEL[finding.confianza]}
-                      </span>
-                    </div>
-                    <p className="pt-1 text-sm">{finding.explicacion}</p>
-                    <p className="flex flex-wrap gap-x-3 gap-y-0.5 pt-1 text-xs text-muted-foreground">
-                      {finding.medioPago && <span>{finding.medioPago}</span>}
-                      {finding.cancha && <span>{finding.cancha} {finding.turnoDesde} – {finding.turnoHasta}</span>}
-                      {finding.operacion && <span>Operación {finding.operacion}</span>}
-                      {finding.montoCents != null && <span>{pesos(finding.montoCents)}</span>}
-                    </p>
-                    <p className="pt-1 text-sm">
-                      <span className="font-medium">Revisar: </span>
-                      {finding.revisionSugerida}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <h3 className="text-sm font-semibold">Explicación de Gemini</h3>
+              <p className="text-sm">{data.explanation.explicacion}</p>
+              {data.explanation.proximosPasos.length > 0 && (
+                <ol className="list-decimal space-y-1 pl-5 text-sm">
+                  {data.explanation.proximosPasos.map((step, index) => (
+                    <li key={index}>{step}</li>
+                  ))}
+                </ol>
+              )}
             </div>
           )}
-
-          {analysis.crucesPorTurno.length > 0 && (
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold">Cruce por turno</h3>
-              <div className="space-y-2 md:hidden">
-                {analysis.crucesPorTurno.map((row, index) => (
-                  <div key={index} className="rounded-md border p-3">
-                    <p className="font-medium">
-                      {row.cancha} · {row.turnoDesde} – {row.turnoHasta}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{row.medioPago}</p>
-                    <p className="text-sm">
-                      Pagos esperados {row.pagosEsperados} · Transferencias{" "}
-                      {row.transferencias.length > 0 ? row.transferencias.join(" y ") : "sin atribuir"}
-                    </p>
-                    <p className="text-sm font-medium">{pesos(row.diferenciaCents)}</p>
-                    {row.detalle && <p className="text-xs text-muted-foreground">{row.detalle}</p>}
-                  </div>
-                ))}
-              </div>
-              <div className="hidden md:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Turno</TableHead>
-                      <TableHead>Medio</TableHead>
-                      <TableHead className="text-right">Pagos esperados</TableHead>
-                      <TableHead>Transferencias</TableHead>
-                      <TableHead className="text-right">Diferencia</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {analysis.crucesPorTurno.map((row, index) => (
-                      <TableRow key={index}>
-                        <TableCell>
-                          {row.cancha} {row.turnoDesde} – {row.turnoHasta}
-                        </TableCell>
-                        <TableCell>{row.medioPago}</TableCell>
-                        <TableCell className="text-right">{row.pagosEsperados}</TableCell>
-                        <TableCell>
-                          {row.transferencias.length > 0 ? row.transferencias.join(" y ") : "Sin atribuir"}
-                        </TableCell>
-                        <TableCell className="text-right">{pesos(row.diferenciaCents)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </div>
+          {data.aiError && (
+            <p className="text-sm text-muted-foreground">El cruce está completo, pero falta la explicación: {data.aiError}</p>
           )}
-
-          {analysis.proximosPasos.length > 0 && (
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold">Próximos pasos</h3>
-              <ol className="list-decimal space-y-1 pl-5 text-sm">
-                {analysis.proximosPasos.map((step, index) => (
-                  <li key={index}>{step}</li>
-                ))}
-              </ol>
-            </div>
-          )}
-
           <p className="text-xs text-muted-foreground">
-            Análisis generado con IA ({data?.model}) el {whenOf(data?.generatedAt ?? "")} con los
-            datos del día. Verificá cada turno o movimiento en la pantalla antes de ajustar un registro.
+            El cruce es una estimación por monto y horario. Verificá el turno antes de cambiar un registro.
+            {data.explanation ? ` Explicación generada con IA (${data.model}).` : ""}
           </p>
         </div>
       )}
