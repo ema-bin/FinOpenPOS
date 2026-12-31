@@ -4,9 +4,8 @@ Lista de mejoras de seguridad detectadas en la auditoría de centralización de 
 
 ## Alta prioridad
 
-- [ ] **Actualizar Next.js (`14.2.5` -> `>= 14.2.25`)**
-  - La versión actual es vulnerable a bypass de middleware vía header `x-middleware-subrequest` (CVE-2025-29927).
-  - Muchos handlers de API dependen solo del middleware para validar el permiso por rol, por lo que mantener Next actualizado es crítico incluso si Vercel mitiga el vector en su edge.
+- [x] **Actualizar Next.js (`14.2.5` -> `14.2.35`)**
+  - Actualizado a `14.2.35` (junto con `eslint-config-next`), cerrando CVE-2025-29927 (`x-middleware-subrequest`).
 
 - [ ] **Validar permisos por rol en las políticas RLS de Supabase**
   - Hoy `roles`, `role_permissions` y `user_roles` existen en la base, pero las políticas `club_isolation` de las tablas operativas solo validan `public.can_access_club(club_id)`.
