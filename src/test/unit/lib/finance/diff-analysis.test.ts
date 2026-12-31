@@ -297,6 +297,38 @@ describe("analyzeDayDiff", () => {
     expect(body.systemInstruction.parts[0].text).toContain("nunca compensés");
   });
 
+  it.each([
+    [400, "API key not valid", /GEMINI_API_KEY/],
+    [400, "Invalid schema", /rechazó la consulta \(400\)/],
+    [404, "", /GEMINI_MODEL/],
+    [429, "", /límite de uso/],
+    [503, "", /no está disponible/],
+  ])("explica el error %i de Gemini (%s)", async (status, message, expected) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const fetchFn = vi.fn(async () => ({
+      ok: false,
+      status,
+      json: async () => ({ error: { message } }),
+    })) as unknown as typeof fetch;
+    await expect(
+      analyzeDayDiff(buildDiffDayPayload(dayFixture()), { apiKey: "k", model: "m", fetchFn }),
+    ).rejects.toThrow(expected);
+    log.mockRestore();
+  });
+
+  it("avisa si la respuesta quedó cortada", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const fetchFn = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ text: "{" }] } }] }),
+    })) as unknown as typeof fetch;
+    await expect(
+      analyzeDayDiff(buildDiffDayPayload(dayFixture()), { apiKey: "k", model: "m", fetchFn }),
+    ).rejects.toThrow(/quedó cortado/);
+    log.mockRestore();
+  });
+
   it("mapea un error de Gemini y un timeout a códigos propios", async () => {
     const payload = buildDiffDayPayload(dayFixture());
     const upstream = vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) })) as unknown as typeof fetch;
