@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { clubIdForUser } from "@/lib/clubs/actor-club";
+import { ClubContextError, clubIdForUser } from "@/lib/clubs/actor-club";
 
 export type ClubUserTarget =
   | { ok: true; clubId: number }
@@ -47,4 +47,69 @@ export async function requireClubUser(
     };
   }
   return { ok: true, clubId };
+}
+
+async function roleIsSystem(
+  service: SupabaseClient,
+  userId: string,
+  clubId: number
+): Promise<boolean> {
+  const assignment = await service
+    .from("user_roles")
+    .select("role_id")
+    .eq("user_id", userId)
+    .eq("club_id", clubId)
+    .maybeSingle();
+  if (assignment.error) {
+    console.error("roleIsSystem error:", assignment.error);
+    throw new ClubContextError("No se pudo verificar el usuario", 500);
+  }
+  const roleId = Number((assignment.data as { role_id?: unknown } | null)?.role_id);
+  if (!assignment.data || !Number.isInteger(roleId) || roleId <= 0) return false;
+
+  const role = await service
+    .from("roles")
+    .select("is_system")
+    .eq("id", roleId)
+    .eq("club_id", clubId)
+    .maybeSingle();
+  if (role.error) {
+    console.error("roleIsSystem error:", role.error);
+    throw new ClubContextError("No se pudo verificar el usuario", 500);
+  }
+  return (role.data as { is_system?: unknown } | null)?.is_system === true;
+}
+
+/** ¿La cuenta tiene hoy un rol de sistema (Admin) en este complejo? */
+export async function userHasSystemRole(
+  service: SupabaseClient,
+  userId: string,
+  clubId: number
+): Promise<boolean> {
+  return roleIsSystem(service, userId, clubId);
+}
+
+/**
+ * ¿Quién puede asignar roles de sistema o modificar cuentas que los tienen?
+ * Solo un Admin de sistema de este complejo, o un administrador de la
+ * plataforma (alcance completo; el de WhatsApp no cuenta).
+ */
+export async function actorCanManageSystemAccounts(
+  service: SupabaseClient,
+  actorId: string,
+  clubId: number
+): Promise<boolean> {
+  const platform = await service
+    .from("platform_admins")
+    .select("scope")
+    .eq("user_id", actorId)
+    .maybeSingle();
+  if (platform.error) {
+    console.error("actorCanManageSystemAccounts error:", platform.error);
+    throw new ClubContextError("No se pudo verificar el usuario", 500);
+  }
+  if (platform.data && (platform.data as { scope?: unknown }).scope !== "whatsapp") {
+    return true;
+  }
+  return roleIsSystem(service, actorId, clubId);
 }

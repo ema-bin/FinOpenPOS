@@ -44,9 +44,13 @@ const ACCOUNTS: Record<string, Row> = {
   admin: { id: "admin", email: "a@x.com", user_metadata: {} },
   u2: { id: "u2", email: "b@x.com", user_metadata: { name: "Beto" } },
   root: { id: "root", email: "r@x.com", user_metadata: {} },
+  gestor: { id: "gestor", email: "g@x.com", user_metadata: {} },
   ajeno: { id: "ajeno", email: "otro@club.com", user_metadata: {} },
   jugador: { id: "jugador", email: "jugador@x.com", user_metadata: {} },
 };
+
+/** "gestor" tiene users.manage pero un rol común (no Admin de sistema). */
+const WITH_GESTOR: Row[] = [...MEMBERS, { user_id: "gestor", role_id: 3, club_id: 1 }];
 
 function fakeService(overrides: { platformAdmins?: Row[]; members?: Row[]; createUser?: unknown } = {}) {
   const tables: Record<string, Row[]> = {
@@ -185,6 +189,44 @@ describe("/api/users", () => {
 
     fakeService({ platformAdmins: [{ user_id: "root" }, { user_id: "admin", scope: "whatsapp" }] });
     expect((await password("root")).status).toBe(403);
+  });
+
+  it("quien tiene users.manage pero no es Admin no asigna el rol Admin ni toca cuentas Admin", async () => {
+    const { upsert, updateUserById, createUser } = fakeService({ members: WITH_GESTOR });
+    asUser("gestor", ["users.manage"]);
+
+    expect((await patchRole("u2", 1)).status).toBe(403);
+    expect((await patchRole("admin", 3)).status).toBe(403);
+    expect((await password("admin")).status).toBe(403);
+    expect((await status("admin", true)).status).toBe(403);
+    const created = await POST(send("POST", { email: "nuevo@club.com", password: "secreto", roleId: 1 }));
+    expect(created.status).toBe(403);
+
+    expect(upsert).not.toHaveBeenCalled();
+    expect(updateUserById).not.toHaveBeenCalled();
+    expect(createUser).not.toHaveBeenCalled();
+  });
+
+  it("quien no es Admin sí administra cuentas y roles comunes", async () => {
+    const { upsert, updateUserById } = fakeService({ members: WITH_GESTOR });
+    asUser("gestor", ["users.manage"]);
+
+    expect((await patchRole("u2", 3)).status).toBe(200);
+    expect((await password("u2")).status).toBe(200);
+    expect((await status("u2")).status).toBe(200);
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(updateUserById).toHaveBeenCalledTimes(2);
+  });
+
+  it("un administrador de la plataforma sin rol Admin en el complejo también puede", async () => {
+    const { upsert, updateUserById } = fakeService();
+    asUser("root", ["users.manage"]);
+
+    expect((await patchRole("u2", 1)).status).toBe(200);
+    expect((await password("admin")).status).toBe(200);
+    expect((await status("admin", true)).status).toBe(200);
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(updateUserById).toHaveBeenCalledTimes(2);
   });
 
   it("POST /status desactiva a alguien del complejo", async () => {

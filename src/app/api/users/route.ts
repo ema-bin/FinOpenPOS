@@ -6,6 +6,7 @@ import { requirePermission } from "@/lib/auth/require-permission";
 import { isPermission, normalizeAccess, type PermissionGrant } from "@/lib/auth/permissions";
 import { parseCreateUserInput } from "@/lib/auth/create-user-input";
 import { ClubContextError, clubIdForUser } from "@/lib/clubs/actor-club";
+import { actorCanManageSystemAccounts } from "@/lib/auth/club-users";
 import { assertWithinPlan, planLimitResponse } from "@/lib/clubs/plan-limits";
 
 type RoleRow = {
@@ -120,7 +121,7 @@ export async function POST(request: Request) {
     await assertWithinPlan(service, clubId, "users", 1);
     const { data: role, error: roleError } = await service
       .from("roles")
-      .select("id")
+      .select("id, is_system")
       .eq("id", roleId)
       .eq("club_id", clubId)
       .maybeSingle();
@@ -130,6 +131,17 @@ export async function POST(request: Request) {
     }
     if (!role) {
       return NextResponse.json({ error: "El rol no existe" }, { status: 404 });
+    }
+
+    // Crear una cuenta con el rol Admin: solo un Admin de sistema (o la plataforma).
+    if (
+      role.is_system &&
+      !(await actorCanManageSystemAccounts(service, auth.userId, clubId))
+    ) {
+      return NextResponse.json(
+        { error: "Solo un administrador del sistema puede asignar el rol Admin." },
+        { status: 403 }
+      );
     }
 
     const { data: created, error: createError } = await service.auth.admin.createUser({
