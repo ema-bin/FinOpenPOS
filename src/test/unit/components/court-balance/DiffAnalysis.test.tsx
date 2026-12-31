@@ -23,7 +23,7 @@ describe("DiffAnalysis", () => {
       ok: true,
       json: async () => ({
         date: "2026-12-30",
-        model: "gpt-4o-mini",
+        model: "gemini-2.5-flash",
         generatedAt: "2026-12-30T23:40:00.000Z",
         summary: {
           totalDifferenceCents: 0,
@@ -96,14 +96,14 @@ describe("DiffAnalysis", () => {
   it("muestra el error del servidor si el análisis no se puede hacer", async () => {
     fetchMock.mockResolvedValue({
       ok: false,
-      json: async () => ({ error: "Falta configurar OPENAI_API_KEY en el servidor para usar el análisis con IA." }),
+      json: async () => ({ error: "Falta configurar GEMINI_API_KEY en el servidor para usar el análisis con IA." }),
     });
     renderPanel();
 
     fireEvent.click(screen.getByRole("button", { name: /Analizar diff/ }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Falta configurar OPENAI_API_KEY/)).toBeInTheDocument();
+      expect(screen.getByText(/Falta configurar GEMINI_API_KEY/)).toBeInTheDocument();
     });
   });
 });

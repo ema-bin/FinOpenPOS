@@ -74,7 +74,7 @@ export function DiffAnalysis({
         <div className="min-w-0">
           <p className="font-medium">Análisis de la diferencia</p>
           <p className="text-sm text-muted-foreground">
-            Le manda a ChatGPT los turnos jugados, los packs y los movimientos del día, y busca
+            Le manda a Gemini los turnos jugados, los packs y los movimientos del día, y busca
             dónde está la diferencia.
             {compensatesBetweenMethods
               ? " Entre medios el total se compensa, pero cada medio se analiza por separado."
@@ -93,7 +93,7 @@ export function DiffAnalysis({
 
       {analyze.isPending && (
         <p className="text-xs text-muted-foreground">
-          Consultando a ChatGPT con los datos del día. Puede tardar hasta un minuto.
+          Consultando a Gemini con los datos del día. Puede tardar hasta un minuto.
         </p>
       )}
       {analyze.isError && (
