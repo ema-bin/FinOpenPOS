@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { playerOriginFrom } from "@/lib/hosts/config";
 import { PUBLIC_AMENITIES } from "@/lib/public-portal/amenities";
 import { PUBLIC_GALLERY_MAX } from "@/lib/public-portal/gallery";
 import { normalizePublicSlug, publicSlugError, suggestPublicSlug } from "@/lib/public-portal/slug";
@@ -23,8 +24,8 @@ const QUERY_KEY = ["club-public-page"];
 
 function origin(): string {
   const configured = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/$/, "");
-  if (configured) return configured;
-  if (typeof window !== "undefined") return window.location.origin;
+  if (configured) return playerOriginFrom(configured);
+  if (typeof window !== "undefined") return playerOriginFrom(window.location.origin);
   return "";
 }
 
@@ -50,6 +51,8 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
 
   const slug = draft?.slug ?? "";
   const homeUrl = slug ? `${origin()}/${slug}` : "";
+  // Relativa a propósito: la vista previa necesita la sesión administrativa de este dominio.
+  const previewUrl = `/${slug}?preview=1`;
   const slotsUrl = slug ? `${origin()}/${slug}/turnos` : "";
 
   useEffect(() => {
@@ -207,12 +210,12 @@ export function ClubPublicPageSettings({ canWrite }: { canWrite: boolean }) {
                   Copiar turnos
                 </Button>
                 <Button type="button" variant="outline" asChild>
-                  <a href={`${homeUrl}${draft.enabled ? "" : "?preview=1"}`} target="_blank" rel="noreferrer">
+                  <a href={draft.enabled ? homeUrl : previewUrl} target="_blank" rel="noreferrer">
                     Abrir página
                   </a>
                 </Button>
                 <Button type="button" variant="outline" asChild>
-                  <a href={`${homeUrl}?preview=1`} target="_blank" rel="noreferrer">
+                  <a href={previewUrl} target="_blank" rel="noreferrer">
                     Vista previa
                   </a>
                 </Button>

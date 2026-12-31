@@ -3,7 +3,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Space_Grotesk } from "next/font/google";
 import { ArrowRightIcon, ChevronDownIcon, MenuIcon, SendIcon } from "lucide-react";
-import { BRAND, LOGIN_HREF, SITE_URL, signupTarget } from "./brand";
+import { BRAND, LOGIN_HREF, PLAY_HREF, SITE_URL, signupTarget } from "./brand";
 import { CUSTOMIZATION, JOURNEY, ORIGIN_PROBLEMS, faqFor, moduleById } from "./content";
 import { ClubSettingsMockup, HeroComposition } from "./mockups";
 import { OperationComparison } from "./operation-comparison";
@@ -62,12 +62,12 @@ function SiteHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-2 sm:gap-4">
-          <Link href="/jugar" className="hidden whitespace-nowrap text-sm font-semibold text-cc-lime transition hover:text-cc-text sm:inline">
+          <a href={PLAY_HREF} className="hidden whitespace-nowrap text-sm font-semibold text-cc-lime transition hover:text-cc-text sm:inline">
             Quiero jugar
-          </Link>
-          <Link href={LOGIN_HREF} className="hidden text-sm font-semibold text-cc-text/80 transition hover:text-cc-text sm:block">
+          </a>
+          <a href={LOGIN_HREF} className="hidden text-sm font-semibold text-cc-text/80 transition hover:text-cc-text sm:block">
             Ingresar
-          </Link>
+          </a>
           <SignupCta className="whitespace-nowrap px-4 py-2.5 text-xs max-sm:[&>svg]:hidden sm:px-5 sm:text-sm">Probalo gratis</SignupCta>
           <details className="group relative lg:hidden">
             <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full border border-white/15 text-cc-text [&::-webkit-details-marker]:hidden">
@@ -80,12 +80,12 @@ function SiteHeader() {
                   {link.label}
                 </a>
               ))}
-              <Link href="/jugar" className="block rounded-xl px-4 py-3 text-sm text-cc-lime hover:bg-white/[0.05]">
+              <a href={PLAY_HREF} className="block rounded-xl px-4 py-3 text-sm text-cc-lime hover:bg-white/[0.05]">
                 Quiero jugar
-              </Link>
-              <Link href={LOGIN_HREF} className="block rounded-xl px-4 py-3 text-sm text-cc-muted hover:bg-white/[0.05] sm:hidden">
+              </a>
+              <a href={LOGIN_HREF} className="block rounded-xl px-4 py-3 text-sm text-cc-muted hover:bg-white/[0.05] sm:hidden">
                 Ingresar
-              </Link>
+              </a>
             </nav>
           </details>
         </div>
@@ -112,7 +112,7 @@ function Hero() {
           <div>
             <div className="flex flex-col gap-3 sm:flex-row">
               <SignupCta>Probalo gratis</SignupCta>
-              <CtaLink href="/jugar" variant="outline-dark" arrow={false}>
+              <CtaLink href={PLAY_HREF} variant="outline-dark" arrow={false}>
                 Quiero jugar
               </CtaLink>
               <CtaLink href="#complejo" variant="outline-dark" arrow={false}>
@@ -441,12 +441,12 @@ function SiteFooter() {
           <Link href="/privacidad" className="text-cc-muted transition hover:text-cc-text">
             Privacidad
           </Link>
-          <Link href="/jugar" className="text-cc-muted transition hover:text-cc-text">
+          <a href={PLAY_HREF} className="text-cc-muted transition hover:text-cc-text">
             Quiero jugar
-          </Link>
-          <Link href={LOGIN_HREF} className="text-cc-muted transition hover:text-cc-text">
+          </a>
+          <a href={LOGIN_HREF} className="text-cc-muted transition hover:text-cc-text">
             Ingresar
-          </Link>
+          </a>
         </nav>
       </Container>
       <Container className="mt-12 border-t border-white/[0.06] pt-6 text-xs text-cc-muted">
