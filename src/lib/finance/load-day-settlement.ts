@@ -128,7 +128,7 @@ export async function loadDaySettlement(userId: string, date: string) {
       amountCents,
       courtSlotId: null,
       seatIndex: null,
-      packId: null,
+      packId: pack.id,
       orderId: null,
       label: `${player} · ${pack.name}`,
     });

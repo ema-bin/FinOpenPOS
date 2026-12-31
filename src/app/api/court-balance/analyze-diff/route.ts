@@ -16,7 +16,7 @@ import { loadDaySettlement } from "@/lib/finance/load-day-settlement";
 import { createRepositories } from "@/lib/repository-factory";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const DEFAULT_MODEL = "gemini-2.5-flash";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
 function failure(error: unknown) {
   if (error instanceof ClubContextError) {
@@ -118,10 +118,7 @@ export async function POST(request: Request) {
           { status: 504 },
         );
       }
-      return NextResponse.json(
-        { error: "Gemini no pudo analizar el día. Probá de nuevo en un rato." },
-        { status: 502 },
-      );
+      return NextResponse.json({ error: error.message }, { status: 502 });
     }
     console.error("POST /court-balance/analyze-diff error:", error);
     return failure(error);

@@ -651,10 +651,29 @@ function outputText(body: unknown): string | null {
   if (!isRecord(first) || !isRecord(first.content) || !Array.isArray(first.content.parts)) return null;
   const texts: string[] = [];
   for (const part of first.content.parts) {
-    if (isRecord(part) && typeof part.text === "string") texts.push(part.text);
+    if (isRecord(part) && part.thought !== true && typeof part.text === "string") texts.push(part.text);
   }
   const joined = texts.join("").trim();
   return joined || null;
+}
+
+function finishReason(body: unknown): string | null {
+  if (!isRecord(body)) return null;
+  const first = Array.isArray(body.candidates) ? body.candidates[0] : null;
+  if (isRecord(first) && typeof first.finishReason === "string") return first.finishReason;
+  const feedback = body.promptFeedback;
+  return isRecord(feedback) && typeof feedback.blockReason === "string" ? feedback.blockReason : null;
+}
+
+/** Motivo que puede ver el usuario. El detalle de Google queda solo en el log. */
+function upstreamMessage(status: number, detail: string): string {
+  if (status === 401 || status === 403 || /api key/i.test(detail)) {
+    return `Gemini rechazó la clave (${status}). Revisá GEMINI_API_KEY en el servidor.`;
+  }
+  if (status === 404) return "Gemini no encontró el modelo (404). Revisá GEMINI_MODEL en el servidor.";
+  if (status === 429) return "Se alcanzó el límite de uso de Gemini (429). Probá más tarde o revisá la cuota de la clave.";
+  if (status >= 500) return `Gemini no está disponible en este momento (${status}). Probá de nuevo en un rato.`;
+  return `Gemini rechazó la consulta (${status}). El detalle está en el log del servidor.`;
 }
 
 /** Consulta a Google Gemini con salida JSON validada por schema. Devuelve el JSON ya parseado, sin validar referencias. */
@@ -687,7 +706,8 @@ export async function analyzeDayDiff(
         generationConfig: {
           responseMimeType: "application/json",
           responseJsonSchema: DIFF_ANALYSIS_JSON_SCHEMA,
-          maxOutputTokens: 3000,
+          // El razonamiento del modelo también consume este límite.
+          maxOutputTokens: 16_000,
         },
       }),
       signal: controller.signal,
@@ -702,9 +722,22 @@ export async function analyzeDayDiff(
   }
 
   if (!response.ok) {
-    throw new DiffAnalysisAIError("upstream", `Gemini respondió con un error (${response.status}).`);
+    const failed = (await response.json().catch(() => null)) as unknown;
+    const detail = isRecord(failed) && isRecord(failed.error) ? textOrNull(failed.error.message) ?? "" : "";
+    console.error("Gemini generateContent:", response.status, options.model, detail);
+    throw new DiffAnalysisAIError("upstream", upstreamMessage(response.status, detail));
   }
   const body = (await response.json().catch(() => null)) as unknown;
+  const reason = finishReason(body);
+  if (reason && reason !== "STOP") {
+    console.error("Gemini generateContent incompleto:", options.model, reason);
+    throw new DiffAnalysisAIError(
+      "invalid_response",
+      reason === "MAX_TOKENS"
+        ? "El análisis de Gemini quedó cortado por el límite de longitud."
+        : `Gemini no completó el análisis (${reason}).`,
+    );
+  }
   const text = outputText(body);
   if (!text) {
     throw new DiffAnalysisAIError("invalid_response", "Gemini no devolvió un análisis legible.");
