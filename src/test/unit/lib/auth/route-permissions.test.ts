@@ -359,6 +359,18 @@ describe("APIs por rol", () => {
     expect(canApi([], "/api/advertisements/upload", "POST")).toBe(false);
   });
 
+  it("analizar la diferencia con IA pide escritura en finanzas y no un método GET", () => {
+    const finanzasWrite = grants(["finance.manage"]);
+    const finanzasRead = resolveEffectiveAccess({
+      is_system: false,
+      grants: [{ permission: "finance.manage", access: "read" }],
+    });
+    expect(canApi(finanzasWrite, "/api/court-balance/analyze-diff", "POST")).toBe(true);
+    expect(canApi(finanzasRead, "/api/court-balance/analyze-diff", "POST")).toBe(false);
+    expect(canApi(finanzasWrite, "/api/court-balance/analyze-diff", "GET")).toBe(false);
+    expect(canApi(CAJERO, "/api/court-balance/analyze-diff", "POST")).toBe(false);
+  });
+
   it("el portal de jugadores expone solo APIs públicas de lectura", () => {
     expect(resolveApiRequirement("/api/public/clubs", "GET")?.kind).toBe("public");
     expect(resolveApiRequirement("/api/public/clubs/pcp", "GET")?.kind).toBe("public");

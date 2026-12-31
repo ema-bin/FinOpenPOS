@@ -254,6 +254,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
     GET: read("finance.manage"),
     PUT: write("finance.manage"),
   },
+  "/api/court-balance/analyze-diff": { POST: write("finance.manage") },
   "/api/court-balance/month": { GET: read("finance.manage") },
   "/api/court-balance/expense-note": { PATCH: write("finance.manage", "closures.daily") },
   "/api/court-balance/manual-expenses": {

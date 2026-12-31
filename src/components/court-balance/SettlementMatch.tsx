@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { usePermissions } from "@/components/permissions-provider";
+import { DiffAnalysis } from "@/components/court-balance/DiffAnalysis";
 import { ExpectedSources } from "@/components/court-balance/ExpectedSources";
 import { ExpensesSection, type ManualExpenseRow, type PaymentMethodOption } from "@/components/court-balance/ExpensesSection";
 import { reconciliationTone, type ExpectedBySource, type ExpenseCategory, type ReconciliationTone } from "@/lib/finance/settlement-match";
@@ -254,6 +255,12 @@ export function SettlementMatch({
   const [openId, setOpenId] = useState<number | null>(null);
   const expenses = data ? expenseRows(data.methods) : [];
   const allowManualExpenses = endpoint === "/api/court-balance/settlement-match";
+  const methodDifferences = (data?.methods ?? [])
+    .filter((method) => method.reconciles !== false)
+    .map((method) => method.collectedCents - method.expectedCents);
+  const hasDiff = methodDifferences.some((difference) => difference !== 0);
+  const compensatesBetweenMethods =
+    hasDiff && methodDifferences.reduce((sum, difference) => sum + difference, 0) === 0;
 
   return (
     <>
@@ -264,6 +271,9 @@ export function SettlementMatch({
           {description}
         </p>
       </div>
+      {allowManualExpenses && canWrite && hasDiff && (
+        <DiffAnalysis date={date} compensatesBetweenMethods={compensatesBetweenMethods} />
+      )}
       {match.isLoading && <p className="text-sm text-muted-foreground">Cargando la conciliación…</p>}
       {match.isError && (
         <p className="text-sm text-destructive">{match.error instanceof Error ? match.error.message : "No se pudo cruzar Mercado Pago."}</p>
