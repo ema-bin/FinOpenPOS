@@ -7,7 +7,7 @@ import { ClubContextError } from "@/lib/clubs/actor-club";
 import {
   analyzeDayDiff,
   buildDiffDayPayload,
-  DiffAnalysisOpenAIError,
+  DiffAnalysisAIError,
   diffSummary,
   validateDiffAnalysis,
   type DayForDiffAnalysis,
@@ -16,7 +16,7 @@ import { loadDaySettlement } from "@/lib/finance/load-day-settlement";
 import { createRepositories } from "@/lib/repository-factory";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const DEFAULT_MODEL = "gpt-4o-mini";
+const DEFAULT_MODEL = "gemini-2.5-flash";
 
 function failure(error: unknown) {
   if (error instanceof ClubContextError) {
@@ -33,14 +33,14 @@ export async function POST(request: Request) {
     const auth = await requirePermission("finance.manage");
     if (!auth.ok) return auth.response;
 
-    const apiKey = process.env.OPENAI_API_KEY?.trim();
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) {
       return NextResponse.json(
-        { error: "Falta configurar OPENAI_API_KEY en el servidor para usar el análisis con IA." },
+        { error: "Falta configurar GEMINI_API_KEY en el servidor para usar el análisis con IA." },
         { status: 503 },
       );
     }
-    const model = process.env.OPENAI_MODEL?.trim() || DEFAULT_MODEL;
+    const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
 
     const body = (await request.json().catch(() => null)) as { date?: unknown } | null;
     const date = String(body?.date ?? "");
@@ -93,7 +93,7 @@ export async function POST(request: Request) {
     const analysis = validateDiffAnalysis(raw, payload);
     if (!analysis) {
       return NextResponse.json(
-        { error: "ChatGPT devolvió un análisis que no se pudo verificar contra los datos del día. Probá de nuevo." },
+        { error: "Gemini devolvió un análisis que no se pudo verificar contra los datos del día. Probá de nuevo." },
         { status: 502 },
       );
     }
@@ -110,16 +110,16 @@ export async function POST(request: Request) {
       analysis,
     });
   } catch (error) {
-    if (error instanceof DiffAnalysisOpenAIError) {
-      console.error("POST /court-balance/analyze-diff OpenAI:", error.code, error.message);
+    if (error instanceof DiffAnalysisAIError) {
+      console.error("POST /court-balance/analyze-diff Gemini:", error.code, error.message);
       if (error.code === "timeout") {
         return NextResponse.json(
-          { error: "La consulta a ChatGPT tardó demasiado. Probá de nuevo en un rato." },
+          { error: "La consulta a Gemini tardó demasiado. Probá de nuevo en un rato." },
           { status: 504 },
         );
       }
       return NextResponse.json(
-        { error: "ChatGPT no pudo analizar el día. Probá de nuevo en un rato." },
+        { error: "Gemini no pudo analizar el día. Probá de nuevo en un rato." },
         { status: 502 },
       );
     }

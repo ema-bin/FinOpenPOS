@@ -4,7 +4,7 @@ import {
   buildDiffDayPayload,
   buildDiffAnalysisInput,
   diffSummary,
-  DiffAnalysisOpenAIError,
+  DiffAnalysisAIError,
   validateDiffAnalysis,
   type DayForDiffAnalysis,
   type DiffMethod,
@@ -275,27 +275,29 @@ describe("validateDiffAnalysis", () => {
 });
 
 describe("analyzeDayDiff", () => {
-  it("llama a la Responses API con schema estricto y devuelve el JSON parseado", async () => {
+  it("llama a la API de Gemini con schema estricto y devuelve el JSON parseado", async () => {
     const payload = buildDiffDayPayload(dayFixture());
     const fetchFn = vi.fn(async () => ({
       ok: true,
       status: 200,
-      json: async () => ({ output_text: JSON.stringify({ resumen: "ok" }) }),
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ resumen: "ok" }) }] } }],
+      }),
     })) as unknown as typeof fetch;
 
-    const result = await analyzeDayDiff(payload, { apiKey: "sk-test", model: "gpt-4o-mini", fetchFn });
+    const result = await analyzeDayDiff(payload, { apiKey: "AIza-test", model: "gemini-2.5-flash", fetchFn });
     expect(result).toEqual({ resumen: "ok" });
 
     const [url, init] = (fetchFn as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
-    expect(url).toBe("https://api.openai.com/v1/responses");
-    expect(init.headers.Authorization).toBe("Bearer sk-test");
+    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");
+    expect(init.headers["x-goog-api-key"]).toBe("AIza-test");
     const body = JSON.parse(String(init.body));
-    expect(body.model).toBe("gpt-4o-mini");
-    expect(body.text.format.type).toBe("json_schema");
-    expect(body.instructions).toContain("nunca compensés");
+    expect(body.generationConfig.responseMimeType).toBe("application/json");
+    expect(body.generationConfig.responseJsonSchema).toBeDefined();
+    expect(body.systemInstruction.parts[0].text).toContain("nunca compensés");
   });
 
-  it("mapea un error de OpenAI y un timeout a códigos propios", async () => {
+  it("mapea un error de Gemini y un timeout a códigos propios", async () => {
     const payload = buildDiffDayPayload(dayFixture());
     const upstream = vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) })) as unknown as typeof fetch;
     await expect(analyzeDayDiff(payload, { apiKey: "k", model: "m", fetchFn: upstream })).rejects.toMatchObject({
@@ -311,6 +313,6 @@ describe("analyzeDayDiff", () => {
     })) as unknown as typeof fetch;
     await expect(
       analyzeDayDiff(payload, { apiKey: "k", model: "m", fetchFn: hanging, timeoutMs: 10 }),
-    ).rejects.toBeInstanceOf(DiffAnalysisOpenAIError);
+    ).rejects.toBeInstanceOf(DiffAnalysisAIError);
   });
 });

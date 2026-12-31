@@ -635,32 +635,29 @@ export function validateDiffAnalysis(raw: unknown, payload: DiffDayPayload): Dif
   return { resumen: truncate(resumen, 1200) ?? resumen, hallazgos, crucesPorTurno, proximosPasos };
 }
 
-export class DiffAnalysisOpenAIError extends Error {
+export class DiffAnalysisAIError extends Error {
   readonly code: "timeout" | "upstream" | "invalid_response";
 
-  constructor(code: DiffAnalysisOpenAIError["code"], message: string) {
+  constructor(code: DiffAnalysisAIError["code"], message: string) {
     super(message);
-    this.name = "DiffAnalysisOpenAIError";
+    this.name = "DiffAnalysisAIError";
     this.code = code;
   }
 }
 
 function outputText(body: unknown): string | null {
-  if (!isRecord(body)) return null;
-  if (typeof body.output_text === "string" && body.output_text.trim()) return body.output_text;
-  if (!Array.isArray(body.output)) return null;
+  if (!isRecord(body) || !Array.isArray(body.candidates)) return null;
+  const first = body.candidates[0];
+  if (!isRecord(first) || !isRecord(first.content) || !Array.isArray(first.content.parts)) return null;
   const texts: string[] = [];
-  for (const item of body.output) {
-    if (!isRecord(item) || !Array.isArray(item.content)) continue;
-    for (const part of item.content) {
-      if (isRecord(part) && typeof part.text === "string") texts.push(part.text);
-    }
+  for (const part of first.content.parts) {
+    if (isRecord(part) && typeof part.text === "string") texts.push(part.text);
   }
   const joined = texts.join("").trim();
   return joined || null;
 }
 
-/** Consulta a OpenAI (Responses API) con salida JSON validada por schema. Devuelve el JSON ya parseado, sin validar referencias. */
+/** Consulta a Google Gemini con salida JSON validada por schema. Devuelve el JSON ya parseado, sin validar referencias. */
 export async function analyzeDayDiff(
   payload: DiffDayPayload,
   options: { apiKey: string; model: string; fetchFn?: typeof fetch; timeoutMs?: number },
@@ -668,50 +665,53 @@ export async function analyzeDayDiff(
   const fetchFn = options.fetchFn ?? fetch;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 55_000);
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(options.model)}:generateContent`;
   let response: Response;
   try {
-    response = await fetchFn("https://api.openai.com/v1/responses", {
+    response = await fetchFn(url, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${options.apiKey}`,
+        "x-goog-api-key": options.apiKey,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: options.model,
-        instructions: DIFF_ANALYSIS_INSTRUCTIONS,
-        input: buildDiffAnalysisInput(payload),
-        text: {
-          format: {
-            type: "json_schema",
-            name: "diff_analysis",
-            strict: true,
-            schema: DIFF_ANALYSIS_JSON_SCHEMA,
-          },
+        systemInstruction: {
+          parts: [{ text: DIFF_ANALYSIS_INSTRUCTIONS }],
         },
-        max_output_tokens: 3000,
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: buildDiffAnalysisInput(payload) }],
+          },
+        ],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseJsonSchema: DIFF_ANALYSIS_JSON_SCHEMA,
+          maxOutputTokens: 3000,
+        },
       }),
       signal: controller.signal,
     });
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
-      throw new DiffAnalysisOpenAIError("timeout", "La consulta a ChatGPT tardó demasiado.");
+      throw new DiffAnalysisAIError("timeout", "La consulta a Gemini tardó demasiado.");
     }
-    throw new DiffAnalysisOpenAIError("upstream", "No se pudo contactar a ChatGPT.");
+    throw new DiffAnalysisAIError("upstream", "No se pudo contactar a Gemini.");
   } finally {
     clearTimeout(timer);
   }
 
   if (!response.ok) {
-    throw new DiffAnalysisOpenAIError("upstream", `ChatGPT respondió con un error (${response.status}).`);
+    throw new DiffAnalysisAIError("upstream", `Gemini respondió con un error (${response.status}).`);
   }
   const body = (await response.json().catch(() => null)) as unknown;
   const text = outputText(body);
   if (!text) {
-    throw new DiffAnalysisOpenAIError("invalid_response", "ChatGPT no devolvió un análisis legible.");
+    throw new DiffAnalysisAIError("invalid_response", "Gemini no devolvió un análisis legible.");
   }
   try {
     return JSON.parse(text) as unknown;
   } catch {
-    throw new DiffAnalysisOpenAIError("invalid_response", "ChatGPT no devolvió un análisis legible.");
+    throw new DiffAnalysisAIError("invalid_response", "Gemini no devolvió un análisis legible.");
   }
 }
