@@ -49,7 +49,7 @@ test("admin y app usan la API en su propio origen; sin sesión es 401", async ({
   expect(booking.status()).toBe(401);
 });
 
-test("una sesión de jugador no llega a rutas administrativas, tampoco con extensión", async ({ request }) => {
+test("una sesión de jugador no llega a rutas administrativas, tampoco con extensión ni x-middleware-subrequest", async ({ request }) => {
   const cookie = forgedCookie(PLAYER_CLAIMS);
   for (const [method, path] of [
     ["GET", "/api/users"],
@@ -60,6 +60,11 @@ test("una sesión de jugador no llega a rutas administrativas, tampoco con exten
     const response = await call(request, APP_HOSTS.player, path, method, { cookie, origin: originFor("player") });
     expect(response.status(), `${method} ${path}`).toBe(403);
   }
+  const bypass = await call(request, APP_HOSTS.player, "/api/orders", "GET", {
+    cookie,
+    "x-middleware-subrequest": "src/middleware:src/middleware:src/middleware:src/middleware:src/middleware",
+  });
+  expect(bypass.status()).toBe(403);
 });
 
 test("un token falsificado con permisos de admin no lee nada en ninguna ruta", async ({ request }) => {
