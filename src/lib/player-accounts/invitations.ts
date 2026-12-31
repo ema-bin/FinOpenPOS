@@ -1,3 +1,4 @@
+import { originFor, playerOriginFrom } from "@/lib/hosts/config";
 import { createServiceClient } from "@/lib/supabase/service";
 import { recordPlayerAccountAudit } from "./audit";
 import { loadClubAccountContextById } from "./club-settings";
@@ -9,7 +10,7 @@ import { generateOpaqueToken, hashToken } from "./tokens";
 import { PlayerAccountError, type InvitationKind, type PlayerLinkInvitationRecord } from "./types";
 
 function publicSiteUrl() {
-  return (process.env.NEXT_PUBLIC_SITE_URL ?? process.env.SITE_URL ?? "https://padelcentral.com.ar").replace(/\/$/, "");
+  return playerOriginFrom(process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL) || originFor("player");
 }
 
 export function invitationPublicUrl(token: string, kind: InvitationKind) {

@@ -5,6 +5,9 @@ import Link from "next/link";
 import { HeartIcon, SearchIcon } from "lucide-react";
 import { PlayerAccountNav } from "@/components/player-accounts/PlayerAccountNav";
 
+/** Landing comercial: vive en otro dominio, por eso los enlaces usan <a> y no next/link. */
+const CLUBS_HREF = "/home";
+
 export function PublicShell({
   children,
 }: {
@@ -43,30 +46,30 @@ export function PublicShell({
               <HeartIcon className="h-5 w-5" />
               <span className="hidden text-sm sm:inline">Favoritos</span>
             </Link>
-            <Link
-              href="/home"
+            <a
+              href={CLUBS_HREF}
               className="hidden h-11 items-center rounded-xl px-3 text-sm text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400 sm:inline-flex"
             >
               Para clubes
-            </Link>
+            </a>
             <PlayerAccountNav />
           </nav>
         </div>
       </header>
       <div className="mx-auto w-full min-w-0 max-w-6xl px-4 py-3 sm:py-5">{children}</div>
       <footer className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-        <Link href="/home" className="inline-flex min-h-11 items-center gap-2 hover:text-slate-200">
+        <a href={CLUBS_HREF} className="inline-flex min-h-11 items-center gap-2 hover:text-slate-200">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/meta/padelcentral-app-icon.svg" alt="" className="h-5 w-5 rounded-md" />
           Gestionado con PadelCentral
-        </Link>
+        </a>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           <Link href="/jugar" className="inline-flex min-h-11 items-center hover:text-slate-200">
             Buscar otros complejos
           </Link>
-          <Link href="/home" className="inline-flex min-h-11 items-center hover:text-slate-200">
+          <a href={CLUBS_HREF} className="inline-flex min-h-11 items-center hover:text-slate-200">
             ¿Tenés un complejo? Conocé PadelCentral
-          </Link>
+          </a>
         </div>
       </footer>
     </div>

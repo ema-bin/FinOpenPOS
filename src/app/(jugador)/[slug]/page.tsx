@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ClubJsonLd } from "@/components/public-portal/ClubJsonLd";
 import { ClubPublicView } from "@/components/public-portal/ClubPublicView";
 import { loadPublishedClub } from "@/lib/public-portal/load-page";
-import { SITE_URL } from "@/app/home/brand";
+import { playerSiteOrigin, publicClubUrl } from "@/lib/public-portal/site";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     return {
       title,
       description,
-      alternates: SITE_URL ? { canonical: `/${club.slug}` } : undefined,
+      alternates: playerSiteOrigin() ? { canonical: publicClubUrl(club.slug) } : undefined,
       robots: club.listed ? { index: true, follow: true } : { index: false, follow: false },
       openGraph: {
         title,

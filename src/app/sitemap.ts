@@ -1,15 +1,16 @@
 import type { MetadataRoute } from "next";
 import { createServiceClient } from "@/lib/supabase/service";
-import { publicSiteOrigin } from "@/lib/public-portal/site";
+import { playerSiteOrigin, publicSiteOrigin } from "@/lib/public-portal/site";
 
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const origin = publicSiteOrigin();
   if (!origin) return [];
+  const playerOrigin = playerSiteOrigin();
 
   const entries: MetadataRoute.Sitemap = [
-    { url: `${origin}/jugar`, changeFrequency: "daily", priority: 0.8 },
+    { url: `${playerOrigin}/jugar`, changeFrequency: "daily", priority: 0.8 },
     { url: `${origin}/home`, changeFrequency: "weekly", priority: 0.6 },
   ];
 
@@ -25,8 +26,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     for (const row of data ?? []) {
       const slug = String(row.slug ?? "");
       if (!slug) continue;
-      entries.push({ url: `${origin}/${slug}`, changeFrequency: "daily", priority: 0.7 });
-      entries.push({ url: `${origin}/${slug}/informacion`, changeFrequency: "weekly", priority: 0.5 });
+      entries.push({ url: `${playerOrigin}/${slug}`, changeFrequency: "daily", priority: 0.7 });
+      entries.push({ url: `${playerOrigin}/${slug}/informacion`, changeFrequency: "weekly", priority: 0.5 });
     }
   } catch {
     return entries;

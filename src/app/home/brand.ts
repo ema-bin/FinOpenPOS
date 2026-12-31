@@ -48,3 +48,4 @@ export function signupTarget(): SignupTarget {
 }
 
 export const LOGIN_HREF = "/login";
+export const PLAY_HREF = "/jugar";
