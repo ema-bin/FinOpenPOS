@@ -1,14 +1,21 @@
 import { type NextRequest } from 'next/server'
+import { guardApiOrigin, withCors } from '@/lib/hosts/api-origin'
 import { routeByHost } from '@/lib/hosts/middleware'
 import { updateSession } from '@/lib/supabase/middleware'
 
 export async function middleware(request: NextRequest) {
-  // Primero el dominio, después la autorización: el ruteo nunca la reemplaza.
-  return routeByHost(request) ?? (await updateSession(request))
+  // Primero el dominio y el origen, después la autorización: ninguno la reemplaza.
+  const response = routeByHost(request) ?? guardApiOrigin(request) ?? (await updateSession(request))
+  return withCors(request, response)
 }
 
 export const config = {
   matcher: [
+    /*
+     * Toda la API, sin excepciones: la regla siguiente excluye extensiones de
+     * imagen y /api/x/1.png llegaría al handler sin control de permisos.
+     */
+    '/api/:path*',
     /*
      * Match all request paths except for the ones starting with:
      * - _next/static (static files)

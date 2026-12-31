@@ -5,7 +5,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { isPermission, normalizeAccess, type PermissionGrant } from "@/lib/auth/permissions";
 import { parseCreateUserInput } from "@/lib/auth/create-user-input";
-import { clubIdForUser } from "@/lib/clubs/actor-club";
+import { ClubContextError, clubIdForUser } from "@/lib/clubs/actor-club";
 import { assertWithinPlan, planLimitResponse } from "@/lib/clubs/plan-limits";
 
 type RoleRow = {
@@ -39,18 +39,16 @@ export async function GET() {
     if (!auth.ok) return auth.response;
 
     const service = createServiceClient();
-    const [usersResult, rolesResult, assignmentsResult] = await Promise.all([
-      service.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+    const clubId = await clubIdForUser(service, auth.userId);
+    const [rolesResult, assignmentsResult] = await Promise.all([
       service
         .from("roles")
         .select("id, name, is_system, description, role_permissions(permission, access)")
+        .eq("club_id", clubId)
         .order("id"),
-      service.from("user_roles").select("user_id, role_id"),
+      service.from("user_roles").select("user_id, role_id").eq("club_id", clubId),
     ]);
 
-    if (usersResult.error) {
-      return NextResponse.json({ error: usersResult.error.message }, { status: 500 });
-    }
     if (rolesResult.error) {
       return NextResponse.json({ error: rolesResult.error.message }, { status: 500 });
     }
@@ -62,7 +60,17 @@ export async function GET() {
       (assignmentsResult.data ?? []).map((row) => [row.user_id as string, row.role_id as number])
     );
 
-    const users = (usersResult.data.users ?? [])
+    // Solo las cuentas del complejo: listUsers traería las de todos, jugadores incluidos.
+    const accounts = await Promise.all(
+      Array.from(roleByUser.keys()).map((userId) => service.auth.admin.getUserById(userId))
+    );
+    const failed = accounts.find((result) => result.error && result.error.status !== 404);
+    if (failed?.error) {
+      return NextResponse.json({ error: failed.error.message }, { status: 500 });
+    }
+
+    const users = accounts
+      .flatMap((result) => (result.data.user ? [result.data.user] : []))
       .map((user) => ({
         id: user.id,
         email: user.email ?? "",
@@ -85,6 +93,9 @@ export async function GET() {
 
     return NextResponse.json({ currentUserId: auth.userId, users, roles });
   } catch (error) {
+    if (error instanceof ClubContextError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error("GET /api/users error:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Internal server error" },
@@ -111,6 +122,7 @@ export async function POST(request: Request) {
       .from("roles")
       .select("id")
       .eq("id", roleId)
+      .eq("club_id", clubId)
       .maybeSingle();
 
     if (roleError) {
@@ -157,6 +169,9 @@ export async function POST(request: Request) {
   } catch (error) {
     const limited = planLimitResponse(error);
     if (limited) return limited;
+    if (error instanceof ClubContextError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error("POST /api/users error:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Internal server error" },

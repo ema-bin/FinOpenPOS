@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isSecureRequest } from "@/lib/supabase/secure-cookies";
 import { globalPlayerAccountFlags } from "@/lib/player-accounts/flags";
 import { safePlayerReturnPath } from "@/lib/player-accounts/redirects";
 
@@ -25,6 +26,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "No pudimos iniciar el ingreso con Facebook." }, { status: 502 });
   }
   const response = NextResponse.json({ url: data.url });
-  response.cookies.set("pc_player_return", next, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 600 });
+  response.cookies.set("pc_player_return", next, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isSecureRequest(request.headers),
+    path: "/",
+    maxAge: 600,
+  });
   return response;
 }

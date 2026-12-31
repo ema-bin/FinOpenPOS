@@ -3,6 +3,8 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requirePermission } from "@/lib/auth/require-permission";
+import { ClubContextError } from "@/lib/clubs/actor-club";
+import { requireClubUser } from "@/lib/auth/club-users";
 import { validateRoleChange } from "@/lib/auth/assign-user-role";
 
 type RouteParams = { params: { id: string } };
@@ -26,9 +28,12 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     }
 
     const service = createServiceClient();
+    const target = await requireClubUser(service, auth.userId, targetId);
+    if (!target.ok) return target.response;
+    const { clubId } = target;
     const [rolesResult, assignmentsResult] = await Promise.all([
-      service.from("roles").select("id, is_system, role_permissions(permission, access)"),
-      service.from("user_roles").select("user_id, role_id"),
+      service.from("roles").select("id, is_system, role_permissions(permission, access)").eq("club_id", clubId),
+      service.from("user_roles").select("user_id, role_id").eq("club_id", clubId),
     ]);
 
     if (rolesResult.error) {
@@ -67,6 +72,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
       {
         user_id: targetId,
         role_id: roleId,
+        club_id: clubId,
         assigned_by: auth.userId,
         assigned_at: new Date().toISOString(),
       },
@@ -79,6 +85,9 @@ export async function PATCH(request: Request, { params }: RouteParams) {
 
     return NextResponse.json({ userId: targetId, roleId });
   } catch (error) {
+    if (error instanceof ClubContextError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error("PATCH /api/users/[id] error:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Internal server error" },

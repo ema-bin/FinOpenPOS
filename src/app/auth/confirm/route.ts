@@ -4,12 +4,13 @@ import { type NextRequest, NextResponse } from 'next/server'
 
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
+import { safeConfirmTarget } from '@/lib/auth/confirm-target'
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const token_hash = searchParams.get('token_hash')
   const type = searchParams.get('type') as EmailOtpType | null
-  const next = searchParams.get('next') ?? '/'
+  const next = safeConfirmTarget(searchParams.get('next'), new URL(request.url).origin)
 
   if (token_hash && type) {
     const supabase = createClient()

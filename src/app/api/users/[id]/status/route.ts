@@ -3,6 +3,8 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requirePermission } from "@/lib/auth/require-permission";
+import { ClubContextError } from "@/lib/clubs/actor-club";
+import { requireClubUser } from "@/lib/auth/club-users";
 import { validateUserActiveChange } from "@/lib/auth/role-edit";
 
 type RouteParams = { params: { id: string } };
@@ -21,9 +23,12 @@ export async function POST(request: Request, { params }: RouteParams) {
     }
 
     const service = createServiceClient();
+    const target = await requireClubUser(service, auth.userId, params.id);
+    if (!target.ok) return target.response;
+    const { clubId } = target;
     const [rolesResult, assignmentsResult] = await Promise.all([
-      service.from("roles").select("id, is_system"),
-      service.from("user_roles").select("user_id, role_id"),
+      service.from("roles").select("id, is_system").eq("club_id", clubId),
+      service.from("user_roles").select("user_id, role_id").eq("club_id", clubId),
     ]);
     if (rolesResult.error) return NextResponse.json({ error: rolesResult.error.message }, { status: 500 });
     if (assignmentsResult.error) {
@@ -55,6 +60,9 @@ export async function POST(request: Request, { params }: RouteParams) {
 
     return NextResponse.json({ userId: params.id, active: body.active });
   } catch (error) {
+    if (error instanceof ClubContextError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error("POST /api/users/[id]/status error:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Internal server error" },
