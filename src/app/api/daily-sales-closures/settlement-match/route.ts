@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/require-permission";
@@ -45,7 +46,7 @@ function failure(error: unknown) {
   }
   const message = error instanceof Error ? error.message : "Internal server error";
   const status = message === "Unauthorized" ? 401 : message === "Forbidden" ? 403 : 500;
-  return NextResponse.json({ error: message }, { status });
+  return NextResponse.json({ error: status >= 500 ? publicFailureMessage(error) : message }, { status });
 }
 
 async function allowMatch(level: "read" | "write") {
@@ -65,7 +66,7 @@ async function dayContext(userId: string, date: string) {
   if (methods.error && (methods.error.code === "42703" || /is_mercadopago/i.test(methods.error.message ?? ""))) {
     return { error: NextResponse.json({ error: `Falta aplicar ${FLAG_SCRIPT}` }, { status: 503 }) };
   }
-  if (methods.error) return { error: NextResponse.json({ error: methods.error.message }, { status: 500 }) };
+  if (methods.error) return { error: NextResponse.json({ error: publicFailureMessage(methods.error) }, { status: 500 }) };
 
   const listed = (methods.data ?? []).map((method) => ({
     id: Number(method.id),
@@ -86,7 +87,7 @@ async function dayContext(userId: string, date: string) {
     .not("order_id", "is", null)
     .gte("created_at", start.toISOString())
     .lt("created_at", end.toISOString());
-  if (sales.error) return { error: NextResponse.json({ error: sales.error.message }, { status: 500 }) };
+  if (sales.error) return { error: NextResponse.json({ error: publicFailureMessage(sales.error) }, { status: 500 }) };
 
   const charges: ExpectedCharge[] = [];
   for (const sale of sales.data ?? []) {
@@ -122,7 +123,7 @@ async function dayContext(userId: string, date: string) {
     if (missingTable(probe.error, "mp_settlement_matches")) {
       return { error: NextResponse.json({ error: `Falta aplicar ${MATCH_SCRIPT}` }, { status: 503 }) };
     }
-    if (probe.error) return { error: NextResponse.json({ error: probe.error.message }, { status: 500 }) };
+    if (probe.error) return { error: NextResponse.json({ error: publicFailureMessage(probe.error) }, { status: 500 }) };
     // Con "*", si la columna description todavía no existe, el cierre sigue andando.
     const stored = await service
       .from("mp_settlement_rows")
@@ -134,7 +135,7 @@ async function dayContext(userId: string, date: string) {
     if (missingTable(stored.error, "mp_settlement_rows")) {
       return { error: NextResponse.json({ error: `Falta aplicar ${ROWS_SCRIPT}` }, { status: 503 }) };
     }
-    if (stored.error) return { error: NextResponse.json({ error: stored.error.message }, { status: 500 }) };
+    if (stored.error) return { error: NextResponse.json({ error: publicFailureMessage(stored.error) }, { status: 500 }) };
     movements = (stored.data ?? []).flatMap((row) => {
       const amountCents = pesosToCents(row.transaction_amount);
       if (amountCents == null) return [];
@@ -169,7 +170,7 @@ async function dayContext(userId: string, date: string) {
     if (missingOrderColumn(storedMarks.error)) {
       return { error: NextResponse.json({ error: `Falta aplicar ${ORDER_SCRIPT}` }, { status: 503 }) };
     }
-    if (storedMarks.error) return { error: NextResponse.json({ error: storedMarks.error.message }, { status: 500 }) };
+    if (storedMarks.error) return { error: NextResponse.json({ error: publicFailureMessage(storedMarks.error) }, { status: 500 }) };
     marks = (storedMarks.data ?? []).map((mark) => ({
       rowId: Number(mark.settlement_row_id),
       kind: mark.kind as SettlementMarkInput["kind"],
@@ -246,7 +247,7 @@ export async function PUT(request: Request) {
         .delete()
         .eq("club_id", day.clubId)
         .eq("settlement_row_id", rowId);
-      if (removed.error) return NextResponse.json({ error: removed.error.message }, { status: 500 });
+      if (removed.error) return NextResponse.json({ error: publicFailureMessage(removed.error) }, { status: 500 });
       return NextResponse.json({ ok: true });
     }
 
@@ -293,7 +294,7 @@ export async function PUT(request: Request) {
     if (missingOrderColumn(saved.error)) {
       return NextResponse.json({ error: `Falta aplicar ${ORDER_SCRIPT}` }, { status: 503 });
     }
-    if (saved.error) return NextResponse.json({ error: saved.error.message }, { status: 500 });
+    if (saved.error) return NextResponse.json({ error: publicFailureMessage(saved.error) }, { status: 500 });
     return NextResponse.json({ ok: true });
   } catch (error) {
     return failure(error);

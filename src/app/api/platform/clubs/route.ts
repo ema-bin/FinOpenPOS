@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -18,7 +19,7 @@ export async function GET() {
     if (adminError) {
       const missing = adminError.code === "42703" || /active_club_id/i.test(adminError.message);
       return NextResponse.json(
-        { error: missing ? "Falta aplicar scripts/add-club-alta.sql en la base." : adminError.message },
+        { error: missing ? "Falta aplicar scripts/add-club-alta.sql en la base." : publicFailureMessage(adminError) },
         { status: missing ? 503 : 500 }
       );
     }
@@ -27,7 +28,7 @@ export async function GET() {
       .from("clubs")
       .select("id, name, short_name, is_active")
       .order("id", { ascending: true });
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
 
     return NextResponse.json({
       activeClubId: admin?.active_club_id ?? null,
@@ -38,7 +39,7 @@ export async function GET() {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import type { GroupMatchPayload } from "@/lib/tournament-scheduler";
@@ -374,7 +375,7 @@ export async function POST(req: Request, { params }: RouteParams) {
     }
     
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

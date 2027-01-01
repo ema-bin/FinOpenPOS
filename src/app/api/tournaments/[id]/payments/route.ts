@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -169,7 +170,7 @@ export async function GET(_req: Request, { params }: RouteParams) {
     }
     console.error("GET /tournaments/:id/payments error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -277,7 +278,7 @@ export async function POST(req: Request, { params }: RouteParams) {
   } catch (error) {
     console.error("POST /tournaments/:id/payments error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -352,7 +353,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   } catch (error) {
     console.error("PATCH /tournaments/:id/payments error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

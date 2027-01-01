@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -21,7 +22,7 @@ export async function GET() {
   } catch (error) {
     console.error("GET registration-pricing-settings:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Error interno" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -66,7 +67,7 @@ export async function PATCH(req: Request) {
 
     if (error) {
       console.error("PATCH registration_pricing_settings:", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
     }
 
     const settings = await fetchRegistrationPricingSettings(supabase);
@@ -74,7 +75,7 @@ export async function PATCH(req: Request) {
   } catch (error) {
     console.error("PATCH registration-pricing-settings:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Error interno" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { assertRequestModule } from "@/lib/clubs/modules";
@@ -166,7 +167,7 @@ export async function POST(req: Request, { params }: RouteParams) {
   } catch (error) {
     console.error("Error swapping group schedules:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

@@ -1,3 +1,4 @@
+import { publicFailureMessage } from "@/lib/api-error";
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
@@ -16,7 +17,7 @@ function httpError(error: unknown, fallback: string) {
     return NextResponse.json({ error: error.message }, { status: 503 });
   }
   return NextResponse.json(
-    { error: error instanceof Error ? error.message : fallback },
+    { error: publicFailureMessage(error, fallback) },
     { status: 500 }
   );
 }

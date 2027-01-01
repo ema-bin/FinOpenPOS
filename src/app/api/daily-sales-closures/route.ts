@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
   } catch (err) {
     console.error("GET /daily-sales-closures error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Internal server error" },
+      { error: publicFailureMessage(err) },
       { status: 500 }
     );
   }
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("POST /daily-sales-closures error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Internal server error" },
+      { error: publicFailureMessage(err) },
       { status: 500 }
     );
   }

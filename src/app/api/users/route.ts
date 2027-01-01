@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -51,10 +52,10 @@ export async function GET() {
     ]);
 
     if (rolesResult.error) {
-      return NextResponse.json({ error: rolesResult.error.message }, { status: 500 });
+      return NextResponse.json({ error: publicFailureMessage(rolesResult.error) }, { status: 500 });
     }
     if (assignmentsResult.error) {
-      return NextResponse.json({ error: assignmentsResult.error.message }, { status: 500 });
+      return NextResponse.json({ error: publicFailureMessage(assignmentsResult.error) }, { status: 500 });
     }
 
     const roleByUser = new Map(
@@ -67,7 +68,7 @@ export async function GET() {
     );
     const failed = accounts.find((result) => result.error && result.error.status !== 404);
     if (failed?.error) {
-      return NextResponse.json({ error: failed.error.message }, { status: 500 });
+      return NextResponse.json({ error: publicFailureMessage(failed.error) }, { status: 500 });
     }
 
     const users = accounts
@@ -99,7 +100,7 @@ export async function GET() {
     }
     console.error("GET /api/users error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -127,7 +128,7 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (roleError) {
-      return NextResponse.json({ error: roleError.message }, { status: 500 });
+      return NextResponse.json({ error: publicFailureMessage(roleError) }, { status: 500 });
     }
     if (!role) {
       return NextResponse.json({ error: "El rol no existe" }, { status: 404 });
@@ -171,7 +172,7 @@ export async function POST(request: Request) {
 
     if (assignError) {
       await service.auth.admin.deleteUser(created.user.id);
-      return NextResponse.json({ error: assignError.message }, { status: 500 });
+      return NextResponse.json({ error: publicFailureMessage(assignError) }, { status: 500 });
     }
 
     return NextResponse.json(
@@ -186,7 +187,7 @@ export async function POST(request: Request) {
     }
     console.error("POST /api/users error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

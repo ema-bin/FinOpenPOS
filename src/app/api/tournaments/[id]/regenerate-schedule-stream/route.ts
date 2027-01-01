@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { buildScheduleDaysFromSlots } from "@/lib/build-schedule-days-from-slots";
@@ -311,7 +312,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
             .is("set1_team1_games", null); // Solo partidos sin resultados
 
           if (matchesError) {
-            sendError("Error al obtener partidos: " + matchesError.message);
+            sendError("Error al obtener partidos: " + publicFailureMessage(matchesError));
             return;
           }
 
@@ -351,7 +352,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
             .is("set1_team1_games", null);
 
           if (clearError) {
-            sendError(`Error al limpiar horarios previos: ${clearError.message}`);
+            sendError(`Error al limpiar horarios previos: ${publicFailureMessage(clearError)}`);
             return;
           }
 
@@ -413,7 +414,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
             teamCannotPlaySlotIds = new Map();
             if (restrictionsError) {
-              sendError(`Error al cargar restricciones de equipos: ${restrictionsError.message}`);
+              sendError(`Error al cargar restricciones de equipos: ${publicFailureMessage(restrictionsError)}`);
               return;
             }
 
@@ -431,7 +432,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
                 .in("id", restrictionSlotIds);
 
               if (restrictionSlotsError) {
-                sendError(`Error al cargar slots de restricciones: ${restrictionSlotsError.message}`);
+                sendError(`Error al cargar slots de restricciones: ${publicFailureMessage(restrictionSlotsError)}`);
                 return;
               }
 
@@ -534,7 +535,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
               .neq("status", "cancelled");
 
             if (scheduledMatchesError) {
-              sendError(`Error al cargar bloqueos de cancha: ${scheduledMatchesError.message}`);
+              sendError(`Error al cargar bloqueos de cancha: ${publicFailureMessage(scheduledMatchesError)}`);
               return;
             }
 
@@ -698,7 +699,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
               sendLog(`✅ Horarios asignados exitosamente para todos los ${matchesPayload.length} partidos`);
             }
           } catch (schedulerError: any) {
-            sendError(`Error en el scheduler: ${schedulerError.message || schedulerError.toString()}`);
+            sendError(`Error en el scheduler: ${publicFailureMessage(schedulerError)}`);
             console.error("Scheduler error:", schedulerError);
             return;
           }
@@ -848,7 +849,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
             
             if (updateError) {
               console.error(`Error updating match ${update.id}:`, updateError);
-              sendLog(`  ❌ Error actualizando match ${update.id}: ${updateError.message}`);
+              sendLog(`  ❌ Error actualizando match ${update.id}: ${publicFailureMessage(updateError)}`);
               errorCount++;
             } else if (count === 0) {
               sendLog(`  ⚠️ Match ${update.id}: Update ejecutado pero 0 filas afectadas (posiblemente no se encontró el match o RLS bloqueó)`);
@@ -868,14 +869,14 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
             .eq("id", tournamentId);
 
           if (courtMetaError) {
-            sendLog(`⚠️ No se pudo guardar la lista de canchas del torneo: ${courtMetaError.message}`);
+            sendLog(`⚠️ No se pudo guardar la lista de canchas del torneo: ${publicFailureMessage(courtMetaError)}`);
           }
 
           sendProgress(100, "¡Proceso completado!");
           sendSuccess({ ok: true, updatedCount });
         } catch (error: any) {
           console.error("Error in regenerate-schedule-stream:", error);
-          sendError(error instanceof Error ? error.message : "Error interno del servidor");
+          sendError(publicFailureMessage(error));
         }
       },
     });
@@ -890,7 +891,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   } catch (error: any) {
     console.error("Error in regenerate-schedule-stream:", error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Internal server error" }),
+      JSON.stringify({ error: publicFailureMessage(error) }),
       { status: 500, headers: { "Content-Type": "application/json" } }
     );
   }

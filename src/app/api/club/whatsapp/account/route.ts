@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
@@ -19,7 +20,7 @@ export async function GET() {
     return NextResponse.json({ account: toPublicWhatsAppAccount(account) });
   } catch (error) {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "No se pudo cargar WhatsApp" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

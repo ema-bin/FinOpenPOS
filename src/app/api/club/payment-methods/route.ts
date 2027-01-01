@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/require-permission";
@@ -30,10 +31,10 @@ export async function GET() {
         .select("id, name, scope, is_active")
         .eq("club_id", clubId)
         .order("name", { ascending: true });
-      if (plain.error) return NextResponse.json({ error: plain.error.message }, { status: 500 });
+      if (plain.error) return NextResponse.json({ error: publicFailureMessage(plain.error) }, { status: 500 });
       return NextResponse.json((plain.data ?? []).map((row) => ({ ...row, is_mercadopago: false })));
     }
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
     return NextResponse.json(data ?? []);
   } catch (error) {
     return failure(error);
@@ -78,7 +79,7 @@ export async function POST(request: Request) {
       if (/invalid input value for enum/i.test(error.message)) {
         return NextResponse.json({ error: "Falta aplicar scripts/add-club-alta.sql en la base." }, { status: 503 });
       }
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
     }
     return NextResponse.json(data, { status: 201 });
   } catch (error) {
@@ -92,7 +93,7 @@ function failure(error: unknown) {
   }
   const message = error instanceof Error ? error.message : "Internal server error";
   const status = message === "Unauthorized" ? 401 : message === "Forbidden" ? 403 : 500;
-  return NextResponse.json({ error: message }, { status });
+  return NextResponse.json({ error: status >= 500 ? publicFailureMessage(error) : message }, { status });
 }
 
 function missingMercadoPagoColumn(error: { code?: string; message?: string } | null): boolean {

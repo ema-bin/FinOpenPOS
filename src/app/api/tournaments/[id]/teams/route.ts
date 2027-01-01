@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
 import { validateCategoryEligibility, validateSuma13DamasEligibility } from "@/lib/tournament-category-eligibility";
@@ -29,7 +30,7 @@ export async function GET(_req: Request, { params }: RouteParams) {
     }
     console.error("GET /tournaments/:id/teams error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -164,7 +165,7 @@ export async function POST(req: Request, { params }: RouteParams) {
     }
     console.error("POST /tournaments/:id/teams error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -222,7 +223,7 @@ export async function DELETE(req: Request, { params }: RouteParams) {
     }
     console.error("DELETE /tournaments/:id/teams error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -294,7 +295,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     }
     console.error("PATCH /tournaments/:id/teams error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

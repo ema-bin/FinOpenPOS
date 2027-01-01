@@ -35,7 +35,8 @@ export function signageHttpError(error: unknown): NextResponse {
     return NextResponse.json({ error: "Falta aplicar scripts/add-signage.sql en la base." }, { status: 503 });
   }
   if (message === "Unauthorized") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  return NextResponse.json({ error: message }, { status: 500 });
+  console.error("signage error:", error);
+  return NextResponse.json({ error: "No pudimos completar la operación." }, { status: 500 });
 }
 
 export async function signageContext(level: "read" | "write" = "write"): Promise<

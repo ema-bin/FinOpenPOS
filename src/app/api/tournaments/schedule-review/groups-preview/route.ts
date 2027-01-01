@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
         .order("id", { ascending: true });
 
       if (error) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
       }
 
       tournamentIds = (rows ?? []).map((r) => r.id);
@@ -67,7 +68,7 @@ export async function GET(req: Request) {
     return NextResponse.json(
       {
         error:
-          error instanceof Error ? error.message : "Internal server error",
+          publicFailureMessage(error),
       },
       { status: 500 }
     );

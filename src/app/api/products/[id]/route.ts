@@ -1,5 +1,6 @@
 // app/api/products/[id]/route.ts
 export const dynamic = 'force-dynamic'
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from 'next/server';
 import { createRepositories } from '@/lib/repository-factory';
 import { assertRequestModule } from "@/lib/clubs/modules";
@@ -28,14 +29,8 @@ export async function GET(_request: Request, { params }: Params) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
     console.error('GET /products/[id] error:', error);
-    
-    let errorMessage = 'Error al cargar el producto';
-    if (error instanceof Error) {
-      errorMessage = error.message;
-    }
-    
     return NextResponse.json(
-      { error: errorMessage },
+      { error: publicFailureMessage(error, 'Error al cargar el producto') },
       { status: 500 }
     );
   }
@@ -80,14 +75,8 @@ export async function PATCH(request: Request, { params }: Params) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
     console.error('PATCH /products/[id] error:', error);
-    
-    let errorMessage = 'Error al actualizar el producto';
-    if (error instanceof Error) {
-      errorMessage = error.message;
-    }
-    
     return NextResponse.json(
-      { error: errorMessage },
+      { error: publicFailureMessage(error, 'Error al actualizar el producto') },
       { status: 500 }
     );
   }
@@ -111,14 +100,8 @@ export async function DELETE(_request: Request, { params }: Params) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
     console.error('DELETE /products/[id] error:', error);
-    
-    let errorMessage = 'Error al eliminar el producto';
-    if (error instanceof Error) {
-      errorMessage = error.message;
-    }
-    
     return NextResponse.json(
-      { error: errorMessage },
+      { error: publicFailureMessage(error, 'Error al eliminar el producto') },
       { status: 500 }
     );
   }

@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest } from "next/server";
+import { publicFailureMessage } from "@/lib/api-error";
 import { createClient } from "@/lib/supabase/server";
 import { buildScheduleDaysFromSlots } from "@/lib/build-schedule-days-from-slots";
 import { scheduleGroupMatches } from "@/lib/tournament-scheduler";
@@ -131,7 +132,7 @@ export async function POST(req: NextRequest) {
           .eq("status", "schedule_review");
 
         if (tournamentsError) {
-          sendError(`Error al obtener torneos: ${tournamentsError.message}`);
+          sendError(`Error al obtener torneos: ${publicFailureMessage(tournamentsError)}`);
           return;
         }
 
@@ -157,7 +158,7 @@ export async function POST(req: NextRequest) {
           .order("start_time", { ascending: true });
 
         if (slotsError) {
-          sendError(`Error al obtener slots: ${slotsError.message}`);
+          sendError(`Error al obtener slots: ${publicFailureMessage(slotsError)}`);
           return;
         }
 
@@ -208,7 +209,7 @@ export async function POST(req: NextRequest) {
           .is("set1_team1_games", null);
 
         if (matchesError) {
-          sendError(`Error al obtener partidos: ${matchesError.message}`);
+          sendError(`Error al obtener partidos: ${publicFailureMessage(matchesError)}`);
           return;
         }
 
@@ -226,7 +227,7 @@ export async function POST(req: NextRequest) {
           .eq("is_active", true);
 
         if (courtsError) {
-          sendError(`Error al obtener canchas: ${courtsError.message}`);
+          sendError(`Error al obtener canchas: ${publicFailureMessage(courtsError)}`);
           return;
         }
 
@@ -319,7 +320,7 @@ export async function POST(req: NextRequest) {
           .is("set1_team1_games", null);
 
         if (clearError) {
-          sendError(`Error al limpiar horarios previos: ${clearError.message}`);
+          sendError(`Error al limpiar horarios previos: ${publicFailureMessage(clearError)}`);
           return;
         }
 
@@ -350,7 +351,7 @@ export async function POST(req: NextRequest) {
           .in("id", groupIds.length > 0 ? groupIds : [-1]);
 
         if (groupsError) {
-          sendError(`Error al cargar nombres de grupos: ${groupsError.message}`);
+          sendError(`Error al cargar nombres de grupos: ${publicFailureMessage(groupsError)}`);
           return;
         }
 
@@ -374,7 +375,7 @@ export async function POST(req: NextRequest) {
           .in("id", teamIds.length > 0 ? teamIds : [-1]);
 
         if (teamsError) {
-          sendError(`Error al cargar equipos: ${teamsError.message}`);
+          sendError(`Error al cargar equipos: ${publicFailureMessage(teamsError)}`);
           return;
         }
 
@@ -417,7 +418,7 @@ export async function POST(req: NextRequest) {
             .in("tournament_team_id", teamIds.length > 0 ? teamIds : [-1]);
 
           if (restrictionsError) {
-            sendError(`Error al cargar restricciones: ${restrictionsError.message}`);
+            sendError(`Error al cargar restricciones: ${publicFailureMessage(restrictionsError)}`);
             return;
           }
 
@@ -434,7 +435,7 @@ export async function POST(req: NextRequest) {
             .in("id", restrictionSlotIds.length > 0 ? restrictionSlotIds : [-1]);
 
           if (restrictionSlotsError) {
-            sendError(`Error al cargar slots de restricciones: ${restrictionSlotsError.message}`);
+            sendError(`Error al cargar slots de restricciones: ${publicFailureMessage(restrictionSlotsError)}`);
             return;
           }
 
@@ -499,7 +500,7 @@ export async function POST(req: NextRequest) {
             .neq("status", "cancelled");
 
           if (scheduledMatchesError) {
-            sendError(`Error al cargar partidos ya agendados: ${scheduledMatchesError.message}`);
+            sendError(`Error al cargar partidos ya agendados: ${publicFailureMessage(scheduledMatchesError)}`);
             return;
           }
 
@@ -681,7 +682,7 @@ export async function POST(req: NextRequest) {
             .update({ group_schedule_court_ids: courtIds })
             .in("id", tournamentIds);
           if (metaErr) {
-            sendLog(`⚠️ No se pudo guardar canchas en los torneos: ${metaErr.message}`);
+            sendLog(`⚠️ No se pudo guardar canchas en los torneos: ${publicFailureMessage(metaErr)}`);
           }
         }
 
@@ -694,9 +695,7 @@ export async function POST(req: NextRequest) {
           errorCount,
         });
       } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "Error interno en regeneración global";
-        sendError(message);
+        sendError(publicFailureMessage(error, "Error interno en regeneración global"));
       }
     },
   });

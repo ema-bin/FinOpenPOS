@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/require-permission";
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("POST /api/club/logo error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "No se pudo subir el logo" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

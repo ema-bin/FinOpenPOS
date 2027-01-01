@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseStorageService } from "@/services/supabase-storage.service";
@@ -63,7 +64,7 @@ export async function POST(request: Request, { params }: RouteParams) {
     return NextResponse.json(
       {
         error:
-          error instanceof Error ? error.message : "Internal server error",
+          publicFailureMessage(error),
       },
       { status: 500 }
     );

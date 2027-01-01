@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/require-permission";
@@ -9,13 +10,13 @@ import { parsePrizePercent, PRIZE_PERCENT_ERROR } from "@/lib/tournament-prize";
 
 function failure(error: unknown) {
   const status = error instanceof ClubContextError ? error.status : 500;
-  return NextResponse.json({ error: error instanceof Error ? error.message : "Internal server error" }, { status });
+  return NextResponse.json({ error: status === 500 ? publicFailureMessage(error) : error instanceof Error ? error.message : "Internal server error" }, { status });
 }
 
 function dbFailure(error: { code?: string; message: string }) {
   return missingSchema(error)
     ? NextResponse.json({ error: `Falta aplicar ${CLASSES_TOURNAMENTS_SCRIPT}` }, { status: 503 })
-    : NextResponse.json({ error: error.message }, { status: 500 });
+    : NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
 }
 
 export async function GET() {

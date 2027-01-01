@@ -1,3 +1,4 @@
+import { publicFailureMessage } from "@/lib/api-error";
 // app/api/transactions/route.ts
 export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server';
@@ -69,7 +70,7 @@ export async function GET(request: Request) {
 
   if (error) {
     console.error('GET /transactions error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
   }
 
   return NextResponse.json(data ?? []);
@@ -136,7 +137,7 @@ export async function POST(request: Request) {
 
   if (error) {
     console.error('POST /transactions error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
   }
 
   return NextResponse.json(data, { status: 201 });
@@ -172,7 +173,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
       .maybeSingle();
 
     if (findError) {
-      return NextResponse.json({ error: findError.message }, { status: 500 });
+      return NextResponse.json({ error: publicFailureMessage(findError) }, { status: 500 });
     }
     if (!existing) {
       return NextResponse.json({ error: "Movimiento no encontrado" }, { status: 404 });
@@ -192,7 +193,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
       .single();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
     }
 
     return NextResponse.json(data);

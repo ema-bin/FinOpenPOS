@@ -1,3 +1,4 @@
+import { publicFailureMessage } from "@/lib/api-error";
 // app/api/orders/client-ranking/route.ts
 export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server';
@@ -41,7 +42,7 @@ export async function GET(request: Request) {
     if (rpcError) {
       console.error('client_ranking_statistics RPC error:', rpcError);
       return NextResponse.json(
-        { error: rpcError.message || 'Failed to fetch client ranking' },
+        { error: publicFailureMessage(rpcError) || 'Failed to fetch client ranking' },
         { status: 500 }
       );
     }
@@ -57,7 +58,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error('GET /orders/client-ranking error:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

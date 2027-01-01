@@ -1,3 +1,4 @@
+import { publicFailureMessage } from "@/lib/api-error";
 // app/api/suppliers/[id]/route.ts
 export const dynamic = 'force-dynamic'
 import { NextResponse } from "next/server";
@@ -33,7 +34,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
     }
     console.error('PUT /suppliers/[id] error:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -58,7 +59,7 @@ export async function DELETE(request: Request, { params }: RouteParams) {
     }
     console.error('DELETE /suppliers/[id] error:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { publicFailureMessage } from "@/lib/api-error";
 import type { ClubAltaInput } from "@/lib/clubs/parse-club-alta";
 import { CommercialEventError, recordCommercialEvent } from "@/lib/clubs/commercial-events";
 import { PlanAccessError } from "@/lib/clubs/effective-plan";
@@ -9,6 +10,11 @@ export class ClubAltaError extends Error {
     super(message);
     this.name = "ClubAltaError";
   }
+}
+
+function altaDbFailure(error: { message?: string } | null | undefined, fallback: string): ClubAltaError {
+  console.error("create club:", error);
+  return new ClubAltaError(publicFailureMessage(error, fallback), 500);
 }
 
 const PAYMENT_LISTS = [
@@ -62,7 +68,7 @@ export async function assignClubPlan(
     .maybeSingle();
   if (planError) {
     throw new ClubAltaError(
-      missingPlans(planError) ? "Falta aplicar scripts/add-commercial-plans.sql en la base." : planError.message,
+      missingPlans(planError) ? "Falta aplicar scripts/add-commercial-plans.sql en la base." : publicFailureMessage(planError),
       missingPlans(planError) ? 503 : 500
     );
   }
@@ -84,7 +90,7 @@ export async function assignClubPlan(
   });
   if (error) {
     throw new ClubAltaError(
-      missingPlans(error) ? "Falta aplicar scripts/add-commercial-plans.sql en la base." : error.message,
+      missingPlans(error) ? "Falta aplicar scripts/add-commercial-plans.sql en la base." : publicFailureMessage(error),
       missingPlans(error) ? 503 : 500
     );
   }
@@ -134,7 +140,7 @@ export async function createClub(
   if (created.error || !created.data.user) {
     const message = created.error?.message ?? "No se pudo crear el admin";
     throw new ClubAltaError(
-      duplicateUser(message) ? "Ya existe un usuario con ese email" : message,
+      duplicateUser(message) ? "Ya existe un usuario con ese email" : publicFailureMessage(created.error, "No se pudo crear el admin"),
       duplicateUser(message) ? 409 : 500
     );
   }
@@ -148,7 +154,7 @@ export async function createClub(
     .maybeSingle();
   if (sourceError || !source) {
     await service.auth.admin.deleteUser(adminId);
-    throw new ClubAltaError(sourceError?.message ?? "No hay un complejo de origen", 500);
+    throw altaDbFailure(sourceError, "No hay un complejo de origen");
   }
 
   const { data: club, error: clubError } = await service
@@ -158,7 +164,7 @@ export async function createClub(
     .single();
   if (clubError || !club) {
     await service.auth.admin.deleteUser(adminId);
-    throw new ClubAltaError(clubError?.message ?? "No se pudo crear el complejo", 500);
+    throw altaDbFailure(clubError, "No se pudo crear el complejo");
   }
   const clubId = Number(club.id);
 
@@ -189,8 +195,10 @@ export async function createClub(
     if (error instanceof PlanLimitError) throw new ClubAltaError(error.message, error.status);
     if (error instanceof PlanAccessError) throw new ClubAltaError(error.message, error.status);
     if (error instanceof CommercialEventError) throw new ClubAltaError(error.message, error.status);
-    const message = error instanceof Error ? error.message : "No se pudo crear el complejo";
-    throw new ClubAltaError(message, 500);
+    throw altaDbFailure(
+      error instanceof Error ? error : { message: "No se pudo crear el complejo" },
+      "No se pudo crear el complejo"
+    );
   }
 
   return { id: clubId };
@@ -215,7 +223,7 @@ async function copyRoles(
     .from("roles")
     .select("id, name, description, is_system")
     .eq("club_id", sourceId);
-  if (error) throw new ClubAltaError(error.message, 500);
+  if (error) throw altaDbFailure(error, "No se pudo completar el alta del complejo");
   const sourceRoles = roles ?? [];
   const system = sourceRoles.find((role) => role.is_system);
   if (!system) throw new ClubAltaError("El complejo de origen no tiene un rol Admin", 500);
@@ -232,7 +240,7 @@ async function copyRoles(
       })
       .select("id")
       .single();
-    if (insertError || !created) throw new ClubAltaError(insertError?.message ?? "No se pudieron copiar los roles", 500);
+    if (insertError || !created) throw altaDbFailure(insertError, "No se pudieron copiar los roles");
     copied.set(role.id as number, created.id as number);
   }
 
@@ -241,7 +249,7 @@ async function copyRoles(
     .from("role_permissions")
     .select("role_id, permission, access")
     .in("role_id", sourceIds);
-  if (grantsError) throw new ClubAltaError(grantsError.message, 500);
+  if (grantsError) throw altaDbFailure(grantsError, "No se pudieron copiar los permisos");
   if ((grants ?? []).length > 0) {
     const { error: copyError } = await service.from("role_permissions").insert(
       (grants ?? []).map((grant) => ({
@@ -250,7 +258,7 @@ async function copyRoles(
         access: grant.access,
       }))
     );
-    if (copyError) throw new ClubAltaError(copyError.message, 500);
+    if (copyError) throw altaDbFailure(copyError, "No se pudieron copiar los roles");
   }
 
   const adminRoleId = copied.get(system.id as number);
@@ -260,7 +268,7 @@ async function copyRoles(
     club_id: clubId,
     assigned_by: actorId,
   });
-  if (assignError) throw new ClubAltaError(assignError.message, 500);
+  if (assignError) throw altaDbFailure(assignError, "No se pudo asignar el rol Admin");
 }
 
 async function copyTemplates(service: SupabaseClient, sourceId: number, clubId: number, adminId: string) {
@@ -268,7 +276,7 @@ async function copyTemplates(service: SupabaseClient, sourceId: number, clubId: 
     .from("whatsapp_message_templates")
     .select("kind, name, body")
     .eq("club_id", sourceId);
-  if (error) throw new ClubAltaError(error.message, 500);
+  if (error) throw altaDbFailure(error, "No se pudo completar el alta del complejo");
   if ((data ?? []).length === 0) return;
   const { error: insertError } = await service.from("whatsapp_message_templates").insert(
     (data ?? []).map((row) => ({
@@ -279,7 +287,7 @@ async function copyTemplates(service: SupabaseClient, sourceId: number, clubId: 
       club_id: clubId,
     }))
   );
-  if (insertError) throw new ClubAltaError(insertError.message, 500);
+  if (insertError) throw altaDbFailure(insertError, "No se pudo completar el alta del complejo");
 }
 
 async function copyRankingRules(
@@ -293,7 +301,7 @@ async function copyRankingRules(
     .from("tournament_ranking_point_rules")
     .select("round_reached, points, display_order")
     .eq("club_id", sourceId);
-  if (error) throw new ClubAltaError(error.message, 500);
+  if (error) throw altaDbFailure(error, "No se pudo completar el alta del complejo");
   const rows = (data ?? []).map((row) => ({
     round_reached: row.round_reached,
     points: chosen.get(row.round_reached as string) ?? row.points,
@@ -302,7 +310,7 @@ async function copyRankingRules(
   }));
   if (rows.length === 0) return;
   const { error: insertError } = await service.from("tournament_ranking_point_rules").insert(rows);
-  if (insertError) throw new ClubAltaError(insertError.message, 500);
+  if (insertError) throw altaDbFailure(insertError, "No se pudo completar el alta del complejo");
 }
 
 async function insertCourts(service: SupabaseClient, clubId: number, adminId: string, courts: string[]) {
@@ -314,7 +322,7 @@ async function insertCourts(service: SupabaseClient, clubId: number, adminId: st
       club_id: clubId,
     }))
   );
-  if (error) throw new ClubAltaError(error.message, 500);
+  if (error) throw altaDbFailure(error, "No se pudo completar el alta del complejo");
 }
 
 async function insertPayments(service: SupabaseClient, clubId: number, adminId: string, input: ClubAltaInput) {
@@ -340,6 +348,6 @@ async function insertPayments(service: SupabaseClient, clubId: number, adminId: 
         409
       );
     }
-    throw new ClubAltaError(error.message, 500);
+    throw altaDbFailure(error, "No se pudieron copiar los medios de pago");
   }
 }

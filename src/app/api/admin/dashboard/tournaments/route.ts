@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
 import { assertRequestModule } from "@/lib/clubs/modules";
@@ -56,7 +57,7 @@ export async function GET() {
     console.error("GET /admin/dashboard/tournaments error:", error);
     return NextResponse.json(
       {
-        error: error instanceof Error ? error.message : "Internal server error",
+        error: publicFailureMessage(error),
       },
       { status: 500 }
     );

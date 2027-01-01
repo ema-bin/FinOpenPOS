@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
 import type { TournamentStatus } from "@/models/db/tournament";
@@ -46,7 +47,7 @@ export async function GET(request: Request) {
     }
     console.error("GET /tournaments error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -191,7 +192,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Falta aplicar scripts/add-americano-tournaments.sql en la base." }, { status: 503 });
     }
     return NextResponse.json(
-      { error: message },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/require-permission";
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
     if (duplicateOpen(error)) {
       return NextResponse.json({ error: "Ya hay una solicitud abierta." }, { status: 409 });
     }
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
     try {
       await recordCommercialEvent(service, {
         type: capabilityKey ? "expansion_requested" : "full_access_requested",
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ id: Number(data.id), status: data.status }, { status: 201 });
   } catch (error) {
     return planLimitResponse(error) ?? NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 },
     );
   }
@@ -86,14 +87,14 @@ export async function DELETE() {
       .eq("status", "pending")
       .select("id");
     if (missingRequests(error)) return NextResponse.json({ error: `Falta aplicar ${SCRIPT}` }, { status: 503 });
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
     if (!data || data.length === 0) {
       return NextResponse.json({ error: "Solo se puede cancelar una solicitud pendiente." }, { status: 409 });
     }
     return NextResponse.json({ cancelled: true });
   } catch (error) {
     return planLimitResponse(error) ?? NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 },
     );
   }

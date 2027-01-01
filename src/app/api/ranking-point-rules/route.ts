@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { ClubContextError, clubIdForUser } from "@/lib/clubs/actor-club";
@@ -19,7 +20,7 @@ function failed(error: unknown) {
   if (error instanceof ClubContextError) {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
-  const message = error instanceof Error ? error.message : "Internal server error";
+  const message = publicFailureMessage(error);
   return NextResponse.json({ error: message }, { status: 500 });
 }
 
@@ -54,7 +55,7 @@ export async function GET() {
     }
     if (error) {
       return NextResponse.json(
-        { error: error.message || "Failed to fetch rules" },
+        { error: publicFailureMessage(error) || "Failed to fetch rules" },
         { status: 500 }
       );
     }
@@ -119,7 +120,7 @@ export async function PATCH(request: Request) {
       }
       if (updated.error) {
         return NextResponse.json(
-          { error: updated.error.message || "Failed to update rules" },
+          { error: publicFailureMessage(updated.error) || "Failed to update rules" },
           { status: 500 }
         );
       }
@@ -138,7 +139,7 @@ export async function PATCH(request: Request) {
       .order("display_order", { ascending: true });
     if (error) {
       return NextResponse.json(
-        { error: error.message || "Failed to fetch updated rules" },
+        { error: publicFailureMessage(error) || "Failed to fetch updated rules" },
         { status: 500 }
       );
     }

@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
 import { assertRequestModule } from "@/lib/clubs/modules";
@@ -29,7 +30,7 @@ export async function GET(_req: Request, { params }: RouteParams) {
     }
     console.error("GET /tournaments/:id error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -111,7 +112,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     }
     console.error("PATCH /tournaments/:id error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -139,6 +140,6 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
     const message = error instanceof Error ? error.message : "No se pudo cancelar el torneo.";
     const status = message === "Not found" ? 404 : message === "El torneo ya está cancelado." ? 400 : 500;
     console.error("DELETE /tournaments/:id error:", error);
-    return NextResponse.json({ error: message === "Not found" ? "Not found" : message }, { status });
+    return NextResponse.json({ error: status === 500 ? publicFailureMessage(error) : message }, { status });
   }
 }

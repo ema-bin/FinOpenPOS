@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
 import { supabaseStorageService } from "@/services/supabase-storage.service";
@@ -64,7 +65,7 @@ export async function POST(req: Request, { params }: RouteParams) {
     return NextResponse.json(
       {
         error:
-          error instanceof Error ? error.message : "Error al subir el flier",
+          publicFailureMessage(error),
       },
       { status: 500 }
     );
@@ -99,7 +100,7 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
     }
     console.error("DELETE /tournaments/:id/promo-flyer error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

@@ -22,8 +22,9 @@ function denied(error: unknown) {
   if (error instanceof PlatformError) {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
+  console.error("platform whatsapp access:", error);
   return NextResponse.json(
-    { error: error instanceof Error ? error.message : "No se pudo autorizar" },
+    { error: "No se pudo autorizar" },
     { status: 500 }
   );
 }
@@ -61,7 +62,7 @@ export async function requirePlatformWhatsAppAccess(): Promise<PlatformWhatsAppA
     return {
       ok: false,
       response: NextResponse.json(
-        { error: error instanceof Error ? error.message : "No se pudo leer el número central" },
+        { error: "No se pudo leer el número central" },
         { status: 500 }
       ),
     };

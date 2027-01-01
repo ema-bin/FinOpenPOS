@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { publicFailureMessage } from "@/lib/api-error";
 import { whatsappCentralPhoneNumber } from "@/lib/whatsapp-cloud/config";
 import {
   effectiveClubName,
@@ -27,7 +28,8 @@ function fail(error: { code?: string; message: string }): never {
     const script = /admin_whatsapp_phone|bookings_enabled|club_whatsapp_courts/.test(error.message) ? BOOKINGS_SCRIPT : CONVERSATIONS_SCRIPT;
     throw new ClubWhatsAppSettingsError(`Falta aplicar ${script}`, 503);
   }
-  throw new ClubWhatsAppSettingsError(error.message, 500);
+  console.error("club whatsapp settings:", error);
+  throw new ClubWhatsAppSettingsError(publicFailureMessage(error), 500);
 }
 
 type SettingsRow = {

@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -40,12 +41,12 @@ export async function GET() {
         .in("status", ["pending", "in_review", "contacted"])
         .maybeSingle(),
     ]);
-    if (club.error) return NextResponse.json({ error: club.error.message }, { status: 500 });
+    if (club.error) return NextResponse.json({ error: publicFailureMessage(club.error) }, { status: 500 });
     if (openRequest.error) {
       if (missingRequests(openRequest.error)) {
         return NextResponse.json({ error: `Falta aplicar ${SCRIPT}` }, { status: 503 });
       }
-      return NextResponse.json({ error: openRequest.error.message }, { status: 500 });
+      return NextResponse.json({ error: publicFailureMessage(openRequest.error) }, { status: 500 });
     }
 
     let requester: { name: string; email: string } | null = null;
@@ -119,7 +120,7 @@ export async function GET() {
     return NextResponse.json(body);
   } catch (error) {
     return planLimitResponse(error) ?? NextResponse.json(
-      { error: error instanceof PlanAccessError ? error.message : error instanceof Error ? error.message : "Internal server error" },
+      { error: error instanceof PlanAccessError ? error.message : publicFailureMessage(error) },
       { status: error instanceof PlanAccessError ? error.status : 500 },
     );
   }

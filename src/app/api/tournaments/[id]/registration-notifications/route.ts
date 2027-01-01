@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
 import { createClient } from "@/lib/supabase/server";
@@ -53,7 +54,7 @@ export async function GET(req: Request, { params }: RouteParams) {
         .eq("status", "active")
         .not("female_category_id", "is", null);
       if (error) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
       }
 
       const rows = (players ?? []).filter((p) => {
@@ -108,7 +109,7 @@ export async function GET(req: Request, { params }: RouteParams) {
       .eq("status", "active")
       .eq(categoryField, tournament.category_id);
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
     }
 
     const notified = await repos.tournamentRegistrationNotified.findByTournamentId(
@@ -128,7 +129,7 @@ export async function GET(req: Request, { params }: RouteParams) {
     }
     console.error("GET registration-notifications error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

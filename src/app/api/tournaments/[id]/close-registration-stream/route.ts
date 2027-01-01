@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { buildScheduleDaysFromSlots } from "@/lib/build-schedule-days-from-slots";
@@ -213,7 +214,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
             .eq("tournament_id", tournamentId);
 
           if (checkError) {
-            sendLog(`⚠️ Error al verificar grupos existentes: ${checkError.message}`);
+            sendLog(`⚠️ Error al verificar grupos existentes: ${publicFailureMessage(checkError)}`);
           }
 
           if (existingGroups && existingGroups.length > 0) {
@@ -225,7 +226,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
               .eq("tournament_id", tournamentId);
             
             if (deleteError) {
-              sendError(`Error al eliminar grupos existentes: ${deleteError.message}`);
+              sendError(`Error al eliminar grupos existentes: ${publicFailureMessage(deleteError)}`);
               return;
             }
             sendLog(`✅ Grupos existentes eliminados`);
@@ -274,16 +275,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
             .order("group_order", { ascending: true });
 
           if (groupError || !createdGroups) {
-            const errorMessage = groupError?.message || "Error desconocido al crear grupos";
             console.error("Error al crear grupos:", groupError);
-            sendLog(`❌ Error detallado: ${errorMessage}`);
-            if (groupError?.code) {
-              sendLog(`   Código: ${groupError.code}`);
-            }
-            if (groupError?.details) {
-              sendLog(`   Detalles: ${JSON.stringify(groupError.details)}`);
-            }
-            sendError(`Error al crear grupos: ${errorMessage}`);
+            sendError(`Error al crear grupos: ${publicFailureMessage(groupError, "Error desconocido al crear grupos")}`);
             return;
           }
 
@@ -569,7 +562,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           sendSuccess({ ok: true });
         } catch (error: any) {
           console.error("Error in close-registration-stream:", error);
-          sendError(error instanceof Error ? error.message : "Error interno del servidor");
+          sendError(publicFailureMessage(error));
         }
       },
     });
@@ -584,7 +577,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   } catch (error: any) {
     console.error("Error in close-registration-stream:", error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Internal server error" }),
+      JSON.stringify({ error: publicFailureMessage(error) }),
       { status: 500, headers: { "Content-Type": "application/json" } }
     );
   }

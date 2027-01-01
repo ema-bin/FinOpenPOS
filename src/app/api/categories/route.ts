@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import type { Category } from "@/models/db/category";
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
     if (error) {
       console.error("GET /categories error:", error);
       return NextResponse.json(
-        { error: error.message || "Failed to fetch categories" },
+        { error: publicFailureMessage(error) || "Failed to fetch categories" },
         { status: 500 }
       );
     }
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
   } catch (err) {
     console.error("GET /categories error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Internal server error" },
+      { error: publicFailureMessage(err) },
       { status: 500 }
     );
   }

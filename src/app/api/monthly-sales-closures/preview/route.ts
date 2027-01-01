@@ -1,3 +1,4 @@
+import { publicFailureMessage } from "@/lib/api-error";
 export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
@@ -40,6 +41,6 @@ export async function GET(request: Request) {
     console.error("GET /monthly-sales-closures/preview error:", err);
     const message = err instanceof Error ? err.message : "Internal server error";
     const status = message.includes("No hay cierres diarios") ? 400 : 500;
-    return NextResponse.json({ error: message }, { status });
+    return NextResponse.json({ error: status >= 500 ? publicFailureMessage(err) : message }, { status });
   }
 }

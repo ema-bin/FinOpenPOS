@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { publicFailureMessage } from "@/lib/api-error";
 import { PLATFORM_REQUEST_STATUSES, type PlatformRequestStatus } from "@/lib/clubs/access-request";
 import { parsePlatformPlanCode } from "@/lib/clubs/create-club";
 import { recordCommercialEvent } from "@/lib/clubs/commercial-events";
@@ -45,7 +46,8 @@ function raise(error: DbError, fallback: string): void {
   ) {
     throw new PlatformPlanError(`Falta aplicar ${PLAN_SCRIPT} en la base.`, 503);
   }
-  throw new PlatformPlanError(error.message || fallback, 500);
+  console.error("platform plan:", error);
+  throw new PlatformPlanError(publicFailureMessage(error, fallback), 500);
 }
 
 function text(value: unknown, label: string, max: number, required: boolean): string | null {

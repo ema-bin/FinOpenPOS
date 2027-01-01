@@ -1,5 +1,6 @@
 // app/api/products/route.ts
 export const dynamic = 'force-dynamic'
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from 'next/server';
 import { createRepositories } from '@/lib/repository-factory';
 
@@ -45,14 +46,8 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
     console.error('GET /products error:', error);
-    
-    let errorMessage = 'Error al cargar los productos';
-    if (error instanceof Error) {
-      errorMessage = error.message;
-    }
-    
     return NextResponse.json(
-      { error: errorMessage },
+      { error: publicFailureMessage(error, 'Error al cargar los productos') },
       { status: 500 }
     );
   }
@@ -81,19 +76,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     console.error('POST /products error:', error);
-    
-    // Manejar errores específicos de PostgreSQL
-    let errorMessage = 'Error al crear el producto';
-    if (error instanceof Error) {
-      if (error.message.includes('duplicate key value violates unique constraint')) {
-        errorMessage = 'Error: Ya existe un producto con ese ID. Por favor, contactá al administrador del sistema.';
-      } else {
-        errorMessage = error.message;
-      }
-    }
-    
+    const duplicate =
+      error instanceof Error && error.message.includes('duplicate key value violates unique constraint');
     return NextResponse.json(
-      { error: errorMessage },
+      {
+        error: duplicate
+          ? 'Error: Ya existe un producto con ese ID. Por favor, contactá al administrador del sistema.'
+          : publicFailureMessage(error, 'Error al crear el producto'),
+      },
       { status: 500 }
     );
   }

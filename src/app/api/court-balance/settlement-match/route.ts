@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/require-permission";
@@ -23,7 +24,7 @@ function failure(error: unknown) {
   }
   const message = error instanceof Error ? error.message : "Internal server error";
   const status = message === "Unauthorized" ? 401 : message === "Forbidden" ? 403 : 500;
-  return NextResponse.json({ error: message }, { status });
+  return NextResponse.json({ error: status >= 500 ? publicFailureMessage(error) : message }, { status });
 }
 
 export async function GET(request: Request) {
@@ -73,7 +74,7 @@ export async function PUT(request: Request) {
         .delete()
         .eq("club_id", day.clubId)
         .eq("settlement_row_id", rowId);
-      if (removed.error) return NextResponse.json({ error: removed.error.message }, { status: 500 });
+      if (removed.error) return NextResponse.json({ error: publicFailureMessage(removed.error) }, { status: 500 });
       return NextResponse.json({ ok: true });
     }
 
@@ -120,7 +121,7 @@ export async function PUT(request: Request) {
     if (missingSettlementTable(saved.error, "mp_settlement_matches")) {
       return NextResponse.json({ error: `Falta aplicar ${MATCH_SCRIPT}` }, { status: 503 });
     }
-    if (saved.error) return NextResponse.json({ error: saved.error.message }, { status: 500 });
+    if (saved.error) return NextResponse.json({ error: publicFailureMessage(saved.error) }, { status: 500 });
     return NextResponse.json({ ok: true });
   } catch (error) {
     return failure(error);

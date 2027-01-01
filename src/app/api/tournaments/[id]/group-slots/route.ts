@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createRepositories } from "@/lib/repository-factory";
@@ -39,7 +40,7 @@ export async function GET(_req: Request, { params }: RouteParams) {
   } catch (err) {
     console.error("GET /tournaments/:id/group-slots error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Internal server error" },
+      { error: publicFailureMessage(err) },
       { status: 500 }
     );
   }
@@ -111,7 +112,7 @@ export async function POST(req: Request, { params }: RouteParams) {
     }
     console.error("POST /tournaments/:id/group-slots error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Internal server error" },
+      { error: publicFailureMessage(err) },
       { status: 500 }
     );
   }

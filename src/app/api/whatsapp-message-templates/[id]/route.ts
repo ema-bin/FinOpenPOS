@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
@@ -12,7 +13,7 @@ function errorResponse(error: unknown, context: string) {
   }
   console.error(context, error);
   return NextResponse.json(
-    { error: error instanceof Error ? error.message : "Internal server error" },
+    { error: publicFailureMessage(error) },
     { status: 500 }
   );
 }

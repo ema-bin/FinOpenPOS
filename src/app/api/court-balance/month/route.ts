@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/require-permission";
@@ -52,7 +53,7 @@ function failure(error: unknown) {
   }
   const message = error instanceof Error ? error.message : "Internal server error";
   const status = message === "Unauthorized" ? 401 : message === "Forbidden" ? 403 : 500;
-  return NextResponse.json({ error: message }, { status });
+  return NextResponse.json({ error: status >= 500 ? publicFailureMessage(error) : message }, { status });
 }
 
 export async function GET(request: Request) {
@@ -73,7 +74,7 @@ export async function GET(request: Request) {
     if (methods.error && (methods.error.code === "42703" || /is_mercadopago/i.test(methods.error.message ?? ""))) {
       return NextResponse.json({ error: `Falta aplicar ${FLAG_SCRIPT}` }, { status: 503 });
     }
-    if (methods.error) return NextResponse.json({ error: methods.error.message }, { status: 500 });
+    if (methods.error) return NextResponse.json({ error: publicFailureMessage(methods.error) }, { status: 500 });
     const listed = (methods.data ?? []).map((method) => ({
       id: Number(method.id),
       name: String(method.name ?? "Medio"),
@@ -282,7 +283,7 @@ async function monthRows(
   if (missingTable(probe.error, "mp_settlement_matches")) {
     return { error: NextResponse.json({ error: `Falta aplicar ${MATCH_SCRIPT}` }, { status: 503 }) };
   }
-  if (probe.error) return { error: NextResponse.json({ error: probe.error.message }, { status: 500 }) };
+  if (probe.error) return { error: NextResponse.json({ error: publicFailureMessage(probe.error) }, { status: 500 }) };
 
   const clock = courtDayClock(timeZone);
   const start = businessDayRange(startDate, clock).start;
@@ -297,7 +298,7 @@ async function monthRows(
   if (missingTable(stored.error, "mp_settlement_rows")) {
     return { error: NextResponse.json({ error: `Falta aplicar ${ROWS_SCRIPT}` }, { status: 503 }) };
   }
-  if (stored.error) return { error: NextResponse.json({ error: stored.error.message }, { status: 500 }) };
+  if (stored.error) return { error: NextResponse.json({ error: publicFailureMessage(stored.error) }, { status: 500 }) };
 
   const movements = (stored.data ?? []).flatMap((row) => {
     const amountCents = pesosToCents(row.transaction_amount);
@@ -321,7 +322,7 @@ async function monthRows(
   });
   const rowIds = movements.map((row) => row.id);
   const { marks, error } = await loadSettlementMarks(service, clubId, rowIds);
-  if (error) return { error: NextResponse.json({ error: error.message }, { status: 500 }) };
+  if (error) return { error: NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 }) };
   return { movements, marks };
 }
 

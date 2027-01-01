@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isMissingClassesScope, isMissingRelation } from "@/lib/class-occupancy";
@@ -37,7 +38,7 @@ export async function GET(req: Request, _ctx: QueryParams) {
     if (rpcError) {
       console.error("transaction_balance_statistics RPC error:", rpcError);
       return NextResponse.json(
-        { error: rpcError.message || "Failed to fetch balance" },
+        { error: publicFailureMessage(rpcError) || "Failed to fetch balance" },
         { status: 500 }
       );
     }

@@ -1,3 +1,4 @@
+import { publicFailureMessage } from "@/lib/api-error";
 // app/api/stock-movements/route.ts
 export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server';
@@ -55,7 +56,7 @@ export async function GET(request: Request) {
 
   if (error) {
     console.error('GET /stock-movements error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
   }
 
   return NextResponse.json(data ?? []);
@@ -115,7 +116,7 @@ export async function POST(request: Request) {
 
   if (insertError) {
     console.error('POST /stock-movements insert error:', insertError);
-    return NextResponse.json({ error: insertError.message }, { status: 500 });
+    return NextResponse.json({ error: publicFailureMessage(insertError) }, { status: 500 });
   }
 
   return NextResponse.json(movement, { status: 201 });

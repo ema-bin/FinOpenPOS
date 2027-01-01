@@ -1,3 +1,4 @@
+import { publicFailureMessage } from "@/lib/api-error";
 // app/api/orders/statistics/route.ts
 export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server';
@@ -61,7 +62,7 @@ export async function GET(request: Request) {
     if (rangedError) {
       console.error('order statistics items error:', rangedError);
       return NextResponse.json(
-        { error: rangedError.message || 'Failed to fetch statistics' },
+        { error: publicFailureMessage(rangedError) || 'Failed to fetch statistics' },
         { status: 500 }
       );
     }
@@ -115,7 +116,7 @@ export async function GET(request: Request) {
       if (itemsError) {
         console.error('order statistics lines error:', itemsError);
         return NextResponse.json(
-          { error: itemsError.message || 'Failed to fetch statistics' },
+          { error: publicFailureMessage(itemsError) || 'Failed to fetch statistics' },
           { status: 500 }
         );
       }
@@ -184,7 +185,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error('GET /orders/statistics error:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

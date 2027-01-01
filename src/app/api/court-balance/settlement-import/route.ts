@@ -1,3 +1,4 @@
+import { publicFailureMessage } from "@/lib/api-error";
 export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
@@ -29,7 +30,7 @@ function failure(error: unknown) {
   }
   const message = error instanceof Error ? error.message : "Internal server error";
   const status = message === "Unauthorized" ? 401 : message === "Forbidden" ? 403 : 500;
-  return NextResponse.json({ error: message }, { status });
+  return NextResponse.json({ error: status >= 500 ? publicFailureMessage(error) : message }, { status });
 }
 
 export async function POST(request: Request) {

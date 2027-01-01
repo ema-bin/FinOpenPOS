@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { publicFailureMessage } from "@/lib/api-error";
 
 export class ClubContextError extends Error {
   constructor(message: string, readonly status: number) {
@@ -28,7 +29,8 @@ export async function clubIdForUser(service: SupabaseClient, userId: string): Pr
     if (missingClubSchema(platform.error)) {
       throw new ClubContextError("Falta aplicar el script de clubes en la base.", 503);
     }
-    throw new ClubContextError(platform.error.message, 500);
+    console.error("clubIdForUser platform:", platform.error);
+    throw new ClubContextError(publicFailureMessage(platform.error), 500);
   }
   const context = Number(platform.data?.active_club_id);
   if (!platform.error && Number.isInteger(context) && context > 0) return context;
@@ -41,7 +43,10 @@ export async function clubIdForUser(service: SupabaseClient, userId: string): Pr
   if (missingClubSchema(error)) {
     throw new ClubContextError("Falta aplicar el script de clubes en la base.", 503);
   }
-  if (error) throw new ClubContextError(error.message, 500);
+  if (error) {
+    console.error("clubIdForUser user_roles:", error);
+    throw new ClubContextError(publicFailureMessage(error), 500);
+  }
   const clubId = Number(data?.club_id);
   if (!Number.isInteger(clubId) || clubId <= 0) {
     throw new ClubContextError("Tu usuario no está asignado a un complejo.", 403);

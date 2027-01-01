@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { publicFailureMessage } from "@/lib/api-error";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { ClubContextError, clubIdForUser } from "@/lib/clubs/actor-club";
@@ -77,7 +78,10 @@ export function courtSlotConfig(club: ClubSchedule) {
 
 export async function loadClubSchedule(service: SupabaseClient, clubId: number): Promise<ClubSchedule> {
   const { data, error } = await service.from("clubs").select(COLUMNS).eq("id", clubId).maybeSingle();
-  if (error) throw new ClubContextError(error.message, 500);
+  if (error) {
+    console.error("loadClubSchedule:", error);
+    throw new ClubContextError(publicFailureMessage(error), 500);
+  }
   if (!data) throw new ClubContextError("No se encontró el complejo", 404);
   return fromRow(data);
 }

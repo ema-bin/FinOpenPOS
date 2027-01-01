@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic'
 import { NextResponse } from "next/server";
+import { publicFailureMessage } from "@/lib/api-error";
 import { createClient } from "@/lib/supabase/server";
 import { scheduleGroupMatches } from "@/lib/tournament-scheduler";
 import { buildTeamsNeedSameDayCloseSet } from "@/lib/team-same-day-match-constraint";
@@ -150,7 +151,7 @@ export async function POST(req: Request, { params }: RouteParams) {
   if (clearError) {
     console.error("Error clearing previous schedules:", clearError);
     return NextResponse.json(
-      { error: `Error al limpiar horarios previos: ${clearError.message}` },
+      { error: "Error al limpiar horarios previos" },
       { status: 500 }
     );
   }
@@ -253,7 +254,7 @@ export async function POST(req: Request, { params }: RouteParams) {
     teamCannotPlaySlotIds = new Map();
     if (restrictionsError) {
       return NextResponse.json(
-        { error: `Error al cargar restricciones de equipos: ${restrictionsError.message}` },
+        { error: "Error al cargar restricciones de equipos" },
         { status: 500 }
       );
     }
@@ -273,7 +274,7 @@ export async function POST(req: Request, { params }: RouteParams) {
 
       if (restrictionSlotsError) {
         return NextResponse.json(
-          { error: `Error al cargar slots de restricciones: ${restrictionSlotsError.message}` },
+          { error: "Error al cargar slots de restricciones" },
           { status: 500 }
         );
       }
@@ -360,7 +361,7 @@ export async function POST(req: Request, { params }: RouteParams) {
 
     if (scheduledMatchesError) {
       return NextResponse.json(
-        { error: `Error al cargar bloqueos de cancha: ${scheduledMatchesError.message}` },
+        { error: "Error al cargar bloqueos de cancha" },
         { status: 500 }
       );
     }

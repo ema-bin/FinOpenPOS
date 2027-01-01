@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { publicFailureMessage } from "@/lib/api-error";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { decodeJwtPayload } from "@/lib/auth/session-permissions";
@@ -49,7 +50,10 @@ export async function requirePlatformAccess(
     row = legacy.data as PlatformRow | null;
     error = legacy.error;
   }
-  if (error) throw new PlatformError(error.message, 500);
+  if (error) {
+    console.error("requirePlatformAccess:", error);
+    throw new PlatformError(publicFailureMessage(error), 500);
+  }
   if (!row) throw new PlatformError("No disponible", 404);
 
   const scope = scopeOf(row);

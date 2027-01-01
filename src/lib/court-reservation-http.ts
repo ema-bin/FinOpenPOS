@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { publicFailureMessage } from "@/lib/api-error";
 import { ReservationError } from "@/lib/court-reservation-rpc";
 import { planLimitResponse } from "@/lib/clubs/plan-limits";
 import { isIsoDate } from "@/lib/class-time";
@@ -36,7 +37,7 @@ export function reservationHttpError(error: unknown, fallback: string) {
     return NextResponse.json({ error: error.message }, { status: 503 });
   }
   return NextResponse.json(
-    { error: error instanceof Error ? error.message : fallback },
+    { error: publicFailureMessage(error, fallback) },
     { status: 500 }
   );
 }

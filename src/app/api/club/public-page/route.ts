@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ page: await loadPublicAdminView(service, clubId) });
   } catch (error) {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "No se pudo cargar la página pública" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

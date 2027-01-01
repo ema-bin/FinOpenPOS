@@ -27,9 +27,8 @@ Lista de mejoras de seguridad detectadas en la auditoría de centralización de 
 - [x] **Devolver `401` consistente ante tokens inválidos (en vez de `500`)**
   - `assertRequestModule()` ahora devuelve la respuesta 401/403 cuando falla la sesión, y `createRepositories()` traduce un JWT inválido a `Unauthorized`. Las rutas que ya mapeaban ese mensaje responden 401.
 
-- [ ] **Ocultar `error.message` en respuestas `500` administrativas**
-  - Las rutas públicas de complejos ya devuelven mensajes genéricos, pero muchas rutas administrativas todavía devuelven `error.message` crudo (en parte porque la UI muestra avisos tipo "Falta aplicar script").
-  - Conviene separar errores controlados (códigos/mensajes propios) de errores inesperados de Postgres/SDK.
+- [x] **Ocultar `error.message` en respuestas `500` administrativas**
+  - Los 500 administrativos responden `No pudimos completar la operación.` El detalle queda en el log. Se conservan los avisos operativos (`Falta aplicar…`, `Falta correr…`, error de conexión) y los mensajes de 4xx. Ver `publicFailureMessage` en `src/lib/api-error.ts`.
 
 ## Baja prioridad / Largo plazo
 
