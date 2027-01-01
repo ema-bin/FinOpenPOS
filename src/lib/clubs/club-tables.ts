@@ -65,6 +65,7 @@ export const CLUB_SCOPED_TABLES: ReadonlySet<string> = new Set([
   "court_fixed_booking_exceptions",
   "court_reservation_runs",
   "court_reservation_events",
+  "court_manual_expenses",
   "signage_promotions",
   "signage_playlists",
   "signage_playlist_items",
