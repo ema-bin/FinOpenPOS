@@ -22,7 +22,8 @@ function httpError(error: unknown, fallback: string) {
 }
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const closed = await reservationsClosed();
   if (closed) return closed;
   try {
@@ -40,7 +41,8 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 }
 
 export async function DELETE(_request: Request, { params }: { params: { id: string } }) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const closed = await reservationsClosed();
   if (closed) return closed;
   try {

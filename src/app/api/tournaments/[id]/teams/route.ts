@@ -11,7 +11,8 @@ import { assertRequestModule } from "@/lib/clubs/modules";
 type RouteParams = { params: { id: string } };
 
 export async function GET(_req: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const tournamentId = Number(params.id);
@@ -35,7 +36,8 @@ export async function GET(_req: Request, { params }: RouteParams) {
 }
 
 export async function POST(req: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const tournamentId = Number(params.id);
@@ -169,7 +171,8 @@ export async function POST(req: Request, { params }: RouteParams) {
 }
 
 export async function DELETE(req: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const tournamentId = Number(params.id);
@@ -226,7 +229,8 @@ export async function DELETE(req: Request, { params }: RouteParams) {
 }
 
 export async function PATCH(req: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const tournamentId = Number(params.id);

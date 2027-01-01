@@ -31,6 +31,21 @@ import { ClassesRepository } from "@/repositories/classes.repository";
 import { SlotCreditsRepository } from "@/repositories/slot-credits.repository";
 import { CourtReservationsRepository } from "@/repositories/court-reservations.repository";
 
+/** Un JWT inválido o una sesión ausente es 401, no un 500 con el mensaje de Auth. */
+function asSessionError(error: unknown): unknown {
+  if (!error || typeof error !== "object") return error;
+  const status = "status" in error ? Number((error as { status?: unknown }).status) : NaN;
+  const message = error instanceof Error ? error.message : "";
+  if (
+    status === 401 ||
+    status === 403 ||
+    /jwt|auth session missing|refresh token|invalid claim|not authenticated/i.test(message)
+  ) {
+    return new Error("Unauthorized");
+  }
+  return error;
+}
+
 /**
  * Factory function to create repositories with authenticated user context
  * This ensures all repositories have the correct user_uid for queries
@@ -64,7 +79,7 @@ export async function createRepositories() {
         continue;
       }
       // Si no es un error de timeout o se acabaron los reintentos, lanzar el error
-      throw err;
+      throw asSessionError(err);
     }
   }
 

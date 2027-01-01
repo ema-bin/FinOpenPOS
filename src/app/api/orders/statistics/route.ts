@@ -24,7 +24,8 @@ function one<T>(value: T | T[] | null | undefined): T | null {
 }
 
 export async function GET(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();

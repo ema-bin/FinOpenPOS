@@ -44,7 +44,8 @@ async function alignPurchaseDate(
 }
 
 export async function GET(request: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const purchaseId = Number(params.id);
@@ -73,7 +74,8 @@ export async function GET(request: Request, { params }: RouteParams) {
 }
 
 export async function PATCH(request: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const purchaseId = Number(params.id);
@@ -578,7 +580,8 @@ async function handlePartialUpdate(request: Request, { params }: RouteParams) {
 }
 
 export async function PUT(request: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   return handlePartialUpdate(request, { params });
 }
 

@@ -27,7 +27,8 @@ function readDefinition(body: {
 }
 
 export async function GET() {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const definitions = await repos.slotCredits.listDefinitions();
@@ -39,7 +40,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const parsed = readDefinition(await request.json());

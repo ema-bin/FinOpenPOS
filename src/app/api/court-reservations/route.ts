@@ -28,7 +28,8 @@ function httpError(error: unknown, fallback: string) {
 }
 
 export async function GET(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const closed = await reservationsClosed();
   if (closed) return closed;
   try {
@@ -56,7 +57,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const closed = await reservationsClosed();
   if (closed) return closed;
   try {

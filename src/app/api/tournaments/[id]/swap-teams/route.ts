@@ -11,7 +11,8 @@ type RouteParams = { params: { id: string } };
  * Intercambia una pareja por otra: reemplaza todas las referencias de team1 por team2 y viceversa.
  */
 export async function POST(req: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const supabase = createClient();
   const {
     data: { user },

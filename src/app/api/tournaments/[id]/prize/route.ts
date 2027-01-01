@@ -23,7 +23,8 @@ function dbFailure(error: { code?: string; message: string }) {
 
 /** percent null = el torneo usa el porcentaje general del complejo. */
 export async function GET(_request: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const auth = await requirePermission("tournaments.manage", "read");
     if (!auth.ok) return auth.response;
@@ -46,7 +47,8 @@ export async function GET(_request: Request, { params }: RouteParams) {
 }
 
 export async function PATCH(request: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const auth = await requirePermission("tournaments.manage");
     if (!auth.ok) return auth.response;

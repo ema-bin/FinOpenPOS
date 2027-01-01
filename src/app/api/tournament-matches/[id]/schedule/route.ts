@@ -6,7 +6,8 @@ import { assertRequestModule } from "@/lib/clubs/modules";
 type RouteParams = { params: { id: string } };
 
 export async function PATCH(req: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const supabase = createClient();
   const {
     data: { user },

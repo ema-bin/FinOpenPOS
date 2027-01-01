@@ -8,7 +8,8 @@ type RouteParams = { params: { id: string } };
 
 /** Vuelve de playoffs_ready a in_progress (sin playoffs generados). */
 export async function POST(_req: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const supabase = createClient();
   const {
     data: { user },

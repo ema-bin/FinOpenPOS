@@ -7,7 +7,8 @@ import { StockMovementsStatisticsService } from '@/services/stock-movements-stat
 import { assertRequestModule } from "@/lib/clubs/modules";
 
 export async function GET(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();

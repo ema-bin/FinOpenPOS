@@ -19,7 +19,8 @@ import { assertClubCanCreate, planLimitResponse } from "@/lib/clubs/plan-limits"
 // body: { playerId, items: [{ productId, quantity }], paymentMethodId }
 // Crea una orden, agrega items y la paga en una sola transacción
 export async function POST(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     await assertClubCanCreate();
     const repos = await createRepositories();

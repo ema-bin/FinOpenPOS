@@ -19,7 +19,8 @@ export async function withClasses(
   logLabel: string,
   handler: (repos: Repositories) => Promise<Response>
 ): Promise<Response> {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     return await handler(repos);

@@ -15,7 +15,8 @@ const FEMALE_GENDER_VALUES = new Set(["female", "f", "femenino", "mujer"]);
 type RouteParams = { params: { id: string } };
 
 export async function GET(req: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const supabase = createClient();
     const {

@@ -5,7 +5,8 @@ import { createClient } from '@/lib/supabase/server';
 import { assertRequestModule } from "@/lib/clubs/modules";
 
 export async function GET(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -72,7 +73,8 @@ export async function GET(request: Request) {
  * }
  */
 export async function POST(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
 

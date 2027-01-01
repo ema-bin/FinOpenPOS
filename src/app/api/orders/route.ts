@@ -7,7 +7,8 @@ import { assertRequestModule } from "@/lib/clubs/modules";
 import { assertClubCanCreate, planLimitResponse } from "@/lib/clubs/plan-limits";
 
 export async function GET(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const url = new URL(request.url);
@@ -28,7 +29,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     await assertClubCanCreate();
     const repos = await createRepositories();

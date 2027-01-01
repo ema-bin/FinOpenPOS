@@ -8,7 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 type RouteParams = { params: { id: string; matchId: string } };
 
 export async function PATCH(request: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
