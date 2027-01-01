@@ -14,7 +14,8 @@ function parseBusinessDate(value: string | null): string | null {
 }
 
 export async function GET(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const supabase = createClient();
     const {

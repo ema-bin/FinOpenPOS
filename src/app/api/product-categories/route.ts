@@ -5,7 +5,8 @@ import { createRepositories } from '@/lib/repository-factory';
 import { assertRequestModule } from "@/lib/clubs/modules";
 
 export async function GET(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const url = new URL(request.url);
@@ -33,7 +34,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const body = await request.json();

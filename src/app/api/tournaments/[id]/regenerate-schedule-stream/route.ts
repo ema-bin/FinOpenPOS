@@ -43,7 +43,8 @@ function rangesOverlap(
 }
 
 export async function POST(req: NextRequest, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const supabase = createClient();
     const {

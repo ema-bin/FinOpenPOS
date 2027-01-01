@@ -7,7 +7,8 @@ type RouteParams = { params: { id: string } };
 
 /** Devuelve el flier del torneo (mismo origen) para copiar al portapapeles sin CORS. */
 export async function GET(_req: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const tournamentId = Number(params.id);

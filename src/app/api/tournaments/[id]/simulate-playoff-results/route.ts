@@ -14,7 +14,8 @@ type RouteParams = { params: { id: string } };
  * Llama al endpoint de resultados para cada match para que se actualicen los ganadores
  */
 export async function POST(req: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   if (!isGroupTestToolsEnabledServer()) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }

@@ -7,7 +7,8 @@ import { assertRequestModule } from "@/lib/clubs/modules";
 type RouteParams = { params: { id: string } };
 
 export async function PUT(request: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const supplierId = Number(params.id);
@@ -39,7 +40,8 @@ export async function PUT(request: Request, { params }: RouteParams) {
 }
 
 export async function DELETE(request: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const supplierId = Number(params.id);

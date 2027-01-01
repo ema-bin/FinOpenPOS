@@ -10,7 +10,8 @@ type RouteParams = { params: { id: string } };
  * Una vez cerrada, no se pueden modificar los horarios.
  */
 export async function POST(req: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const supabase = createClient();
   const {
     data: { user },

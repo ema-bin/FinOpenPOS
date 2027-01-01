@@ -9,7 +9,8 @@ import { assertRequestModule } from "@/lib/clubs/modules";
 type RouteParams = { params: { id: string } };
 
 export async function GET(_request: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const supabase = createClient();
@@ -51,7 +52,8 @@ export async function GET(_request: Request, { params }: RouteParams) {
 }
 
 export async function PATCH(request: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const supabase = createClient();

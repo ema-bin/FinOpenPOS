@@ -7,7 +7,8 @@ import { assertRequestModule } from "@/lib/clubs/modules";
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function GET(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const url = new URL(request.url);

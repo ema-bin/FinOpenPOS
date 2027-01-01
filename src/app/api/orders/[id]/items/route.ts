@@ -14,7 +14,8 @@ type RouteParams = { params: { id: string } };
 // 🚀 POST /api/orders/:id/items
 // body: { productId, quantity }
 export async function POST(request: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     await assertClubCanCreate();
     const repos = await createRepositories();

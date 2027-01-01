@@ -9,7 +9,8 @@ import { assertRequestModule } from "@/lib/clubs/modules";
 type RouteContext = { params: { date: string } };
 
 export async function GET(_request: Request, { params }: RouteContext) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const supabase = createClient();
     const {

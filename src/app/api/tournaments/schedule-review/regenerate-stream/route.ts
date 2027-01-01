@@ -36,7 +36,8 @@ function rangesOverlap(
 }
 
 export async function POST(req: NextRequest) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const body = await req.json().catch(() => ({})) as {
     courtIds?: unknown;
     slotIds?: unknown;

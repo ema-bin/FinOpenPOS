@@ -1,5 +1,7 @@
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { NextResponse } from "next/server";
+import { ClubContextError } from "@/lib/clubs/actor-club";
 import { loadActorClubSchedule, type ClubSchedule } from "@/lib/clubs/load-club";
 
 export type ClubModule = "reservations" | "classes" | "tournaments" | "packs" | "buffet";
@@ -63,15 +65,36 @@ export async function isClubModuleOpen(clubModule: ClubModule): Promise<boolean>
   return Boolean(club[FLAG[clubModule]]);
 }
 
-/** Si el interruptor de esta petición está apagado, responde 404. */
-export async function assertRequestModule(): Promise<void> {
+function isNextControlFlow(error: unknown): boolean {
+  const digest = (error as { digest?: unknown } | null)?.digest;
+  return typeof digest === "string" && digest.startsWith("NEXT_");
+}
+
+/**
+ * Si el interruptor de esta petición está apagado, responde 404.
+ * Una sesión inválida responde 401: muchas rutas llaman esto fuera del try y,
+ * si el error se escapa, Next lo convierte en 500.
+ */
+export async function assertRequestModule(): Promise<NextResponse | null> {
   let path = "";
   try {
     path = headers().get("x-pcp-path") ?? "";
   } catch {
-    return;
+    return null;
   }
   const clubModule = moduleForPath(path);
-  if (!clubModule) return;
-  if (!(await isClubModuleOpen(clubModule))) notFound();
+  if (!clubModule) return null;
+  try {
+    if (!(await isClubModuleOpen(clubModule))) notFound();
+    return null;
+  } catch (error) {
+    if (isNextControlFlow(error)) throw error;
+    if (error instanceof ClubContextError) {
+      return NextResponse.json(
+        { error: error.status === 401 ? "Unauthorized" : error.message },
+        { status: error.status }
+      );
+    }
+    throw error;
+  }
 }

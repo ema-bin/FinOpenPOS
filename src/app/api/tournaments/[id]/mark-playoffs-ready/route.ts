@@ -11,7 +11,8 @@ type RouteParams = { params: { id: string } };
  * Marca el torneo como listo para playoffs (grupos finalizados).
  */
 export async function POST(_req: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const supabase = createClient();
   const {
     data: { user },

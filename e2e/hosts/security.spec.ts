@@ -81,7 +81,10 @@ test("un token falsificado con permisos de admin no lee nada en ninguna ruta", a
   for (const [path, status] of Object.entries(statuses)) (byStatus[status] ??= []).push(path);
   console.log("token falsificado:", JSON.stringify(byStatus));
   expect(Object.entries(statuses).filter(([, status]) => status < 400)).toEqual([]);
+  expect(Object.entries(statuses).filter(([, status]) => status === 500)).toEqual([]);
   expect(statuses["/api/users"]).toBe(401);
+  expect(statuses["/api/orders"]).toBe(401);
+  expect(statuses["/api/players"]).toBe(401);
 });
 
 test("una sesión vencida que no se puede renovar es 401", async ({ request }) => {

@@ -9,7 +9,8 @@ import {
 import { assertRequestModule } from "@/lib/clubs/modules";
 
 export async function POST(req: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const supabase = createClient();
   const {
     data: { user },

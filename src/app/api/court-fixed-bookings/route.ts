@@ -7,7 +7,8 @@ import { assertRequestModule } from "@/lib/clubs/modules";
 import { assertClubCanCreate } from "@/lib/clubs/plan-limits";
 
 export async function GET() {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const closed = await reservationsClosed();
   if (closed) return closed;
   try {
@@ -19,7 +20,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const closed = await reservationsClosed();
   if (closed) return closed;
   try {

@@ -24,9 +24,8 @@ Lista de mejoras de seguridad detectadas en la auditoría de centralización de 
 - [x] **Evitar escalada de privilegios dentro del mismo complejo (`/api/users`)**
   - Hecho: solo un Admin de sistema del complejo (o un platform admin de alcance completo) puede asignar un rol de sistema o modificar cuentas que tienen un rol de sistema (rol, contraseña o estado). Ver `actorCanManageSystemAccounts` en `src/lib/auth/club-users.ts`.
 
-- [ ] **Devolver `401` consistente ante tokens inválidos (en vez de `500`)**
-  - En las pruebas contra el build local, 61 rutas `GET` protegidas devolvieron `500` con un JWT falsificado (no exponen datos, pero ensucian logs y monitoreo).
-  - Causas principales: `await assertRequestModule()` llamado antes del `try/catch` en muchas rutas, y errores `AuthApiError` / `ClubContextError` sin mapear a `401`.
+- [x] **Devolver `401` consistente ante tokens inválidos (en vez de `500`)**
+  - `assertRequestModule()` ahora devuelve la respuesta 401/403 cuando falla la sesión, y `createRepositories()` traduce un JWT inválido a `Unauthorized`. Las rutas que ya mapeaban ese mensaje responden 401.
 
 - [ ] **Ocultar `error.message` en respuestas `500` administrativas**
   - Las rutas públicas de complejos ya devuelven mensajes genéricos, pero muchas rutas administrativas todavía devuelven `error.message` crudo (en parte porque la UI muestra avisos tipo "Falta aplicar script").

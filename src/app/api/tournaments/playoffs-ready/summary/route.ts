@@ -7,7 +7,8 @@ import { playoffSlotIntervalFromMinutes } from "@/lib/playoff-schedule-slots";
 import { assertRequestModule } from "@/lib/clubs/modules";
 
 export async function GET() {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const supabase = createClient();
   const {
     data: { user },

@@ -15,7 +15,8 @@ type RouteParams = { params: { id: string } };
 const EDITABLE_STATUSES = new Set(["draft", "schedule_review"]);
 
 export async function POST(req: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const supabase = createClient();
     const {

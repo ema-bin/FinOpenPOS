@@ -5,7 +5,8 @@ import { assertRequestModule } from "@/lib/clubs/modules";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const supabase = createClient();
   const {
     data: { user },

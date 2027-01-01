@@ -16,7 +16,8 @@ async function userClient() {
 }
 
 export async function POST(request: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const { supabase, user } = await userClient();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const tournamentId = Number(params.id);
@@ -41,7 +42,8 @@ export async function POST(request: Request, { params }: RouteParams) {
 }
 
 export async function DELETE(request: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const { supabase, user } = await userClient();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const tournamentId = Number(params.id);

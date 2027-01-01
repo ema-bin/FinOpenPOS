@@ -53,7 +53,8 @@ async function getOrderWithItems(
 }
 
 export async function POST(request: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const supabase = createClient();
   const {
     data: { user },

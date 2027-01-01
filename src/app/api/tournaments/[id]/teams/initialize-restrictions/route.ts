@@ -11,7 +11,8 @@ type RouteParams = { params: { id: string } };
  * una fila por cada slot con can_play=true para los slots que aún no tienen fila. Idempotente.
  */
 export async function POST(_req: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const supabase = createClient();
     const {

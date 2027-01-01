@@ -8,7 +8,8 @@ import { assertRequestModule } from "@/lib/clubs/modules";
 
 /** Cancela una clase de ese horario. Las otras clases del día quedan. */
 export async function POST(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const closed = await reservationsClosed();
   if (closed) return closed;
   try {

@@ -6,7 +6,8 @@ import { reservationHttpError, reservationsClosed } from "@/lib/court-reservatio
 import { assertRequestModule } from "@/lib/clubs/modules";
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const closed = await reservationsClosed();
   if (closed) return closed;
   try {

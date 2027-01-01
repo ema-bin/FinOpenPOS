@@ -5,7 +5,8 @@ import { slotCreditHttpError } from "@/lib/slot-credit-rpc";
 import { assertRequestModule } from "@/lib/clubs/modules";
 
 export async function GET() {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const players = await repos.slotCredits.listPlayers();
@@ -17,7 +18,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   try {
     const repos = await createRepositories();
     const body = await request.json();

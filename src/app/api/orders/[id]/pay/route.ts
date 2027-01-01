@@ -118,7 +118,8 @@ async function getOrderWithItems(
 // body: { paymentMethodId, amount?, discount_percentage?, discount_amount? }
 // Registra un pago en dinero. Si el saldo queda en cero, cierra la cuenta.
 export async function POST(request: Request, { params }: RouteParams) {
-  await assertRequestModule();
+  const moduleDenied = await assertRequestModule();
+  if (moduleDenied) return moduleDenied;
   const supabase = createClient();
   const {
     data: { user },
