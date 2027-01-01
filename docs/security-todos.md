@@ -15,9 +15,10 @@ Lista de mejoras de seguridad detectadas en la auditoría de centralización de 
     2. Separar las policies en `SELECT` vs `INSERT`/`UPDATE`/`DELETE`, empezando por tablas financieras/operativas (`orders`, `products`, `partners`, `payment_methods`, `transactions`, `purchases`, `daily_sales_closures`, `monthly_sales_closures`).
     3. Revisar en `src/lib/auth/route-permissions.ts` (`API_RULES`) qué roles leen cada tabla para no cortar pantallas existentes (ej. un Cajero lee `products` y `payment_methods` aunque no pueda editarlos).
 
-- [ ] **Confirmar configuración en Supabase y estado real de RLS**
-  - Verificar que `https://app.padelcentral.com.ar/auth/callback` esté cargada en **Redirect URLs** de Supabase.
-  - Auditar en la base real que todos los scripts de RLS del repo estén efectivamente aplicados en producción.
+- [x] **Confirmar configuración en Supabase y estado real de RLS**
+  - Redirect URLs incluye `https://app.padelcentral.com.ar/auth/callback*`. El hook `custom_access_token_hook` está activo. Site URL es `https://padelcentral.com.ar`.
+  - Las tablas de complejo tenían `club_isolation`. `tournament_entries`, `tournament_match_players` y `court_manual_expenses` quedaron cerradas con `scripts/patch-open-club-rls.sql`.
+  - `categories` sigue abierta a propósito: es el catálogo compartido. `registration_pricing_settings` es una fila global de descuento.
 
 ## Media prioridad
 
