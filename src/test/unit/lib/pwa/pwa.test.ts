@@ -57,6 +57,11 @@ describe("service worker generado", () => {
     expect(sw).toContain("/meta/icon-192.png");
     expect(sw).toContain("/meta/apple-touch-icon.png");
   });
+
+  it("atiende push y el clic de la notificación", () => {
+    expect(sw).toContain('addEventListener("push"');
+    expect(sw).toContain('addEventListener("notificationclick"');
+  });
 });
 
 describe("detección de instalación", () => {

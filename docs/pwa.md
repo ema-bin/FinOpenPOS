@@ -48,35 +48,11 @@ Manual, en dispositivos reales:
 
 La emulación WebKit de Playwright no reemplaza estas pruebas: la instalación en iOS y el retorno de OAuth en modo standalone solo se validan en un iPhone real.
 
-## Fase 4 — Diseño de Web Push (sin implementación todavía)
+## Web Push
 
-Objetivo: reemplazar parte del WhatsApp pago con push web abierto (Push API + VAPID), sin tocar la integración actual de WhatsApp.
-
-### Identidad y suscripciones
-
-- La suscripción se guarda contra la **cuenta global del jugador** (`player_accounts`), no contra un complejo: el jugador puede tener varios clubes vinculados desde la misma cuenta.
-- Una suscripción por dispositivo/navegador (endpoint único). Varias suscripciones por jugador son esperables: teléfono, tablet, computadora.
-- Modelo propuesto (script SQL aditivo, no creado aún): `player_push_subscriptions` con `player_account_id`, endpoint único, claves p256dh/auth, user-agent, complejo de origen de la alta, último uso, fecha de baja y estado. Al cerrar sesión se borran las suscripciones de ese dispositivo.
-- El service worker mantendrá un handler `push` que muestra la notificación y un `notificationclick` que navega solo a rutas internas permitidas (mismo criterio que `safePlayerReturnPath`): nunca URLs externas ni rutas del admin sin revalidar permisos en destino.
-
-### Servicio central de notificaciones
-
-- Un módulo `src/lib/notifications/` desacoplado de reservas y torneos, con una interfaz por canal: `push`, `whatsapp`, `in-app` y (eventual) `email`. Los dominios emiten eventos de negocio; el servicio decide canal según preferencias.
-- Fuentes de eventos existentes hoy: `court_reservation_events` (reservas/cancelaciones web y WhatsApp), `player_account_audit` (login, vinculación, reservas) y los resultados/cierres de torneos. No hace falta un broker nuevo: alcanza con leer esas tablas o con ganchos internos al confirmar cada acción.
-- Cada envío lleva una clave de idempotencia (tipo de evento + entidad + jugador) para no duplicar si un cron reintenta.
-- Preferencias por jugador y por complejo: tipos de aviso (confirmación, recordatorio, cancelación, disponibilidad, torneos, novedades), opt-in por canal y horario silencioso. El backend valida pertenencia al complejo y vínculo activo antes de enviar.
-- Higiene de suscripciones: ante un 404/410 del servicio push se marca la suscripción como expirada y no se reintenta; ante revocación de permiso se deja de enviar en ese dispositivo.
-- Contenido visible en pantalla bloqueada: mínimo necesario (ej. “Tu turno de hoy a las 19:00 en [complejo]”), sin datos sensibles ni saldos.
-- Auditoría: cada envío registra canal, evento, jugador, complejo, resultado y fecha (la bitácora actual de cuentas ya sigue ese patrón).
-
-### Restricciones conocidas
-
-- iOS: Web Push exige iOS 16.4+ y que la PWA esté instalada; en Safari de escritorio el soporte varía. El alta de suscripción debe pedir permiso solo tras una acción del usuario (nunca al primer load) y explicar el beneficio en contexto (ej. justo después de reservar).
-- Costos: cero (VAPID propio, sin proveedores). Lo único a crear en su momento son las claves VAPID en el servidor; jamás van al frontend las privadas.
-- Los envíos productivos de push quedan fuera de esta etapa, junto con el alta de suscripciones. WhatsApp sigue igual mientras tanto.
+La PWA existente ahora también recibe notificaciones. El diseño, las claves VAPID, el SQL y el checklist de dispositivos están en `docs/web-push.md`. WhatsApp no se modifica.
 
 ## Pasos siguientes sugeridos
 
-1. Actualizar Next.js 14.2.5 a 14.2.25+ en un PR separado (parche CVE-2025-29927 del middleware) y revisar `scripts/patch-next-font-loader.js` contra la versión nueva.
-2. Ejecutar la matriz manual en iPhone y Android reales; corregir safe areas, teclado y retorno OAuth si aparecen diferencias.
-3. Recién ahí, pedir permiso de notificaciones en contexto y crear la tabla de suscripciones + claves VAPID.
+1. Validar Web Push en iPhone y Android reales con el checklist de `docs/web-push.md`.
+2. Recién después, conectar eventos de reservas y torneos al servicio central de notificaciones.

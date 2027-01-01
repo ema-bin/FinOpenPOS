@@ -139,6 +139,10 @@ export function InstallPrompt() {
     };
   }, [info, open, authenticated, booked, inAuthFlow]);
 
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("pcp:install-prompt", { detail: { open: Boolean(info && !info.standalone && open) } }));
+  }, [info, open]);
+
   if (!info || info.standalone || !open) return null;
 
   const dismiss = () => {
