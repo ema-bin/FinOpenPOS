@@ -170,8 +170,10 @@ describe("cookies de sesión", () => {
     const https = await run(PLAYER, "/api/player/me", "GET", { "x-forwarded-proto": "https" });
     const http = await run("localhost:3000", "/api/player/me", "GET", { "x-forwarded-proto": "http" });
     expect(https.headers.get("set-cookie")).toMatch(/Secure/i);
+    expect(https.headers.get("set-cookie")).toMatch(/HttpOnly/i);
     expect(https.headers.get("set-cookie")).not.toMatch(/Domain/i);
     expect(http.headers.get("set-cookie")).not.toMatch(/Secure/i);
+    expect(http.headers.get("set-cookie")).toMatch(/HttpOnly/i);
   });
 });
 

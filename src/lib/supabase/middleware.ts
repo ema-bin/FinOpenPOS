@@ -11,6 +11,11 @@ import { isPlayerAccountPath } from "@/lib/player-accounts/redirects";
 import { PERMISSION_DENIED_MESSAGE } from "@/lib/api-error";
 import { isSecureRequest } from "@/lib/supabase/secure-cookies";
 import {
+  isAuthCookieName,
+  SESSION_COOKIE_MAX_AGE,
+  withSessionCookieOptions,
+} from "@/lib/supabase/session-cookies";
+import {
   decodeJwtPayload,
   permissionsFromClaims,
   redirectForPermissions,
@@ -52,6 +57,7 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY!,
     {
+      cookieOptions: { httpOnly: true, sameSite: "lax", path: "/" },
       cookies: {
         getAll() {
           return request.cookies.getAll()
@@ -71,8 +77,9 @@ export async function updateSession(request: NextRequest) {
             request,
           });
         
+          const secure = isSecureRequest(request.headers);
           cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, { ...options, secure: isSecureRequest(request.headers) })
+            supabaseResponse.cookies.set(name, value, withSessionCookieOptions(secure, options))
           );
         }        
       },
@@ -85,6 +92,8 @@ export async function updateSession(request: NextRequest) {
   const {
     data: { session },
   } = await supabase.auth.getSession()
+
+  hardenAuthCookies(request, supabaseResponse);
 
   const user = session?.user
   const { pathname } = request.nextUrl
@@ -165,4 +174,18 @@ export async function updateSession(request: NextRequest) {
   // of sync and terminate the user's session prematurely!
 
   return supabaseResponse
+}
+
+/** Reescribe las cookies de sesión ya emitidas para que pasen a HttpOnly. */
+function hardenAuthCookies(request: NextRequest, response: NextResponse) {
+  const secure = isSecureRequest(request.headers);
+  for (const cookie of request.cookies.getAll()) {
+    if (!isAuthCookieName(cookie.name) || !cookie.value) continue;
+    response.cookies.set(
+      cookie.name,
+      cookie.value,
+      withSessionCookieOptions(secure, { maxAge: SESSION_COOKIE_MAX_AGE })
+    );
+  }
+  return response;
 }

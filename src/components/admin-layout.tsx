@@ -15,7 +15,6 @@ import {
 
 import { MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, XIcon } from "lucide-react";
 import { logout } from "@/app/login/actions";
-import { createClient } from "@/lib/supabase/client";
 import { usePermissions } from "@/components/permissions-provider";
 import { ChangePasswordDialog } from "@/components/change-password-dialog";
 import { isCourtReservationsEnabledClient } from "@/lib/court-reservations-flag";
@@ -77,7 +76,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
 
   // Usar usePathname normalmente - Next.js debería manejarlo
   const currentPathname = usePathname();
-  const { canRead, platformScope, loading: permsLoading } = usePermissions();
+  const { canRead, platformScope, loading: permsLoading, displayName } = usePermissions();
   const { data: clubBrand } = useClubBrand();
   const groups = visibleNav(NAV_GROUPS, {
     canRead: permsLoading ? null : canRead,
@@ -112,21 +111,11 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     setMounted(true);
     setPathname(currentPathname);
     setMenuOpen(false);
-    
-    // Obtener el usuario logueado
-    const supabase = createClient();
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) {
-        // Usar el email como nombre si no hay nombre completo
-        const name = user.user_metadata?.full_name || 
-                     user.user_metadata?.name || 
-                     user.email?.split('@')[0] || 
-                     user.email || 
-                     'Usuario';
-        setUserName(name);
-      }
-    });
   }, [currentPathname]);
+
+  useEffect(() => {
+    if (displayName) setUserName(displayName);
+  }, [displayName]);
 
   useEffect(() => {
     const root = document.documentElement;

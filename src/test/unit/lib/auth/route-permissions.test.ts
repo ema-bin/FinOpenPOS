@@ -216,6 +216,7 @@ describe("páginas por rol", () => {
     expect(restrictWhatsAppPlatform("/admin/club", "GET", "whatsapp")).toBe("platform");
     expect(restrictWhatsAppPlatform("/api/platform/whatsapp/send", "POST", "whatsapp")).toBe("allow");
     expect(restrictWhatsAppPlatform("/api/platform/clubs", "GET", "whatsapp")).toBe("forbidden");
+    expect(restrictWhatsAppPlatform("/api/admin/session", "GET", "whatsapp")).toBe("allow");
     expect(restrictWhatsAppPlatform("/api/webhooks/whatsapp", "POST", "whatsapp")).toBe("allow");
     expect(restrictWhatsAppPlatform("/admin/club", "GET", "full")).toBeNull();
     expect(restrictWhatsAppPlatform("/admin/club", "GET", null)).toBeNull();

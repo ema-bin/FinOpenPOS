@@ -20,7 +20,7 @@ export async function PATCH(request: Request) {
   try {
     const session = await requirePlayerSession();
     if (!session.ok) return session.response;
-    if (!takeRateLimit(`profile:${session.user.id}:${clientIp(request)}`, 20, 60_000)) {
+    if (!(await takeRateLimit(`profile:${session.user.id}:${clientIp(request)}`, 20, 60_000))) {
       return NextResponse.json({ error: "Demasiados intentos. Probá de nuevo en un rato." }, { status: 429 });
     }
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;

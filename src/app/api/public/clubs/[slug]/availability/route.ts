@@ -9,11 +9,11 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { getPublicClubAvailability } from "@/lib/public-portal/availability";
 import { addDaysIso, todayInZone } from "@/lib/public-portal/dates";
 import { previewClubIdFromSession } from "@/lib/public-portal/preview";
-import { allowPublicRequest, publicClientKey } from "@/lib/public-portal/rate-limit";
+import { allowPublicRequestShared, publicClientKey } from "@/lib/public-portal/rate-limit";
 import { loadPublicClubProfile, resolvePublicClub } from "@/lib/public-portal/store";
 
 export async function GET(request: Request, { params }: { params: { slug: string } }) {
-  if (!allowPublicRequest(`availability:${publicClientKey(request)}`, 40)) {
+  if (!(await allowPublicRequestShared(`availability:${publicClientKey(request)}`, 40))) {
     return NextResponse.json({ error: "Demasiadas consultas. Probá de nuevo en un momento." }, { status: 429 });
   }
 

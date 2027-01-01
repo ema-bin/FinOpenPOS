@@ -9,7 +9,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
   try {
     const session = await requirePlayerSession();
     if (!session.ok) return session.response;
-    if (!takeRateLimit(`book:${session.user.id}:${clientIp(request)}`, 10, 60_000)) {
+    if (!(await takeRateLimit(`book:${session.user.id}:${clientIp(request)}`, 10, 60_000))) {
       return NextResponse.json({ error: "Demasiados intentos. Probá de nuevo en un rato." }, { status: 429 });
     }
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
