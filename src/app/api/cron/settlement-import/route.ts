@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { loadClubSchedule } from "@/lib/clubs/load-club";
@@ -68,7 +69,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error("GET /api/cron/settlement-import error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 },
     );
   }

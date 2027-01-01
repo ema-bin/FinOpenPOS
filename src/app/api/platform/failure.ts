@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { publicFailureMessage } from "@/lib/api-error";
 import { CommercialEventError } from "@/lib/clubs/commercial-events";
 import { PlanAccessError } from "@/lib/clubs/effective-plan";
 import { PlatformError } from "@/lib/clubs/platform";
@@ -14,7 +15,7 @@ export function platformFailure(error: unknown) {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
   return NextResponse.json(
-    { error: error instanceof Error ? error.message : "Internal server error" },
+    { error: publicFailureMessage(error) },
     { status: 500 },
   );
 }

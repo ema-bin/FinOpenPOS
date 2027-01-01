@@ -1,3 +1,4 @@
+import { publicFailureMessage } from "@/lib/api-error";
 // app/api/partners/route.ts
 // Read-only endpoint for partners (business owners in a partnership)
 // Partners are created and edited directly from the database
@@ -32,7 +33,7 @@ export async function GET(request: Request) {
     if (error) {
       console.error('GET /partners error:', error);
       return NextResponse.json(
-        { error: error.message || 'Failed to fetch partners' },
+        { error: publicFailureMessage(error) || 'Failed to fetch partners' },
         { status: 500 }
       );
     }
@@ -41,7 +42,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error('GET /partners error:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

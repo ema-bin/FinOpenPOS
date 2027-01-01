@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -138,12 +139,12 @@ export async function GET() {
     const service = createServiceClient();
     const clubId = await clubIdForUser(service, user.id);
     const loaded = await loadClubRow(service, clubId);
-    if (loaded.error) return NextResponse.json({ error: loaded.error.message }, { status: 500 });
+    if (loaded.error) return NextResponse.json({ error: publicFailureMessage(loaded.error) }, { status: 500 });
     if (!loaded.data) return NextResponse.json({ error: "No se encontró el complejo" }, { status: 404 });
     return NextResponse.json(await withTrialLabel(service, clubId, toSettings(loaded.data as unknown as Record<string, unknown>)));
   } catch (error) {
     return httpError(error) ?? NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -160,7 +161,7 @@ export async function PATCH(request: Request) {
     const service = createServiceClient();
     const clubId = await clubIdForUser(service, auth.userId);
     const current = await service.from("clubs").select(PLAN_MODULE_KEYS.join(", ")).eq("id", clubId).maybeSingle();
-    if (current.error) return NextResponse.json({ error: current.error.message }, { status: 500 });
+    if (current.error) return NextResponse.json({ error: publicFailureMessage(current.error) }, { status: 500 });
     if (!current.data) return NextResponse.json({ error: "No se encontró el complejo" }, { status: 404 });
     await assertModulesTurningOn(
       service,
@@ -178,7 +179,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json(toSettings(saved.data));
   } catch (error) {
     return planLimitResponse(error) ?? httpError(error) ?? NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

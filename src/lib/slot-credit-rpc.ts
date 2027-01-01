@@ -43,6 +43,8 @@ export function slotCreditHttpError(error: unknown, fallback: string) {
     return NextResponse.json({ error: "Court slot not found" }, { status: 404 });
   }
   const message = error instanceof Error && error.message ? error.message : fallback;
-  const status = message.startsWith("Falta aplicar el script") ? 503 : 500;
-  return NextResponse.json({ error: message }, { status });
+  if (message.startsWith("Falta aplicar el script")) {
+    return NextResponse.json({ error: message }, { status: 503 });
+  }
+  return NextResponse.json({ error: fallback }, { status: 500 });
 }

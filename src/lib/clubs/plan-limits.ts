@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { publicFailureMessage } from "@/lib/api-error";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -101,7 +102,10 @@ async function usageOf(service: SupabaseClient, clubId: number, key: PlanLimitKe
     .from(USAGE_TABLE[key])
     .select("id", { count: "exact", head: true })
     .eq("club_id", clubId);
-  if (error) throw new PlanAccessError(error.message, 500);
+  if (error) {
+    console.error("plan usage:", error);
+    throw new PlanAccessError(publicFailureMessage(error), 500);
+  }
   return count ?? 0;
 }
 
@@ -115,7 +119,10 @@ async function countUsers(service: SupabaseClient, clubId: number): Promise<numb
       .eq("club_id", clubId)
       .order("user_id", { ascending: true })
       .range(from, from + page - 1);
-    if (error) throw new PlanAccessError(error.message, 500);
+    if (error) {
+      console.error("plan users:", error);
+      throw new PlanAccessError(publicFailureMessage(error), 500);
+    }
     for (const row of data ?? []) ids.add(String(row.user_id));
     if (!data || data.length < page) break;
   }

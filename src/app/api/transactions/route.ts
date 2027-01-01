@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 
@@ -99,7 +100,7 @@ export async function GET(request: Request) {
 
   if (error) {
     console.error('GET /transactions error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
   }
 
   return NextResponse.json(data ?? []);

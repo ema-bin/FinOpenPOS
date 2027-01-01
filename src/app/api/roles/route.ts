@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -45,11 +46,11 @@ export async function GET() {
       service.from("user_roles").select("role_id").eq("user_id", auth.userId).maybeSingle(),
     ]);
 
-    if (rolesResult.error) return NextResponse.json({ error: rolesResult.error.message }, { status: 500 });
+    if (rolesResult.error) return NextResponse.json({ error: publicFailureMessage(rolesResult.error) }, { status: 500 });
     if (assignmentsResult.error) {
-      return NextResponse.json({ error: assignmentsResult.error.message }, { status: 500 });
+      return NextResponse.json({ error: publicFailureMessage(assignmentsResult.error) }, { status: 500 });
     }
-    if (actorResult.error) return NextResponse.json({ error: actorResult.error.message }, { status: 500 });
+    if (actorResult.error) return NextResponse.json({ error: publicFailureMessage(actorResult.error) }, { status: 500 });
 
     const counts = new Map<number, number>();
     for (const row of assignmentsResult.data ?? []) {
@@ -76,7 +77,7 @@ export async function GET() {
     }
     console.error("GET /api/roles error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -101,7 +102,7 @@ export async function POST(request: Request) {
     if (error) {
       const status = isUniqueViolation(error) ? 409 : 500;
       return NextResponse.json(
-        { error: status === 409 ? "Ya existe un rol con ese nombre" : error.message },
+        { error: status === 409 ? "Ya existe un rol con ese nombre" : publicFailureMessage(error) },
         { status }
       );
     }
@@ -117,7 +118,7 @@ export async function POST(request: Request) {
       );
       if (permError) {
         await service.from("roles").delete().eq("id", created.id);
-        return NextResponse.json({ error: permError.message }, { status: 500 });
+        return NextResponse.json({ error: publicFailureMessage(permError) }, { status: 500 });
       }
     }
 
@@ -128,7 +129,7 @@ export async function POST(request: Request) {
     }
     console.error("POST /api/roles error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

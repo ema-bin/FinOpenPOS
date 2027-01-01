@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -70,7 +71,7 @@ export async function GET(request: Request) {
     if (error) {
       console.error("GET /advertisements error:", error);
       return NextResponse.json(
-        { error: error.message || "No se pudieron cargar las publicidades" },
+        { error: publicFailureMessage(error) || "No se pudieron cargar las publicidades" },
         { status: 500 }
       );
     }
@@ -79,7 +80,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error("GET /advertisements error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -164,7 +165,7 @@ export async function POST(request: Request) {
     if (error) {
       console.error("POST /advertisements error:", error);
       return NextResponse.json(
-        { error: error.message || "Failed to create advertisement" },
+        { error: publicFailureMessage(error) || "Failed to create advertisement" },
         { status: 500 }
       );
     }
@@ -175,7 +176,7 @@ export async function POST(request: Request) {
     if (limited) return limited;
     console.error("POST /advertisements error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

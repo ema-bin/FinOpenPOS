@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -34,11 +35,11 @@ export async function PATCH(request: Request, { params }: RouteParams) {
       service.from("roles").select("id, is_system, club_id").eq("id", roleId).maybeSingle(),
       service.from("user_roles").select("role_id").eq("user_id", auth.userId).maybeSingle(),
     ]);
-    if (roleResult.error) return NextResponse.json({ error: roleResult.error.message }, { status: 500 });
+    if (roleResult.error) return NextResponse.json({ error: publicFailureMessage(roleResult.error) }, { status: 500 });
     if (!roleResult.data || Number(roleResult.data.club_id) !== clubId) {
       return NextResponse.json({ error: "El rol no existe" }, { status: 404 });
     }
-    if (actorResult.error) return NextResponse.json({ error: actorResult.error.message }, { status: 500 });
+    if (actorResult.error) return NextResponse.json({ error: publicFailureMessage(actorResult.error) }, { status: 500 });
 
     const decision = validateRoleUpdate({
       isSystem: Boolean(roleResult.data.is_system),
@@ -54,7 +55,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
       if (error) {
         const status = isUniqueViolation(error) ? 409 : 500;
         return NextResponse.json(
-          { error: status === 409 ? "Ya existe un rol con ese nombre" : error.message },
+          { error: status === 409 ? "Ya existe un rol con ese nombre" : publicFailureMessage(error) },
           { status }
         );
       }
@@ -65,7 +66,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
         .from("role_permissions")
         .delete()
         .eq("role_id", roleId);
-      if (deleteError) return NextResponse.json({ error: deleteError.message }, { status: 500 });
+      if (deleteError) return NextResponse.json({ error: publicFailureMessage(deleteError) }, { status: 500 });
 
       if (parsed.value.permissions.length > 0) {
         const { error: insertError } = await service.from("role_permissions").insert(
@@ -75,7 +76,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
             access: grant.access,
           }))
         );
-        if (insertError) return NextResponse.json({ error: insertError.message }, { status: 500 });
+        if (insertError) return NextResponse.json({ error: publicFailureMessage(insertError) }, { status: 500 });
       }
     }
 
@@ -86,7 +87,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     }
     console.error("PATCH /api/roles/[id] error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -106,11 +107,11 @@ export async function DELETE(_request: Request, { params }: RouteParams) {
       service.from("roles").select("id, is_system, club_id").eq("id", roleId).maybeSingle(),
       service.from("user_roles").select("user_id", { count: "exact", head: true }).eq("role_id", roleId).eq("club_id", clubId),
     ]);
-    if (roleResult.error) return NextResponse.json({ error: roleResult.error.message }, { status: 500 });
+    if (roleResult.error) return NextResponse.json({ error: publicFailureMessage(roleResult.error) }, { status: 500 });
     if (!roleResult.data || Number(roleResult.data.club_id) !== clubId) {
       return NextResponse.json({ error: "El rol no existe" }, { status: 404 });
     }
-    if (countResult.error) return NextResponse.json({ error: countResult.error.message }, { status: 500 });
+    if (countResult.error) return NextResponse.json({ error: publicFailureMessage(countResult.error) }, { status: 500 });
 
     const decision = validateRoleDelete({
       isSystem: Boolean(roleResult.data.is_system),
@@ -119,7 +120,7 @@ export async function DELETE(_request: Request, { params }: RouteParams) {
     if (!decision.ok) return NextResponse.json({ error: decision.error }, { status: 400 });
 
     const { error } = await service.from("roles").delete().eq("id", roleId);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
 
     return new NextResponse(null, { status: 204 });
   } catch (error) {
@@ -128,7 +129,7 @@ export async function DELETE(_request: Request, { params }: RouteParams) {
     }
     console.error("DELETE /api/roles/[id] error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

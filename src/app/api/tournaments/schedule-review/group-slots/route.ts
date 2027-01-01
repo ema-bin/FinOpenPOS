@@ -1,3 +1,4 @@
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { assertRequestModule } from "@/lib/clubs/modules";
@@ -24,7 +25,7 @@ export async function GET() {
 
   if (tournamentsError) {
     return NextResponse.json(
-      { error: tournamentsError.message },
+      { error: publicFailureMessage(tournamentsError) },
       { status: 500 }
     );
   }
@@ -47,7 +48,7 @@ export async function GET() {
     .order("start_time", { ascending: true });
 
   if (slotsError) {
-    return NextResponse.json({ error: slotsError.message }, { status: 500 });
+    return NextResponse.json({ error: publicFailureMessage(slotsError) }, { status: 500 });
   }
 
   const { count: pendingCount, error: countError } = await supabase
@@ -58,7 +59,7 @@ export async function GET() {
     .is("set1_team1_games", null);
 
   if (countError) {
-    return NextResponse.json({ error: countError.message }, { status: 500 });
+    return NextResponse.json({ error: publicFailureMessage(countError) }, { status: 500 });
   }
 
   const enriched = (slots ?? []).map(

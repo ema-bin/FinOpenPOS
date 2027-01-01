@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { DAILY_JOB_HOUR, previousBusinessDate, zonedParts } from "@/lib/clubs/schedule";
@@ -86,7 +87,7 @@ export async function GET(request: Request) {
   } catch (err) {
     console.error("GET /api/cron/daily-sales-closure error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Internal server error" },
+      { error: publicFailureMessage(err) },
       { status: 500 }
     );
   }

@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/require-permission";
@@ -19,7 +20,7 @@ function failure(error: unknown) {
   }
   const message = error instanceof Error ? error.message : "Internal server error";
   const status = message === "Unauthorized" ? 401 : message === "Forbidden" ? 403 : 500;
-  return NextResponse.json({ error: message }, { status });
+  return NextResponse.json({ error: status >= 500 ? publicFailureMessage(error) : message }, { status });
 }
 
 function parseAmountCents(value: unknown): number | null {
@@ -78,7 +79,7 @@ export async function POST(request: Request) {
       .eq("id", paymentMethodId)
       .eq("club_id", clubId)
       .maybeSingle();
-    if (pmErr) return NextResponse.json({ error: pmErr.message }, { status: 500 });
+    if (pmErr) return NextResponse.json({ error: publicFailureMessage(pmErr) }, { status: 500 });
     if (!pm) return NextResponse.json({ error: "Ese medio de pago no pertenece al club." }, { status: 400 });
 
     const { data, error } = await service
@@ -98,7 +99,7 @@ export async function POST(request: Request) {
     if (missingTable(error)) {
       return NextResponse.json({ error: `Falta aplicar ${SCRIPT}` }, { status: 503 });
     }
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
 
     return NextResponse.json({
       id: Number(data.id),
@@ -155,7 +156,7 @@ export async function PATCH(request: Request) {
         .eq("id", paymentMethodId)
         .eq("club_id", clubId)
         .maybeSingle();
-      if (pmErr) return NextResponse.json({ error: pmErr.message }, { status: 500 });
+      if (pmErr) return NextResponse.json({ error: publicFailureMessage(pmErr) }, { status: 500 });
       if (!pm) return NextResponse.json({ error: "Ese medio de pago no pertenece al club." }, { status: 400 });
       patch.payment_method_id = paymentMethodId;
     }
@@ -194,7 +195,7 @@ export async function PATCH(request: Request) {
     if (missingTable(error)) {
       return NextResponse.json({ error: `Falta aplicar ${SCRIPT}` }, { status: 503 });
     }
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
     if (!data) return NextResponse.json({ error: "No se encontró el gasto." }, { status: 404 });
 
     return NextResponse.json({
@@ -232,7 +233,7 @@ export async function DELETE(request: Request) {
     if (missingTable(error)) {
       return NextResponse.json({ error: `Falta aplicar ${SCRIPT}` }, { status: 503 });
     }
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
 
     return NextResponse.json({ ok: true });
   } catch (error) {

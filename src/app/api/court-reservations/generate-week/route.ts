@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
 import { courtSlotConfig, loadActorClubSchedule } from "@/lib/clubs/load-club";
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
     }
     console.error("POST /court-reservations/generate-week error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "No se pudo generar la semana" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
 import { quickPurchaseCreatedAt } from "@/lib/quick-purchase-date";
@@ -67,7 +68,7 @@ export async function GET(request: Request, { params }: RouteParams) {
     }
     console.error("GET /api/purchases/[id] error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -360,7 +361,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     }
     console.error("PATCH /api/purchases/[id] error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -573,7 +574,7 @@ async function handlePartialUpdate(request: Request, { params }: RouteParams) {
     }
     console.error("handlePartialUpdate /api/purchases/[id] error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

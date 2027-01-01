@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -49,7 +50,7 @@ export async function POST(req: Request) {
     .order("id", { ascending: true });
 
   if (listError) {
-    return NextResponse.json({ error: listError.message }, { status: 500 });
+    return NextResponse.json({ error: publicFailureMessage(listError) }, { status: 500 });
   }
 
   const readyList = tournaments ?? [];

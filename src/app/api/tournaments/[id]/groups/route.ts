@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
 import { assertRequestModule } from "@/lib/clubs/modules";
@@ -24,7 +25,7 @@ export async function GET(_req: Request, { params }: RouteParams) {
     }
     console.error("GET /tournaments/:id/groups error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -74,7 +75,7 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
     }
     console.error("DELETE /tournaments/:id/groups error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

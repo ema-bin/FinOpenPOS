@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/require-permission";
@@ -67,7 +68,7 @@ export async function PATCH(request: Request) {
           .eq("id", pmId)
           .eq("club_id", clubId)
           .maybeSingle();
-        if (pmErr) return NextResponse.json({ error: pmErr.message }, { status: 500 });
+        if (pmErr) return NextResponse.json({ error: publicFailureMessage(pmErr) }, { status: 500 });
         if (!pm) return NextResponse.json({ error: "Ese medio de pago no pertenece al club." }, { status: 400 });
         patch.linked_payment_method_id = pmId;
       }
@@ -91,7 +92,7 @@ export async function PATCH(request: Request) {
     if (missingColumn(error, "description")) {
       return NextResponse.json({ error: `Falta aplicar ${DESC_SCRIPT}` }, { status: 503 });
     }
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
     if (!data) return NextResponse.json({ error: "No se encontró el movimiento." }, { status: 404 });
 
     return NextResponse.json({
@@ -106,6 +107,6 @@ export async function PATCH(request: Request) {
     }
     const message = error instanceof Error ? error.message : "Internal server error";
     const status = message === "Unauthorized" ? 401 : message === "Forbidden" ? 403 : 500;
-    return NextResponse.json({ error: message }, { status });
+    return NextResponse.json({ error: status >= 500 ? publicFailureMessage(error) : message }, { status });
   }
 }

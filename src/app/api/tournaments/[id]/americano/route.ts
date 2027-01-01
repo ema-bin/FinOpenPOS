@@ -1,3 +1,4 @@
+import { publicFailureMessage } from "@/lib/api-error";
 export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
@@ -36,8 +37,8 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     await saveAmericanoConfig(supabase, tournamentId, body);
     return NextResponse.json(await loadAmericanoView(supabase, tournamentId));
   } catch (error) {
-    const message = error instanceof Error ? error.message : "No se pudo guardar.";
+    const message = error instanceof Error ? error.message : "Internal server error";
     const status = isAmericanoSchemaError({ message }) || message === AMERICANO_SCHEMA_MESSAGE ? 503 : 400;
-    return NextResponse.json({ error: message }, { status });
+    return NextResponse.json({ error: status >= 500 ? publicFailureMessage(error) : message }, { status });
   }
 }

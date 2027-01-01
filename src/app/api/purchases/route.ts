@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createRepositories } from "@/lib/repository-factory";
 import { quickPurchaseCreatedAt } from "@/lib/quick-purchase-date";
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
     }
     console.error("Error fetching purchases:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Error fetching purchases" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -126,7 +127,7 @@ export async function POST(request: Request) {
     }
     console.error("POST /api/purchases error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

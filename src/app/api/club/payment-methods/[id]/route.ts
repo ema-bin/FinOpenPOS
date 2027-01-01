@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/require-permission";
@@ -27,7 +28,7 @@ async function linkAccount(userId: string, id: number, raw: unknown) {
       .eq("id", accountId)
       .eq("club_id", clubId)
       .maybeSingle();
-    if (account.error) return NextResponse.json({ error: account.error.message }, { status: 500 });
+    if (account.error) return NextResponse.json({ error: publicFailureMessage(account.error) }, { status: 500 });
     if (!account.data || !isCourtPaymentScope(String(account.data.scope))) {
       return NextResponse.json({ error: "Elegí un medio de Canchas" }, { status: 400 });
     }
@@ -43,7 +44,7 @@ async function linkAccount(userId: string, id: number, raw: unknown) {
   if (missingSchema(error)) {
     return NextResponse.json({ error: `Falta aplicar ${CLASSES_TOURNAMENTS_SCRIPT}` }, { status: 503 });
   }
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
   if (!data) return NextResponse.json({ error: "No se encontró el medio" }, { status: 404 });
   return NextResponse.json(data);
 }
@@ -87,7 +88,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
         { status: 503 },
       );
     }
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
     if (!data) return NextResponse.json({ error: "No se encontró el medio" }, { status: 404 });
     return NextResponse.json(data);
   } catch (error) {
@@ -96,6 +97,6 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     }
     const message = error instanceof Error ? error.message : "Internal server error";
     const status = message === "Unauthorized" ? 401 : message === "Forbidden" ? 403 : 500;
-    return NextResponse.json({ error: message }, { status });
+    return NextResponse.json({ error: status >= 500 ? publicFailureMessage(error) : message }, { status });
   }
 }

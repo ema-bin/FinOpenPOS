@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -57,7 +58,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
     }
     console.error("GET /advertisements/:id error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -123,7 +124,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     }
     console.error("PATCH /advertisements/:id error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }
@@ -158,7 +159,7 @@ export async function DELETE(_request: Request, { params }: RouteParams) {
     }
     console.error("DELETE /advertisements/:id error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

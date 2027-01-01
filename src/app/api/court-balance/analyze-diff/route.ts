@@ -1,3 +1,4 @@
+import { publicFailureMessage } from "@/lib/api-error";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -28,7 +29,7 @@ function failure(error: unknown) {
   }
   const message = error instanceof Error ? error.message : "Internal server error";
   const status = message === "Unauthorized" ? 401 : message === "Forbidden" ? 403 : 500;
-  return NextResponse.json({ error: message }, { status });
+  return NextResponse.json({ error: status >= 500 ? publicFailureMessage(error) : message }, { status });
 }
 
 /** La explicación es un extra: si Gemini falla, el cruce se muestra igual. */

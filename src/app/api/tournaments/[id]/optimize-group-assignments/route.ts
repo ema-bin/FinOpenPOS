@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
+import { publicFailureMessage } from "@/lib/api-error";
 import { createClient } from "@/lib/supabase/server";
 import { createRepositories } from "@/lib/repository-factory";
 import {
@@ -181,10 +182,7 @@ export async function POST(_req: Request, { params }: RouteParams) {
     console.error("POST optimize-group-assignments error:", error);
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Error al optimizar asignación de zonas",
+        error: publicFailureMessage(error, "Error al optimizar asignación de zonas"),
       },
       { status: 500 }
     );

@@ -1,3 +1,4 @@
+import { publicFailureMessage } from "@/lib/api-error";
 // app/api/stock-movements/statistics/route.ts
 export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server';
@@ -35,7 +36,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error('GET /stock-movements/statistics error:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

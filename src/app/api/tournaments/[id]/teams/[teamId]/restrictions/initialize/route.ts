@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { assertRequestModule } from "@/lib/clubs/modules";
@@ -98,7 +99,7 @@ export async function POST(_req: Request, { params }: RouteParams) {
   } catch (err) {
     console.error("POST .../restrictions/initialize error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Internal server error" },
+      { error: publicFailureMessage(err) },
       { status: 500 }
     );
   }

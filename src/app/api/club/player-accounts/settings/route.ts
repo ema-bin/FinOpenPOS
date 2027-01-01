@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/require-permission";
@@ -16,7 +17,7 @@ function failure(error: unknown) {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
   return NextResponse.json(
-    { error: error instanceof Error ? error.message : "Internal server error" },
+    { error: publicFailureMessage(error) },
     { status: 500 },
   );
 }

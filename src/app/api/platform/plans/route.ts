@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -14,7 +15,7 @@ export async function GET() {
     if (error) {
       const missing = error.code === "42P01" || error.code === "PGRST205" || /plans/i.test(error.message);
       return NextResponse.json(
-        { error: missing ? "Falta aplicar scripts/add-commercial-plans.sql en la base." : error.message },
+        { error: missing ? "Falta aplicar scripts/add-commercial-plans.sql en la base." : publicFailureMessage(error) },
         { status: missing ? 503 : 500 }
       );
     }
@@ -30,7 +31,7 @@ export async function GET() {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

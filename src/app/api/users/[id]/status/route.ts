@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -30,9 +31,9 @@ export async function POST(request: Request, { params }: RouteParams) {
       service.from("roles").select("id, is_system").eq("club_id", clubId),
       service.from("user_roles").select("user_id, role_id").eq("club_id", clubId),
     ]);
-    if (rolesResult.error) return NextResponse.json({ error: rolesResult.error.message }, { status: 500 });
+    if (rolesResult.error) return NextResponse.json({ error: publicFailureMessage(rolesResult.error) }, { status: 500 });
     if (assignmentsResult.error) {
-      return NextResponse.json({ error: assignmentsResult.error.message }, { status: 500 });
+      return NextResponse.json({ error: publicFailureMessage(assignmentsResult.error) }, { status: 500 });
     }
 
     const systemRoleIds = new Set(
@@ -77,7 +78,7 @@ export async function POST(request: Request, { params }: RouteParams) {
     }
     console.error("POST /api/users/[id]/status error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

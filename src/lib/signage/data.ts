@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "crypto";
+import { publicFailureMessage } from "@/lib/api-error";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadClubSchedule } from "@/lib/clubs/load-club";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -56,7 +57,8 @@ function throwDb(error: { code?: string; message?: string } | null): void {
   if (isMissingSignageTable(error)) throw new SignageError("Falta aplicar scripts/add-signage.sql en la base.", 503);
   if (error.code === "23503") throw new SignageError("Está usada en una pantalla o una programación", 409);
   if (error.code === "23505") throw new SignageError("Ese nombre o ese orden ya existe", 409);
-  throw new SignageError(error.message || "No se pudo guardar", 500);
+  console.error("signage db:", error);
+  throw new SignageError(publicFailureMessage(error, "No se pudo guardar"), 500);
 }
 
 function scheduleOf(row: Row): SignageSchedule {

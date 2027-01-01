@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { publicFailureMessage } from "@/lib/api-error";
 import {
   assignPlayoffScheduleSlots,
   assignPlayoffScheduleSlotsAcrossTournamentsByRound,
@@ -121,7 +122,8 @@ export async function planBulkPlayoffsPreview(
     .order("id", { ascending: true });
 
   if (listError) {
-    throw new BulkPlayoffsPlanError(listError.message, 500);
+    console.error("playoffs-ready list:", listError);
+    throw new BulkPlayoffsPlanError(publicFailureMessage(listError), 500);
   }
 
   const tournaments = readyList ?? [];

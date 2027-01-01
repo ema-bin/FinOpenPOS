@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
         .eq("id", clubId)
         .eq("is_active", true)
         .maybeSingle();
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      if (error) return NextResponse.json({ error: publicFailureMessage(error) }, { status: 500 });
       if (!club) return NextResponse.json({ error: "Ese complejo no está activo" }, { status: 404 });
     }
 
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
     if (error) {
       const missing = error.code === "42703" || /active_club_id/i.test(error.message);
       return NextResponse.json(
-        { error: missing ? "Falta aplicar scripts/add-club-alta.sql en la base." : error.message },
+        { error: missing ? "Falta aplicar scripts/add-club-alta.sql en la base." : publicFailureMessage(error) },
         { status: missing ? 503 : 500 }
       );
     }
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: publicFailureMessage(error) },
       { status: 500 }
     );
   }

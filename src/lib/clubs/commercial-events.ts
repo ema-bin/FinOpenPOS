@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { publicFailureMessage } from "@/lib/api-error";
 
 export const COMMERCIAL_EVENTS_SCRIPT = "scripts/add-commercial-events.sql";
 
@@ -57,6 +58,9 @@ export async function recordCommercialEvent(
   if (missingCommercialEvents(written.error)) {
     throw new CommercialEventError(`Falta aplicar ${COMMERCIAL_EVENTS_SCRIPT} en la base.`, 503, true);
   }
-  if (written.error) throw new CommercialEventError(written.error.message, 500);
+  if (written.error) {
+    console.error("commercial event:", written.error);
+    throw new CommercialEventError(publicFailureMessage(written.error), 500);
+  }
   if (!written.data) throw new CommercialEventError("No se pudo guardar el evento comercial", 500);
 }
