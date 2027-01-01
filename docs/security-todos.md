@@ -7,13 +7,9 @@ Lista de mejoras de seguridad detectadas en la auditoría de centralización de 
 - [x] **Actualizar Next.js (`14.2.5` -> `14.2.35`)**
   - Actualizado a `14.2.35` (junto con `eslint-config-next`), cerrando CVE-2025-29927 (`x-middleware-subrequest`).
 
-- [ ] **Validar permisos por rol en las políticas RLS de Supabase**
-  - Hoy `roles`, `role_permissions` y `user_roles` existen en la base, pero las políticas `club_isolation` de las tablas operativas solo validan `public.can_access_club(club_id)`.
-  - Un empleado con sesión y conocimientos técnicos podría llamar directo a Supabase con su token y operar sobre tablas de **su propio complejo** fuera de su rol (no llega a otros complejos ni a tablas cerradas como `payment_method_credentials`).
-  - **Enfoque sugerido:**
-    1. Crear una función SQL (ej. `public.has_permission(perm text, access text)`) que lea los claims del JWT (`app_is_system`, `app_permissions`, `app_read_permissions`) o `role_permissions`.
-    2. Separar las policies en `SELECT` vs `INSERT`/`UPDATE`/`DELETE`, empezando por tablas financieras/operativas (`orders`, `products`, `partners`, `payment_methods`, `transactions`, `purchases`, `daily_sales_closures`, `monthly_sales_closures`).
-    3. Revisar en `src/lib/auth/route-permissions.ts` (`API_RULES`) qué roles leen cada tabla para no cortar pantallas existentes (ej. un Cajero lee `products` y `payment_methods` aunque no pueda editarlos).
+- [x] **Validar permisos por rol en las políticas RLS de Supabase**
+  - `scripts/add-role-rls.sql` crea `has_permission` / `has_any_permission` y reemplaza `club_isolation` por políticas de lectura y escritura según el rol.
+  - El mapa vive en `src/lib/auth/table-permissions.ts`. En producción se recorrieron las pantallas de Admin, Admin Canchas y Admin restringido.
 
 - [x] **Confirmar configuración en Supabase y estado real de RLS**
   - Redirect URLs incluye `https://app.padelcentral.com.ar/auth/callback*`. El hook `custom_access_token_hook` está activo. Site URL es `https://padelcentral.com.ar`.
@@ -33,12 +29,13 @@ Lista de mejoras de seguridad detectadas en la auditoría de centralización de 
 
 ## Baja prioridad / Largo plazo
 
-- [ ] **Rate limiting compartido entre instancias**
-  - El rate limiting actual (`src/lib/player-accounts/rate-limit.ts`) vive en memoria por instancia serverless. Si crece el tráfico o aparecen abusos, migrarlo a un store compartido (ej. Upstash/Redis o tabla/RPC en Supabase).
+- [x] **Rate limiting compartido entre instancias**
+  - `scripts/add-shared-rate-limit.sql` crea `rate_limit_buckets` y `take_rate_limit`. Las rutas de jugadores y del portal público cuentan en esa tabla.
+  - Si el script todavía no está aplicado, o la base no responde, cada instancia sigue limitando en memoria.
 
-- [ ] **Evaluar cookies de sesión `HttpOnly`**
-  - Hoy las cookies de Supabase llevan `Secure` (en HTTPS) y `SameSite=Lax`, sin `Domain`, pero no son `HttpOnly` porque el navegador usa el cliente de Supabase directamente (`admin-layout.tsx`, `permissions-provider.tsx`, `admin/platform/page.tsx`).
-  - Requiere mover esas lecturas de sesión al servidor/API.
+- [x] **Cookies de sesión `HttpOnly`**
+  - El login, el middleware y el cliente de servidor escriben las cookies de Supabase con `HttpOnly`, `SameSite=Lax` y `Secure` en HTTPS.
+  - El admin lee la sesión en `/api/admin/session`. El navegador ya no instancia el cliente de Supabase.
 
-- [ ] **Revisar `FUTURE-API-SEPARATION.md`**
-  - Ese documento propone un servidor separado y llamadas cross-origin; ya no coincide con la estrategia elegida (same-origin `/api` en cada app + `api.` para integraciones). Actualizarlo o archivarlo para no confundir a futuro.
+- [x] **Revisar `FUTURE-API-SEPARATION.md`**
+  - Quedó archivado: la arquitectura vigente es same-origin `/api` en cada host, más `api.` para integraciones.

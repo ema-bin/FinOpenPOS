@@ -152,6 +152,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/whatsapp/flows/availability": { POST: PUBLIC },
 
   // Dashboard y reportes financieros
+  "/api/admin/session": { GET: { kind: "authenticated" } },
   "/api/admin/dashboard/sales": { GET: read("sales.operate") },
   "/api/admin/dashboard/courts": { GET: read("courts.operate") },
   "/api/admin/dashboard/tournaments": { GET: read("tournaments.manage") },
@@ -525,6 +526,7 @@ export function restrictWhatsAppPlatform(
   if (pathname === "/api/platform/whatsapp" || pathname.startsWith("/api/platform/whatsapp/")) {
     return "allow";
   }
+  if (pathname === "/api/admin/session") return "allow";
   return resolveApiRequirement(pathname, method)?.kind === "public" ? "allow" : "forbidden";
 }
 

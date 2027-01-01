@@ -6,11 +6,11 @@ export const runtime = "nodejs";
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { previewClubIdFromSession } from "@/lib/public-portal/preview";
-import { allowPublicRequest, publicClientKey } from "@/lib/public-portal/rate-limit";
+import { allowPublicRequestShared, publicClientKey } from "@/lib/public-portal/rate-limit";
 import { loadPublicClubProfile, resolvePublicClub } from "@/lib/public-portal/store";
 
 export async function GET(request: Request, { params }: { params: { slug: string } }) {
-  if (!allowPublicRequest(`club:${publicClientKey(request)}`)) {
+  if (!(await allowPublicRequestShared(`club:${publicClientKey(request)}`))) {
     return NextResponse.json({ error: "Demasiadas consultas. Probá de nuevo en un momento." }, { status: 429 });
   }
 

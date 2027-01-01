@@ -1,16 +1,16 @@
-const hits = new Map<string, { count: number; resetAt: number }>();
+import { takeMemoryRateLimit, takeSharedRateLimit } from "@/lib/rate-limit/shared";
 
-/** Límite simple en memoria por IP. Suficiente para abuso casual; no es un WAF. */
+/** Límite simple en memoria por IP. Suficiente para tests y respaldo local. */
 export function allowPublicRequest(key: string, limit = 60, windowMs = 60_000): boolean {
-  const now = Date.now();
-  const current = hits.get(key);
-  if (!current || current.resetAt <= now) {
-    hits.set(key, { count: 1, resetAt: now + windowMs });
-    return true;
-  }
-  if (current.count >= limit) return false;
-  current.count += 1;
-  return true;
+  return takeMemoryRateLimit(key, limit, windowMs);
+}
+
+export async function allowPublicRequestShared(
+  key: string,
+  limit = 60,
+  windowMs = 60_000
+): Promise<boolean> {
+  return takeSharedRateLimit(key, limit, windowMs);
 }
 
 export function publicClientKey(request: Request): string {

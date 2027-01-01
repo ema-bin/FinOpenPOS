@@ -15,7 +15,7 @@
 ### Documentación
 - ✅ `DEPLOYMENT.md` - Guía completa de despliegue (inglés)
 - ✅ `SETUP-RAPIDO.md` - Guía rápida en español
-- ✅ `FUTURE-API-SEPARATION.md` - Guía para separar API en el futuro
+- ✅ `FUTURE-API-SEPARATION.md` - Archivado: la API vive en el mismo origen de cada host
 - ✅ `README.md` - Actualizado con información de entornos
 - ✅ `CONFIGURACION-COMPLETA.md` - Este archivo
 
@@ -120,7 +120,7 @@ NODE_ENV=production
 
 - **Setup Rápido**: Ver [SETUP-RAPIDO.md](./SETUP-RAPIDO.md)
 - **Despliegue Completo**: Ver [DEPLOYMENT.md](./DEPLOYMENT.md)
-- **Separar API en el futuro**: Ver [FUTURE-API-SEPARATION.md](./FUTURE-API-SEPARATION.md)
+- **Arquitectura de API**: Ver [FUTURE-API-SEPARATION.md](./FUTURE-API-SEPARATION.md)
 
 ## ✅ Checklist de Configuración
 

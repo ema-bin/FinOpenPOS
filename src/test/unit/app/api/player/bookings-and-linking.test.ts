@@ -43,7 +43,7 @@ vi.mock("@/lib/clubs/effective-plan", () => ({ loadEffectivePlan: async () => ({
 vi.mock("@/lib/clubs/plan-limits", () => ({ readOnlyBlock: () => null }));
 vi.mock("@/lib/court-reservations-flag", () => ({ isCourtReservationsEnabledServer: () => true }));
 vi.mock("@/lib/player-accounts/audit", () => ({ recordPlayerBookingAudit: vi.fn() }));
-vi.mock("@/lib/player-accounts/rate-limit", () => ({ takeRateLimit: () => true, clientIp: () => "ip" }));
+vi.mock("@/lib/player-accounts/rate-limit", () => ({ takeRateLimit: async () => true, clientIp: () => "ip" }));
 vi.mock("@/lib/player-accounts/links", () => ({ createSelfServiceRequest: vi.fn() }));
 
 import { POST as book } from "@/app/api/player/clubs/[slug]/bookings/route";

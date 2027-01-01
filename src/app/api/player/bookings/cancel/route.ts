@@ -9,7 +9,7 @@ export async function POST(request: Request) {
   try {
     const session = await requirePlayerSession();
     if (!session.ok) return session.response;
-    if (!takeRateLimit(`cancel:${session.user.id}:${clientIp(request)}`, 10, 60_000)) {
+    if (!(await takeRateLimit(`cancel:${session.user.id}:${clientIp(request)}`, 10, 60_000))) {
       return NextResponse.json({ error: "Demasiados intentos. Probá de nuevo en un rato." }, { status: 429 });
     }
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;

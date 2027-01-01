@@ -21,7 +21,6 @@ import { PlatformInbox } from "@/components/club/PlatformInbox";
 import { PlatformWhatsAppConversations } from "@/components/club/PlatformWhatsAppConversations";
 import { PlatformWhatsAppUsage } from "@/components/club/PlatformWhatsAppUsage";
 import { WhatsAppIntegration } from "@/components/club/WhatsAppIntegration";
-import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { usePermissions } from "@/components/permissions-provider";
 
@@ -85,9 +84,6 @@ async function enterClub(clubId: number | null) {
   });
   const body = await response.json().catch(() => null);
   if (!response.ok) throw new Error(body?.error ?? "No se pudo cambiar de complejo");
-  const supabase = createClient();
-  const { error } = await supabase.auth.refreshSession();
-  if (error) throw new Error(error.message);
   window.location.assign(clubId == null ? "/admin/platform" : "/admin");
 }
 

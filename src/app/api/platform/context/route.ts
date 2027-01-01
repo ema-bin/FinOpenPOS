@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 import { publicFailureMessage } from "@/lib/api-error";
 
 import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { PlatformError, requirePlatformAdmin } from "@/lib/clubs/platform";
 
@@ -36,6 +37,11 @@ export async function POST(request: Request) {
         { error: missing ? "Falta aplicar scripts/add-club-alta.sql en la base." : publicFailureMessage(error) },
         { status: missing ? 503 : 500 }
       );
+    }
+    const supabase = createClient();
+    const { error: refreshError } = await supabase.auth.refreshSession();
+    if (refreshError) {
+      return NextResponse.json({ error: "No se pudo actualizar la sesión." }, { status: 500 });
     }
     return NextResponse.json({ activeClubId: clubId });
   } catch (error) {
