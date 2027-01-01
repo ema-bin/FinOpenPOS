@@ -20,6 +20,7 @@ export async function GET() {
   return NextResponse.json({
     enabled: true,
     authenticated: true,
+    userId: user.id,
     account: account ? toProfileDto(account) : { firstName: null, lastName: null, email: user.email ?? null, avatarUrl: null },
   });
 }

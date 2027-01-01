@@ -110,7 +110,14 @@ export function PlayerAccountNav() {
             className="flex min-h-11 w-full items-center rounded-xl px-3 text-left text-sm hover:bg-white/10"
             onClick={async () => {
               try {
-                await fetch("/api/player/auth/logout", { method: "POST" });
+                const { getLocalPushSubscription } = await import("@/lib/push/browser");
+                const local = await getLocalPushSubscription();
+                await fetch("/api/player/auth/logout", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ endpoint: local?.endpoint ?? null }),
+                });
+                await local?.unsubscribe().catch(() => undefined);
               } catch {
                 // Sin conexión el logout remoto puede fallar: se limpia igual.
               }

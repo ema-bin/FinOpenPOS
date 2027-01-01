@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { PublicShell } from "@/components/public-portal/PublicShell";
 import { ClubSummaryBlocks } from "@/components/player-accounts/ClubSummaryBlocks";
+import { PushSettings } from "@/components/pwa/PushSettings";
 import type { PlayerClubSummary } from "@/lib/player-accounts/club-summary-core";
 
 type Account = {
@@ -100,6 +101,8 @@ export default function PlayerProfilePage() {
             </article>
           ))}
         </section>
+
+        <PushSettings />
 
         {account ? (
           <form onSubmit={save} className="space-y-3 rounded-3xl border border-white/10 bg-[#111827] p-4">

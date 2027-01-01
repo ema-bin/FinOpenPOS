@@ -40,6 +40,8 @@ test.describe("manifest y service worker", () => {
     const body = await response.text();
     expect(body).toContain("SKIP_WAITING");
     expect(body).toContain("/offline.html");
+    expect(body).toContain('addEventListener("push"');
+    expect(body).toContain('addEventListener("notificationclick"');
   });
 
   test("los íconos existen", async ({ request }) => {
@@ -68,6 +70,12 @@ test.describe("alcance solo jugador", () => {
     const response = await request.get("/login", { timeout: 180_000 });
     const html = await response.text();
     expect(html).not.toContain('rel="manifest"');
+  });
+
+  test("sin sesión no aparece la invitación de notificaciones", async ({ page }) => {
+    await page.goto("/jugar", { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(2500);
+    await expect(page.getByRole("dialog", { name: "Activar notificaciones" })).toHaveCount(0);
   });
 
   test("el service worker controla la página y no cachea API ni admin", async ({ page }) => {

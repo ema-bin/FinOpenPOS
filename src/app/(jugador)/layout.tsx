@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
+import { PushOnboarding } from "@/components/pwa/PushOnboarding";
 import { PwaRegistration } from "@/components/pwa/PwaRegistration";
 
 /**
@@ -35,6 +36,7 @@ export default function PlayerLayout({ children }: { children: ReactNode }) {
       {children}
       <PwaRegistration />
       <InstallPrompt />
+      <PushOnboarding />
     </>
   );
 }

@@ -49,6 +49,74 @@ self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
+function safeNotificationPath(value) {
+  if (typeof value !== "string") return "/jugar";
+  const raw = value.trim();
+  if (raw.indexOf("/") !== 0 || raw.indexOf("//") === 0 || raw.indexOf("\\\\") !== -1 || raw.indexOf("://") !== -1) {
+    return "/jugar";
+  }
+  const path = raw.split("?")[0] || raw;
+  return isPlayerPath(path) ? raw : "/jugar";
+}
+
+function parsePushPayload(event) {
+  const fallback = {
+    title: "PadelCentral",
+    body: "Tenés una novedad en PadelCentral.",
+    url: "/jugar",
+    tag: "pc-default",
+  };
+  if (!event.data) return fallback;
+  try {
+    const data = event.data.json();
+    if (!data || typeof data !== "object") return fallback;
+    return {
+      title: typeof data.title === "string" && data.title.trim() ? data.title.trim().slice(0, 80) : fallback.title,
+      body: typeof data.body === "string" && data.body.trim() ? data.body.trim().slice(0, 180) : fallback.body,
+      url: safeNotificationPath(data.url),
+      tag: typeof data.tag === "string" && data.tag.trim() ? data.tag.trim().slice(0, 64) : fallback.tag,
+    };
+  } catch (error) {
+    return fallback;
+  }
+}
+
+self.addEventListener("push", (event) => {
+  const payload = parsePushPayload(event);
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/meta/icon-192.png",
+      badge: "/meta/icon-192.png",
+      tag: payload.tag,
+      renotify: true,
+      data: { url: payload.url },
+    }).catch(() => undefined)
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = safeNotificationPath(event.notification.data && event.notification.data.url);
+  const absolute = new URL(target, self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      for (const client of windows) {
+        if (client.url.indexOf(self.location.origin) === 0 && "focus" in client) {
+          if ("navigate" in client) client.navigate(absolute);
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(absolute);
+      return undefined;
+    }).catch(() => undefined)
+  );
+});
+
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(Promise.resolve());
+});
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
