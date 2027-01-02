@@ -1,4 +1,4 @@
-import { buildPushPayload, TEST_PUSH_PAYLOAD, type PushPayload } from "./payload";
+import { buildPushPayload, type PushPayload } from "./payload";
 import { pushLog } from "./log";
 import {
   listActivePushSubscriptions,
@@ -138,18 +138,4 @@ async function deliverToSubscription(
   }).catch(() => undefined);
 
   return result;
-}
-
-export async function sendTestNotification(userId: string, subscriptionId: string): Promise<NotificationSendResult> {
-  return sendNotification({
-    recipientUserId: userId,
-    subscriptionId,
-    type: TEST_PUSH_PAYLOAD.type,
-    title: TEST_PUSH_PAYLOAD.title,
-    body: TEST_PUSH_PAYLOAD.body,
-    url: TEST_PUSH_PAYLOAD.url,
-    tag: TEST_PUSH_PAYLOAD.tag,
-    ttlSeconds: 3600,
-    urgency: "high",
-  });
 }

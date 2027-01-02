@@ -216,6 +216,44 @@ export async function subscriptionRegisteredForUser(userId: string, endpoint: st
   return Boolean(row && row.player_account_id === userId && row.status === "ACTIVE");
 }
 
+export type PlayerNotificationItem = {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  url: string;
+  createdAt: string;
+};
+
+/** Avisos aceptados de la cuenta, uno por notificación aunque haya varios dispositivos. */
+export async function listOwnAcceptedNotifications(userId: string, limit = 30): Promise<
+  Array<{ notificationId: string; type: string; createdAt: string }>
+> {
+  const service = createServiceClient();
+  const { data, error } = await service
+    .from("player_push_deliveries")
+    .select("notification_id, notification_type, created_at")
+    .eq("player_account_id", userId)
+    .eq("status", "ACCEPTED")
+    .order("created_at", { ascending: false })
+    .limit(80);
+  if (error) throw error;
+  const seen = new Set<string>();
+  const items: Array<{ notificationId: string; type: string; createdAt: string }> = [];
+  for (const row of data ?? []) {
+    const notificationId = typeof row.notification_id === "string" ? row.notification_id.trim() : "";
+    if (!notificationId || seen.has(notificationId)) continue;
+    seen.add(notificationId);
+    items.push({
+      notificationId,
+      type: String(row.notification_type ?? ""),
+      createdAt: String(row.created_at ?? ""),
+    });
+    if (items.length >= limit) break;
+  }
+  return items;
+}
+
 /** Un recordatorio ya intentado no se reenvía, aunque el cron vuelva a correr. */
 export async function hasPushNotificationDelivery(userId: string, notificationId: string): Promise<boolean> {
   const service = createServiceClient();

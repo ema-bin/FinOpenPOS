@@ -76,14 +76,6 @@ export function serializePushPayload(payload: PushPayload): string {
   return json;
 }
 
-export const TEST_PUSH_PAYLOAD: Omit<PushPayload, "id"> = {
-  type: "test",
-  title: "PadelCentral",
-  body: "¡Listo! Las notificaciones están funcionando correctamente.",
-  url: "/perfil",
-  tag: "pc-test",
-};
-
 function cryptoRandomId(): string {
   return `n-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }

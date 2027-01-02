@@ -430,7 +430,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/player/push/subscriptions/[id]": { DELETE: { kind: "authenticated" } },
   "/api/player/push/unsubscribe": { POST: { kind: "authenticated" } },
   "/api/player/push/status": { POST: { kind: "authenticated" } },
-  "/api/player/push/test": { POST: { kind: "authenticated" } },
+  "/api/player/notifications": { GET: { kind: "authenticated" } },
   "/api/player/clubs": { GET: { kind: "authenticated" } },
   "/api/player/club-summaries": { GET: { kind: "authenticated" } },
   "/api/player/clubs/[slug]/status": { GET: PUBLIC },

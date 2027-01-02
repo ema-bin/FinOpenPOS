@@ -92,6 +92,7 @@ describe("clasificación de rutas", () => {
     ["/auth/confirm", "admin"],
     ["/jugar", "player"],
     ["/mis-turnos", "player"],
+    ["/notificaciones", "player"],
     ["/vincular/qr/abc", "player"],
     ["/mi-club/turnos", "player"],
     ["/auth/callback", "shared"],
@@ -244,6 +245,7 @@ describe("el dominio no reemplaza la autorización", () => {
 
   it("las cuentas de jugador siguen pidiendo ingreso", async () => {
     expect(location(await run(PLAYER, "/perfil"))).toBe(`https://${PLAYER}/ingresar?next=%2Fperfil`);
+    expect(location(await run(PLAYER, "/notificaciones"))).toBe(`https://${PLAYER}/ingresar?next=%2Fnotificaciones`);
   });
 
   it("los POST a páginas de otra aplicación también pasan por la autorización", async () => {
@@ -265,7 +267,7 @@ describe("localhost y previews", () => {
 describe("loops de redirección", () => {
   const paths = [
     "/", "/home", "/privacidad", "/admin", "/admin/users", "/login", "/sin-acceso", "/error", "/auth/confirm",
-    "/jugar", "/ingresar", "/perfil", "/mis-turnos", "/vincular/x", "/mi-club", "/mi-club/turnos",
+    "/jugar", "/ingresar", "/perfil", "/mis-turnos", "/notificaciones", "/vincular/x", "/mi-club", "/mi-club/turnos",
     "/mi-club?preview=1", "/tv/x", "/dashboard", "/a/b/c", "/api/orders",
   ];
 

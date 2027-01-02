@@ -100,27 +100,6 @@ export function PushSettings() {
     }
   };
 
-  const sendTest = async () => {
-    setBusy(true);
-    setMessage("");
-    try {
-      const local = await getLocalPushSubscription();
-      if (!local) throw new Error("Este dispositivo no tiene una suscripción activa.");
-      const response = await fetch("/api/player/push/test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ endpoint: local.endpoint }),
-      });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error || "No pudimos enviar la prueba.");
-      setMessage(body.message || "El servicio aceptó el envío. Si no ves la notificación, revisá el dispositivo.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "No pudimos enviar la prueba.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const copy: Record<UiState, { title: string; detail: string }> = {
     loading: { title: "Notificaciones", detail: "Revisando este dispositivo..." },
     activated: { title: "Notificaciones activadas", detail: "Este dispositivo puede recibir avisos de PadelCentral." },
@@ -151,24 +130,14 @@ export function PushSettings() {
 
       <div className="flex flex-wrap gap-2">
         {state === "activated" ? (
-          <>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={sendTest}
-              className="min-h-11 rounded-xl bg-lime-400 px-4 text-sm font-semibold text-slate-950 disabled:opacity-60"
-            >
-              Enviar prueba
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={disable}
-              className="min-h-11 rounded-xl border border-white/10 px-4 text-sm text-slate-200 disabled:opacity-60"
-            >
-              Desactivar
-            </button>
-          </>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={disable}
+            className="min-h-11 rounded-xl border border-white/10 px-4 text-sm text-slate-200 disabled:opacity-60"
+          >
+            Desactivar
+          </button>
         ) : null}
         {state === "disabled" || state === "pending" || state === "sync-error" ? (
           <button

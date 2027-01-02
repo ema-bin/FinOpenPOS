@@ -36,6 +36,7 @@ export const RESERVED_PUBLIC_SLUGS = new Set([
   "mis-solicitudes",
   "vincular",
   "mis-turnos",
+  "notificaciones",
 ]);
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

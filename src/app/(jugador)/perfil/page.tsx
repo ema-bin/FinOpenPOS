@@ -4,7 +4,6 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { PublicShell } from "@/components/public-portal/PublicShell";
 import { ClubSummaryBlocks } from "@/components/player-accounts/ClubSummaryBlocks";
-import { PushSettings } from "@/components/pwa/PushSettings";
 import type { PlayerClubSummary } from "@/lib/player-accounts/club-summary-core";
 
 type Account = {
@@ -102,7 +101,13 @@ export default function PlayerProfilePage() {
           ))}
         </section>
 
-        <PushSettings />
+        <Link
+          href="/notificaciones"
+          className="block rounded-3xl border border-white/10 bg-[#111827] p-4 hover:bg-white/5"
+        >
+          <h2 className="text-lg font-semibold">Notificaciones</h2>
+          <p className="mt-1 text-sm text-slate-300">Activá los avisos de este dispositivo y mirá los recientes.</p>
+        </Link>
 
         {account ? (
           <form onSubmit={save} className="space-y-3 rounded-3xl border border-white/10 bg-[#111827] p-4">

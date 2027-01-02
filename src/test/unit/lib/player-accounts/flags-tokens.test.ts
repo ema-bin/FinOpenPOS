@@ -105,6 +105,7 @@ describe("tokens y redirects", () => {
     expect(safePlayerReturnPath("/pcp")).toBe("/pcp");
     expect(safePlayerReturnPath("/perfil")).toBe("/perfil");
     expect(safePlayerReturnPath("/mis-turnos")).toBe("/mis-turnos");
+    expect(safePlayerReturnPath("/notificaciones")).toBe("/notificaciones");
   });
 
   it("traduce los códigos de reserva online", () => {

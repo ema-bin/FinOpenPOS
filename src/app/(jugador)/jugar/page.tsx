@@ -207,6 +207,9 @@ export default function PlayPortalPage() {
                   <Link href="/perfil" className="inline-flex min-h-8 items-center text-lime-200">
                     Mi perfil
                   </Link>
+                  <Link href="/notificaciones" className="inline-flex min-h-8 items-center text-lime-200">
+                    Notificaciones
+                  </Link>
                 </>
               ) : null}
               <button
