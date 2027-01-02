@@ -5,6 +5,7 @@ import { createRepositories } from "@/lib/repository-factory";
 import { reservationsClosed } from "@/lib/court-reservation-http";
 import { ReservationError } from "@/lib/court-reservation-rpc";
 import { assertRequestModule } from "@/lib/clubs/modules";
+import { loadBookingSlot, notifyCancelledSnapshot, notifyPlayerChanged } from "@/lib/push/booking-events";
 
 function httpError(error: unknown, fallback: string) {
   if (error instanceof ReservationError) {
@@ -34,7 +35,9 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       return NextResponse.json({ error: "Elegí un jugador" }, { status: 400 });
     }
     const repos = await createRepositories();
+    const previous = await loadBookingSlot(slotId);
     await repos.courtReservations.setPlayer(slotId, playerId);
+    await notifyPlayerChanged(slotId, previous);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return httpError(error, "No se pudo cambiar el jugador");
@@ -52,7 +55,9 @@ export async function DELETE(_request: Request, { params }: { params: { id: stri
       return NextResponse.json({ error: "No se encontró el turno" }, { status: 400 });
     }
     const repos = await createRepositories();
+    const previous = await loadBookingSlot(slotId);
     await repos.courtReservations.cancel(slotId);
+    await notifyCancelledSnapshot(previous);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return httpError(error, "No se pudo cancelar la reserva");

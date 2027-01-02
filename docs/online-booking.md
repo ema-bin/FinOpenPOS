@@ -13,7 +13,7 @@ Segunda etapa: un jugador con cuenta y ficha vinculada puede reservar un turno l
 - Si la cancelación online está activa, el jugador puede cancelar desde `/mis-turnos` cualquier turno suyo (web, WhatsApp, cargado por el club o fijo), con 24 hs de anticipación. En un turno fijo se libera solo ese día.
 - Mantiene la solicitud por WhatsApp como alternativa.
 
-Cada reserva y cancelación del jugador queda en `player_account_audit`, con fecha, hora, cancha, complejo y canal. El registro de la agenda sigue en `court_reservation_events`. El admin del complejo ve esas acciones, junto con el resto de la bitácora, en Jugadores cuando las cuentas están activas.
+Cada reserva y cancelación del jugador queda en `player_account_audit`, con fecha, hora, cancha, complejo y canal. El registro de la agenda sigue en `court_reservation_events`. El admin del complejo ve esas acciones, junto con el resto de la bitácora, en Jugadores cuando las cuentas están activas. Si el jugador activó notificaciones, también recibe el aviso de reserva, cancelación y el recordatorio cercano al horario.
 
 ## Flags
 

@@ -45,6 +45,10 @@ vi.mock("@/lib/court-reservations-flag", () => ({ isCourtReservationsEnabledServ
 vi.mock("@/lib/player-accounts/audit", () => ({ recordPlayerBookingAudit: vi.fn() }));
 vi.mock("@/lib/player-accounts/rate-limit", () => ({ takeRateLimit: async () => true, clientIp: () => "ip" }));
 vi.mock("@/lib/player-accounts/links", () => ({ createSelfServiceRequest: vi.fn() }));
+vi.mock("@/lib/push/booking-events", () => ({
+  notifyBookingReserved: vi.fn(),
+  notifyBookingCancelled: vi.fn(),
+}));
 
 import { POST as book } from "@/app/api/player/clubs/[slug]/bookings/route";
 import { POST as cancel } from "@/app/api/player/bookings/cancel/route";

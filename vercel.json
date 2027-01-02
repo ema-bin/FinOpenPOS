@@ -22,6 +22,11 @@
       "schedule": "0 9 * * *",
       "path": "/api/cron/daily-sales-closure",
       "requestMethod": "GET"
+    },
+    "booking-reminders": {
+      "schedule": "0 * * * *",
+      "path": "/api/cron/booking-reminders",
+      "requestMethod": "GET"
     }
   }
 }

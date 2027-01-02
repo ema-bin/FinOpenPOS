@@ -8,6 +8,7 @@ import {
   reservationsClosed,
 } from "@/lib/court-reservation-http";
 import { assertRequestModule } from "@/lib/clubs/modules";
+import { loadFixedBookingNotice, notifyFixedBookingCancelled } from "@/lib/push/booking-events";
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   const moduleDenied = await assertRequestModule();
@@ -40,7 +41,9 @@ export async function DELETE(_request: Request, { params }: { params: { id: stri
       return NextResponse.json({ error: "No se encontró el turno fijo" }, { status: 400 });
     }
     const repos = await createRepositories();
+    const previous = await loadFixedBookingNotice(id);
     await repos.courtReservations.deactivateFixedBooking(id);
+    await notifyFixedBookingCancelled(previous ? { id, ...previous } : null);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return reservationHttpError(error, "No se pudo desactivar el turno fijo");

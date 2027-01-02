@@ -146,6 +146,7 @@ export const API_RULES: Readonly<Record<string, Partial<Record<HttpMethod, Route
   "/api/cron/settlement-report": { GET: PUBLIC },
   "/api/cron/settlement-import": { GET: PUBLIC },
   "/api/cron/daily-sales-closure": { GET: PUBLIC },
+  "/api/cron/booking-reminders": { GET: PUBLIC },
 
   // WhatsApp Cloud API (Meta firma el POST; GET usa verify token)
   "/api/webhooks/whatsapp": { GET: PUBLIC, POST: PUBLIC },

@@ -8,6 +8,7 @@ import { blocksForCourtSlot, classesTouchingSlot } from "@/lib/class-occupancy";
 import { isIsoDate } from "@/lib/class-time";
 import { assertRequestModule } from "@/lib/clubs/modules";
 import { assertClubCanCreate, planLimitResponse } from "@/lib/clubs/plan-limits";
+import { notifyReservedSlot } from "@/lib/push/booking-events";
 
 function httpError(error: unknown, fallback: string) {
   const limited = planLimitResponse(error);
@@ -72,6 +73,7 @@ export async function POST(request: Request) {
     }
     const repos = await createRepositories();
     await repos.courtReservations.reserve(slotId, playerId);
+    await notifyReservedSlot(slotId);
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (error) {
     return httpError(error, "No se pudo reservar");
