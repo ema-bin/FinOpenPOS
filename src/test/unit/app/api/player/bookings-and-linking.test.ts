@@ -61,6 +61,13 @@ const post = (body: unknown) => new Request("http://localhost/api", { method: "P
 const SPOOFED = { userId: "otro", playerId: 99, firstName: "Otra", lastName: "Persona", phoneVerified: true };
 const BOOKING = { slotId: 5, startTime: "20:00", endTime: "21:30", confirmationKey: "clave-123", ...SPOOFED };
 
+function isoDateInTimeZone(timeZone: string, addDays = 0) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+  const [year, month, day] = today.split("-").map(Number);
+  const date = new Date(Date.UTC(year, (month || 1) - 1, (day || 1) + addDays));
+  return date.toISOString().slice(0, 10);
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   db.user = { id: "jugador", user_metadata: { given_name: "Ana", family_name: "Pérez" } };
@@ -99,6 +106,39 @@ describe("reservas del jugador", () => {
   it("datos incompletos son 400", async () => {
     expect((await book(post({ slotId: "x" }), { params: { slug: "uno" } })).status).toBe(400);
     expect((await cancel(post({ slotId: 5 }))).status).toBe(400);
+  });
+
+  it("libera solo el día generado del turno fijo de esta semana o la siguiente", async () => {
+    db.tables.court_slots = [
+      {
+        id: 5,
+        club_id: 1,
+        reservation_source: "fixed",
+        slot_date: isoDateInTimeZone("America/Argentina/Buenos_Aires", 2),
+      },
+    ];
+    db.tables.clubs = [{ id: 1, timezone: "America/Argentina/Buenos_Aires", module_reservations: true }];
+    const response = await cancel(post({ ...BOOKING, clubId: 1 }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      message: "Se liberó este día. El turno fijo sigue para las demás semanas.",
+    });
+    expect(rpc).toHaveBeenCalledWith("player_cancel_court_reservation", expect.objectContaining({ p_slot_id: 5 }));
+  });
+
+  it("no cancela un día de turno fijo fuera de esta semana o la siguiente", async () => {
+    db.tables.court_slots = [
+      {
+        id: 5,
+        club_id: 1,
+        reservation_source: "fixed",
+        slot_date: isoDateInTimeZone("America/Argentina/Buenos_Aires", 21),
+      },
+    ];
+    db.tables.clubs = [{ id: 1, timezone: "America/Argentina/Buenos_Aires", module_reservations: true }];
+    const response = await cancel(post({ ...BOOKING, clubId: 1 }));
+    expect(response.status).toBe(409);
+    expect(rpc).not.toHaveBeenCalled();
   });
 });
 

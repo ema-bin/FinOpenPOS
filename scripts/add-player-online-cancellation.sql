@@ -1,8 +1,9 @@
 -- Cancelación online de jugadores y bitácora de reservas.
 -- Correr después de add-player-online-booking.sql.
 -- Se puede correr más de una vez.
--- El jugador cancela cualquier turno suyo (web, WhatsApp, cargado por el club o fijo).
--- En un turno fijo se libera solo ese día.
+-- El jugador cancela cualquier turno suyo (web, WhatsApp o cargado por el club).
+-- En un turno fijo puede liberar solo el día ya generado de la semana actual o la siguiente.
+-- La regla semanal del fijo no se cancela desde la app.
 -- Aditivo: no borra reservas, turnos ni jugadores.
 -- La cancelación online queda apagada hasta activarla por complejo.
 
@@ -49,6 +50,8 @@ DECLARE
   v_tz text;
   v_start timestamptz;
   v_court_name text;
+  v_today date;
+  v_monday date;
 BEGIN
   IF p_confirmation_key IS NULL OR length(btrim(p_confirmation_key)) < 8 THEN
     RAISE EXCEPTION 'RESERVATION:La confirmación no es válida';
@@ -89,7 +92,8 @@ BEGIN
   END IF;
   IF v_slot.reservation_status <> 'reserved'
      OR v_slot.reserved_player_id IS DISTINCT FROM p_player_id
-     OR v_slot.reservation_source IS DISTINCT FROM 'manual' THEN
+     OR v_slot.reservation_source IS NULL
+     OR v_slot.reservation_source NOT IN ('manual', 'fixed') THEN
     RAISE EXCEPTION 'RESERVATION:NOT_ALLOWED';
   END IF;
   IF reservation_slot_has_record(v_slot) THEN
@@ -97,6 +101,13 @@ BEGIN
   END IF;
 
   SELECT timezone INTO v_tz FROM clubs WHERE id = p_club_id;
+  IF v_slot.reservation_source = 'fixed' THEN
+    v_today := (now() AT TIME ZONE COALESCE(v_tz, 'America/Argentina/Buenos_Aires'))::date;
+    v_monday := v_today - ((EXTRACT(DOW FROM v_today)::int + 6) % 7);
+    IF v_slot.slot_date < v_monday OR v_slot.slot_date > v_monday + 13 THEN
+      RAISE EXCEPTION 'RESERVATION:NOT_ALLOWED';
+    END IF;
+  END IF;
   v_start := (v_slot.slot_date + v_slot.start_time) AT TIME ZONE COALESCE(v_tz, 'America/Argentina/Buenos_Aires');
   IF v_start <= now() THEN
     RAISE EXCEPTION 'RESERVATION:STARTED';

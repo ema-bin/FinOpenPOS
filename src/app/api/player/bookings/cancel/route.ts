@@ -28,7 +28,9 @@ export async function POST(request: Request) {
     return NextResponse.json({
       ok: true,
       duplicate: Boolean(result.duplicate),
-      message: "Tu turno quedó cancelado.",
+      message: result.releasedFixedDay
+        ? "Se liberó este día. El turno fijo sigue para las demás semanas."
+        : "Tu turno quedó cancelado.",
     });
   } catch (error) {
     return playerApiError(error);

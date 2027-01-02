@@ -52,6 +52,14 @@ export function weekDatesFromMonday(monday: string): string[] {
   return Array.from({ length: 7 }, (_, index) => addDaysIso(monday, index));
 }
 
+/** Semana actual y la siguiente, de lunes a domingo. Es la ventana que el club genera en la agenda. */
+export function isInCurrentOrNextReservationWeek(slotDate: string, today: string): boolean {
+  if (!isIsoDate(slotDate) || !isIsoDate(today)) return false;
+  const start = mondayOfWeek(today);
+  const end = addDaysIso(start, 13);
+  return slotDate >= start && slotDate <= end;
+}
+
 /** 1 = lunes … 5 = viernes (mismo criterio que weekdayOf / PostgreSQL DOW). */
 export const FIXED_BOOKING_WEEKDAYS = [1, 2, 3, 4, 5] as const;
 
