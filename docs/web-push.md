@@ -13,7 +13,7 @@ Notificaciones push con estándares abiertos (Push API, Notifications API, Servi
 ## Arquitectura implementada
 
 ```text
-Evento de negocio (futuro)
+Evento de negocio (reserva, cancelación, recordatorio)
         |
         v
 sendNotification()
@@ -22,7 +22,7 @@ sendNotification()
         +-- WhatsApp / in-app / email (reservados, sin implementar)
 ```
 
-El envío ocurre dentro de la request. No hay cola, cron ni worker extra: encaja con Vercel serverless.
+La confirmación y la cancelación se envían dentro de la request. El recordatorio corre cada hora en `/api/cron/booking-reminders`. WhatsApp no se modifica.
 
 ## Datos
 
@@ -124,9 +124,22 @@ Pendiente de dispositivo real: permiso nativo, recepción con la app cerrada, iP
 - iOS exige PWA en pantalla de inicio.
 - El sistema operativo puede retrasar o agrupar avisos.
 - Un envío aceptado no garantiza visualización.
-- Esta etapa no dispara avisos de reservas, torneos ni complejos.
+- Los avisos de torneos y de complejos todavía no se disparan.
 - No hay fallback automático a WhatsApp.
-- La idempotencia de envío en memoria no se comparte entre instancias serverless; alcanza para la prueba, no para campañas.
+- La idempotencia de envío en memoria no se comparte entre instancias serverless. Los recordatorios de turnos sí quedan registrados en `player_push_deliveries` para no reenviarse.
+
+## Avisos de turnos
+
+Si el jugador tiene cuenta vinculada y notificaciones activas, PadelCentral avisa:
+
+- Turno reservado (web, WhatsApp o carga del club).
+- Turno cancelado, incluido un día de un turno fijo.
+- Alta o baja de un turno fijo.
+- Recordatorio cuando faltan entre 45 y 150 minutos para el turno.
+
+El toque abre `/mis-turnos`. El texto no incluye saldos ni teléfonos. WhatsApp no cambia: si el jugador reservó por ahí, sigue recibiendo el mensaje de siempre y, si activó push, también el aviso.
+
+El recordatorio corre cada hora en `/api/cron/booking-reminders` (mismo `CRON_SECRET` que el resto de los crons). Sin claves VAPID no envía nada. Un fallo de push no deshace la reserva ni la cancelación.
 
 ## Costos
 

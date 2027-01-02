@@ -8,6 +8,7 @@ import { onlineBookingEnabled, onlineCancellationEnabled } from "./flags";
 import { PlayerAccountError } from "./types";
 import { bookingPublicMessage } from "./booking-messages";
 import { recordPlayerBookingAudit } from "./audit";
+import { notifyBookingCancelled, notifyBookingReserved } from "@/lib/push/booking-events";
 
 export { bookingPublicMessage };
 
@@ -134,6 +135,7 @@ export async function confirmPlayerBooking(input: {
   });
   if (error) rpcFailure(error, "player_confirm_court_reservation", "No pudimos reservar el turno.");
   const result = data as BookingRpcResult;
+  const reservedCourtName = await courtName(result.court_id);
   await recordPlayerBookingAudit({
     userId: input.userId,
     clubId: club.clubId,
@@ -144,8 +146,18 @@ export async function confirmPlayerBooking(input: {
     startTime: String(result.start_time ?? input.startTime),
     endTime: String(result.end_time ?? input.endTime),
     courtId: result.court_id == null ? null : Number(result.court_id),
-    courtName: await courtName(result.court_id),
+    courtName: reservedCourtName,
     channel: "web",
+    duplicate: Boolean(result.duplicate),
+  });
+  await notifyBookingReserved({
+    userId: input.userId,
+    clubId: club.clubId,
+    playerId: player.playerId,
+    slotId: Number(result.slot_id),
+    date: String(result.slot_date ?? ""),
+    startTime: String(result.start_time ?? input.startTime),
+    courtName: reservedCourtName,
     duplicate: Boolean(result.duplicate),
   });
   return result;
@@ -202,6 +214,16 @@ export async function cancelPlayerBooking(input: {
     courtId: result.court_id == null ? null : Number(result.court_id),
     courtName: result.court_name ?? (await courtName(result.court_id)),
     channel: "web",
+    duplicate: Boolean(result.duplicate),
+  });
+  await notifyBookingCancelled({
+    userId: input.userId,
+    clubId: club.clubId,
+    playerId: player.playerId,
+    slotId: Number(result.slot_id),
+    date: String(result.slot_date ?? ""),
+    startTime: String(result.start_time ?? ""),
+    courtName: result.court_name ?? (await courtName(result.court_id)),
     duplicate: Boolean(result.duplicate),
   });
   return result;

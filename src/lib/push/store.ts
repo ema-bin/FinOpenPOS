@@ -215,3 +215,16 @@ export async function subscriptionRegisteredForUser(userId: string, endpoint: st
   const row = await findPushSubscriptionByEndpoint(endpoint);
   return Boolean(row && row.player_account_id === userId && row.status === "ACTIVE");
 }
+
+/** Un recordatorio ya intentado no se reenvía, aunque el cron vuelva a correr. */
+export async function hasPushNotificationDelivery(userId: string, notificationId: string): Promise<boolean> {
+  const service = createServiceClient();
+  const { data, error } = await service
+    .from("player_push_deliveries")
+    .select("id")
+    .eq("player_account_id", userId)
+    .eq("notification_id", notificationId)
+    .limit(1);
+  if (error) throw error;
+  return Boolean(data?.length);
+}

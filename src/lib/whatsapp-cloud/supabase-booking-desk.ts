@@ -14,6 +14,7 @@ import { listTournamentOccupancy } from "@/lib/tournament-court-occupancy";
 import { phoneMatchKey } from "@/lib/whatsapp-cloud/phone";
 import { recordPlayerBookingAudit } from "@/lib/player-accounts/audit";
 import { linkedAccountForPlayer } from "@/lib/player-accounts/booking";
+import { notifyBookingCancelled, notifyBookingReserved } from "@/lib/push/booking-events";
 import type {
   BookingDesk,
   CancelBookingResult,
@@ -434,6 +435,14 @@ export function createSupabaseBookingDesk(service: SupabaseClient): BookingDesk 
         channel: "whatsapp",
         duplicate: Boolean(row.duplicate),
       });
+      await notifyBookingReserved({
+        clubId: input.clubId,
+        playerId,
+        slotId: Number(row.slot_id),
+        date: String(row.slot_date ?? ""),
+        startTime: String(row.start_time ?? input.expectedStart),
+        duplicate: Boolean(row.duplicate),
+      });
       return {
         ok: true,
         duplicate: Boolean(row.duplicate),
@@ -480,6 +489,14 @@ export function createSupabaseBookingDesk(service: SupabaseClient): BookingDesk 
         courtId: slot?.court_id == null ? null : Number(slot.court_id),
         courtName: court?.name ? String(court.name) : null,
         channel: "whatsapp",
+      });
+      await notifyBookingCancelled({
+        clubId: input.clubId,
+        playerId: input.playerId,
+        slotId: input.slotId,
+        date: String(slot?.slot_date ?? ""),
+        startTime: String(slot?.start_time ?? ""),
+        courtName: court?.name ? String(court.name) : null,
       });
       return { ok: true, duplicate: false };
     },

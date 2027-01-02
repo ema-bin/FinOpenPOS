@@ -5,6 +5,7 @@ import { loadActorClubSchedule } from "@/lib/clubs/load-club";
 import { readFixedBooking, reservationHttpError, reservationsClosed } from "@/lib/court-reservation-http";
 import { assertRequestModule } from "@/lib/clubs/modules";
 import { assertClubCanCreate } from "@/lib/clubs/plan-limits";
+import { notifyFixedBookingCreated } from "@/lib/push/booking-events";
 
 export async function GET() {
   const moduleDenied = await assertRequestModule();
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
     if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
     const repos = await createRepositories();
     const id = await repos.courtReservations.saveFixedBooking(parsed);
+    await notifyFixedBookingCreated(id);
     return NextResponse.json({ id }, { status: 201 });
   } catch (error) {
     return reservationHttpError(error, "No se pudo guardar el turno fijo");

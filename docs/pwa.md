@@ -55,4 +55,4 @@ La PWA existente ahora también recibe notificaciones. El diseño, las claves VA
 ## Pasos siguientes sugeridos
 
 1. Validar Web Push en iPhone y Android reales con el checklist de `docs/web-push.md`.
-2. Recién después, conectar eventos de reservas y torneos al servicio central de notificaciones.
+2. Los avisos de turnos (reserva, cancelación y recordatorio) ya salen por ese servicio. Quedan pendientes los de torneos.
