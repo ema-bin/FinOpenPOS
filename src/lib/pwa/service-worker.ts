@@ -12,8 +12,8 @@ export function buildServiceWorker(version: string): string {
 const VERSION = ${JSON.stringify(version)};
 const STATIC_CACHE = "pwa-static-" + VERSION;
 const CORE = ["/offline.html", "/meta/icon-192.png", "/meta/apple-touch-icon.png"];
-const PLAYER_PREFIXES = ["/jugar", "/ingresar", "/perfil", "/mis-turnos", "/mis-complejos", "/vincular"];
-const RESERVED = ["admin","api","auth","login","home","producto","privacidad","sin-acceso","tv","error","dashboard","registro","configuracion","club","clubs","turnos","informacion","torneos","ranking","clases","packs","streaming","profesores","reservas","eventos","ingresar","perfil","mis-complejos","mis-solicitudes","vincular","mis-turnos","jugar","sitemap.xml","robots.txt","favicon.ico","sw.js","manifest.webmanifest","offline.html"];
+const PLAYER_PREFIXES = ["/jugar", "/ingresar", "/perfil", "/mis-turnos", "/mis-complejos", "/notificaciones", "/vincular"];
+const RESERVED = ["admin","api","auth","login","home","producto","privacidad","sin-acceso","tv","error","dashboard","registro","configuracion","club","clubs","turnos","informacion","torneos","ranking","clases","packs","streaming","profesores","reservas","eventos","ingresar","perfil","mis-complejos","mis-solicitudes","vincular","mis-turnos","notificaciones","jugar","sitemap.xml","robots.txt","favicon.ico","sw.js","manifest.webmanifest","offline.html"];
 
 function isPlayerPath(pathname) {
   for (const prefix of PLAYER_PREFIXES) {

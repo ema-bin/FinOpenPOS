@@ -21,6 +21,7 @@ describe("public slug", () => {
     expect(publicSlugError("perfil")).toMatch(/reservado/);
     expect(publicSlugError("vincular")).toMatch(/reservado/);
     expect(publicSlugError("mis-turnos")).toMatch(/reservado/);
+    expect(publicSlugError("notificaciones")).toMatch(/reservado/);
     expect(publicSlugError("a")).toMatch(/al menos 2/);
     expect(publicSlugError("pcp")).toBeNull();
   });

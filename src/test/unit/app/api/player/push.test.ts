@@ -7,8 +7,6 @@ const session = vi.hoisted(() => ({
 const store = vi.hoisted(() => ({
   rows: [] as Array<Record<string, unknown>>,
 }));
-const sendTest = vi.hoisted(() => vi.fn());
-
 vi.mock("@/lib/player-accounts/require-player", () => ({
   requirePlayerSession: async () =>
     session.ok
@@ -21,7 +19,6 @@ vi.mock("@/lib/push/vapid", () => ({
   vapidConfigured: () => true,
   vapidPublicKey: () => "public-test-key",
 }));
-vi.mock("@/lib/push/service", () => ({ sendTestNotification: sendTest }));
 vi.mock("@/lib/push/store", () => ({
   listOwnPushSubscriptions: async (userId: string) =>
     store.rows.filter((row) => row.player_account_id === userId).map((row) => ({ id: row.id, status: row.status })),
@@ -56,8 +53,6 @@ vi.mock("@/lib/push/store", () => ({
 import { GET as publicKey } from "@/app/api/player/push/public-key/route";
 import { GET as listSubs, POST as saveSub } from "@/app/api/player/push/subscriptions/route";
 import { DELETE as deleteSub } from "@/app/api/player/push/subscriptions/[id]/route";
-import { POST as testPush } from "@/app/api/player/push/test/route";
-
 const P256DH = "B".repeat(87);
 const AUTH = "A".repeat(22);
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc123";
@@ -69,8 +64,6 @@ beforeEach(() => {
   session.ok = true;
   session.userId = "jugador-1";
   store.rows = [];
-  sendTest.mockReset();
-  sendTest.mockResolvedValue({ accepted: 1, attempted: 1, devices: [] });
 });
 
 describe("API de push", () => {
@@ -108,16 +101,5 @@ describe("API de push", () => {
     expect((await listed.json()).subscriptions).toEqual([{ id: "mia", status: "ACTIVE" }]);
     const deleted = await deleteSub(new Request("http://localhost/api"), { params: { id: "ajena" } });
     expect(deleted.status).toBe(404);
-  });
-
-  it("la prueba solo sale al dispositivo del usuario autenticado", async () => {
-    store.rows = [{ id: "mia", player_account_id: "jugador-1", endpoint: ENDPOINT, status: "ACTIVE" }];
-    const ok = await testPush(jsonReq({ endpoint: ENDPOINT, title: "hack", userId: "otro" }));
-    expect(ok.status).toBe(200);
-    expect(sendTest).toHaveBeenCalledWith("jugador-1", "mia");
-
-    store.rows = [{ id: "ajena", player_account_id: "otro", endpoint: ENDPOINT, status: "ACTIVE" }];
-    const denied = await testPush(jsonReq({ endpoint: ENDPOINT }));
-    expect(denied.status).toBe(409);
   });
 });

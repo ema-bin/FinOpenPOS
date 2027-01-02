@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isAllowedPushEndpoint, isPushKey } from "@/lib/push/endpoint";
 import { parsePushSubscriptionBody } from "@/lib/push/subscription-input";
-import { buildPushPayload, safePushPath, serializePushPayload, TEST_PUSH_PAYLOAD } from "@/lib/push/payload";
+import { buildPushPayload, safePushPath, serializePushPayload } from "@/lib/push/payload";
 import { readPushCapabilities } from "@/lib/push/capabilities";
 import {
   pushInviteDismissedRecently,
@@ -58,11 +58,17 @@ describe("payload y deep links", () => {
     expect(buildPushPayload({ url: "/admin" }).url).toBe("/perfil");
   });
 
-  it("arma el payload de prueba sin datos sensibles", () => {
-    const payload = buildPushPayload({ ...TEST_PUSH_PAYLOAD, id: "test-1" });
-    expect(payload.title).toBe("PadelCentral");
-    expect(payload.body).toContain("funcionando correctamente");
-    expect(payload.url).toBe("/perfil");
+  it("arma el payload de un aviso sin datos sensibles", () => {
+    const payload = buildPushPayload({
+      id: "booking-1",
+      type: "booking",
+      title: "Turno reservado",
+      body: "hoy a las 19:00 · Cancha 2 · Padel Norte",
+      url: "/mis-turnos",
+      tag: "pc-booking-1",
+    });
+    expect(payload.title).toBe("Turno reservado");
+    expect(payload.url).toBe("/mis-turnos");
     expect(serializePushPayload(payload).length).toBeLessThan(3500);
   });
 });
@@ -98,6 +104,7 @@ describe("onboarding de notificaciones", () => {
     expect(shouldSkipPushInvitePath("/pcp/turnos")).toBe(true);
     expect(shouldSkipPushInvitePath("/jugar")).toBe(false);
     expect(shouldSkipPushInvitePath("/perfil")).toBe(false);
+    expect(shouldSkipPushInvitePath("/notificaciones")).toBe(true);
   });
 
   it("el descarte dura 7 días por defecto", () => {

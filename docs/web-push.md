@@ -41,7 +41,6 @@ Correr `scripts/add-player-push.sql` en Supabase (desarrollo y producción, cada
 | DELETE | `/api/player/push/subscriptions/:id` | Sesión. Solo propias. |
 | POST | `/api/player/push/status` | Sesión. ¿Este endpoint local está asociado a la cuenta? |
 | POST | `/api/player/push/unsubscribe` | Sesión. Revoca el dispositivo actual. |
-| POST | `/api/player/push/test` | Sesión. Prueba solo al dispositivo actual. Rate limit 3 / 15 min. |
 
 ## VAPID
 
@@ -79,8 +78,8 @@ Sin esas variables, la clave pública responde 503 y la PWA sigue funcionando.
 2. PWA instalada + sesión + dispositivo compatible: aparece “No te pierdas nada”.
 3. El permiso nativo se pide solo al tocar **Activar notificaciones**.
 4. **Ahora no** se recuerda 7 días, por usuario y dispositivo.
-5. Si el permiso queda denegado, no se insiste; el perfil explica cómo habilitarlo.
-6. Perfil: estado real, activar, desactivar, prueba e instrucciones.
+5. Si el permiso queda denegado, no se insiste; Notificaciones explica cómo habilitarlo.
+6. En **Notificaciones** (menú de cuenta): estado real, activar, desactivar, avisos recientes e instrucciones. El perfil solo enlaza a esa sección.
 7. Logout: se revoca la suscripción de ese dispositivo y se da de baja en el navegador.
 
 ## Service worker
@@ -99,11 +98,10 @@ Estas pruebas no las reemplaza Playwright ni la emulación WebKit.
 4. Verificar que aparece la invitación de notificaciones, y que no aparece el permiso nativo solo.
 5. Tocar **Activar notificaciones** y conceder el permiso.
 6. Confirmar el mensaje de activación.
-7. Ir a Perfil → Enviar prueba.
-8. Recibirla con la app abierta, en segundo plano, cerrada y con el teléfono bloqueado.
-9. Tocar la notificación y comprobar que abre PadelCentral en `/perfil`.
-10. Desactivar y confirmar que una nueva prueba no llega.
-11. Cerrar sesión e ingresar con otra cuenta: el dispositivo no debe seguir recibiendo avisos de la cuenta anterior.
+7. Reservar o cancelar un turno y recibir el aviso con la app abierta, en segundo plano, cerrada y con el teléfono bloqueado.
+8. Tocar la notificación y comprobar que abre PadelCentral en `/mis-turnos`.
+9. Desactivar y confirmar que un aviso nuevo no llega.
+10. Cerrar sesión e ingresar con otra cuenta: el dispositivo no debe seguir recibiendo avisos de la cuenta anterior.
 
 ### Android
 
@@ -111,7 +109,7 @@ Misma secuencia en Chrome, con la PWA instalada o desde el navegador compatible.
 
 ### Escritorio
 
-Chrome o Edge: activar, prueba, clic y logout.
+Chrome o Edge: activar, recibir un aviso de turno, clic y logout.
 
 ## Qué está verificado en automático y qué no
 
@@ -137,7 +135,7 @@ Si el jugador tiene cuenta vinculada y notificaciones activas, PadelCentral avis
 - Alta o baja de un turno fijo.
 - Recordatorio cuando faltan entre 45 y 150 minutos para el turno.
 
-El toque abre `/mis-turnos`. El texto no incluye saldos ni teléfonos. WhatsApp no cambia: si el jugador reservó por ahí, sigue recibiendo el mensaje de siempre y, si activó push, también el aviso.
+El toque abre `/mis-turnos`. El texto no incluye saldos ni teléfonos. WhatsApp no cambia: si el jugador reservó por ahí, sigue recibiendo el mensaje de siempre y, si activó push, también el aviso. Los avisos aceptados quedan listados en `/notificaciones`.
 
 El recordatorio corre cada hora en `/api/cron/booking-reminders` (mismo `CRON_SECRET` que el resto de los crons). Sin claves VAPID no envía nada. Un fallo de push no deshace la reserva ni la cancelación.
 

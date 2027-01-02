@@ -32,6 +32,7 @@ export function pushInviteDismissedRecently(
 export function shouldSkipPushInvitePath(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
   if (pathname.startsWith("/ingresar") || pathname.startsWith("/auth") || pathname.startsWith("/vincular")) return true;
+  if (pathname.startsWith("/notificaciones")) return true;
   const parts = pathname.split("/").filter(Boolean);
   return parts.length === 2 && parts[1] === "turnos";
 }

@@ -6,6 +6,7 @@ import {
   bookingReservedCopy,
   fixedBookingCancelledCopy,
   minutesUntilBooking,
+  playerNotificationCopy,
   shouldSendBookingReminder,
 } from "@/lib/push/booking-copy";
 
@@ -54,6 +55,15 @@ describe("textos de avisos de turnos", () => {
     expect(fixedBookingCancelledCopy({ weekday: 2, startTime: "19:00", clubName: "Padel Norte" }).body).toContain(
       "martes"
     );
+  });
+});
+
+describe("bandeja de notificaciones", () => {
+  it("traduce los avisos de turnos y omite las pruebas", () => {
+    expect(playerNotificationCopy("booking-reserved:12:3:2027-01-02:19:00", "booking")?.title).toBe("Turno reservado");
+    expect(playerNotificationCopy("booking-cancelled:12:3:2027-01-02:19:00", "booking")?.url).toBe("/mis-turnos");
+    expect(playerNotificationCopy("booking-reminder:12:2027-01-02", "booking")?.title).toBe("Recordatorio de turno");
+    expect(playerNotificationCopy("pc-test", "test")).toBeNull();
   });
 });
 

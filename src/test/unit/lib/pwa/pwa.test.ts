@@ -47,6 +47,7 @@ describe("service worker generado", () => {
 
   it("solo intercepta navegación de jugador y cae a offline", () => {
     expect(sw).toContain("/mis-turnos");
+    expect(sw).toContain("/notificaciones");
     expect(sw).toContain("isPlayerPath");
     expect(sw).toContain('caches.match("/offline.html")');
     expect(sw).toContain('"/offline.html"');

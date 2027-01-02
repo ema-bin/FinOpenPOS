@@ -3,6 +3,7 @@ const ALLOWED_PREFIXES = [
   "/perfil",
   "/mis-complejos",
   "/mis-turnos",
+  "/notificaciones",
   "/ingresar",
   "/vincular",
 ];
@@ -34,6 +35,8 @@ export function isPlayerAccountPath(pathname: string): boolean {
     pathname.startsWith("/mis-complejos/") ||
     pathname === "/mis-turnos" ||
     pathname.startsWith("/mis-turnos/") ||
+    pathname === "/notificaciones" ||
+    pathname.startsWith("/notificaciones/") ||
     pathname === "/vincular" ||
     pathname.startsWith("/vincular/")
   );

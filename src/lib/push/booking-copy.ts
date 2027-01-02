@@ -67,6 +67,34 @@ export function bookingReminderId(slotId: number, date: string): string {
   return `booking-reminder:${slotId}:${day(date)}`;
 }
 
+export function playerNotificationCopy(notificationId: string, type: string): {
+  title: string;
+  body: string;
+  url: string;
+} | null {
+  const id = notificationId.trim();
+  if (!id || type === "test" || id.startsWith("test")) return null;
+  if (id.startsWith("booking-reserved:")) {
+    return { title: "Turno reservado", body: "Tu turno quedó confirmado.", url: "/mis-turnos" };
+  }
+  if (id.startsWith("booking-cancelled:")) {
+    return { title: "Turno cancelado", body: "Se canceló uno de tus turnos.", url: "/mis-turnos" };
+  }
+  if (id.startsWith("booking-reminder:")) {
+    return { title: "Recordatorio de turno", body: "Tu turno empieza en un rato.", url: "/mis-turnos" };
+  }
+  if (id.startsWith("fixed-created:")) {
+    return { title: "Turno fijo reservado", body: "Quedó registrado tu turno fijo.", url: "/mis-turnos" };
+  }
+  if (id.startsWith("fixed-cancelled:")) {
+    return { title: "Turno fijo cancelado", body: "Se dio de baja tu turno fijo.", url: "/mis-turnos" };
+  }
+  if (type === "booking") {
+    return { title: "Aviso de turno", body: "Hay una novedad en tus turnos.", url: "/mis-turnos" };
+  }
+  return { title: "PadelCentral", body: "Tenés una novedad.", url: "/notificaciones" };
+}
+
 function whenLabel(date: string, startTime: string, timeZone: string, now = new Date()): string {
   const today = todayInTimeZone(timeZone, now);
   const time = clock(startTime);

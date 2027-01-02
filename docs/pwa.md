@@ -4,7 +4,7 @@ PadelCentral se instala como aplicación desde la experiencia de jugadores, sin 
 
 ## Cómo está implementado
 
-- Las rutas de jugador viven en el grupo `src/app/(jugador)/` (no cambia ninguna URL): `/jugar`, `/ingresar`, `/perfil`, `/mis-turnos`, `/mis-complejos`, `/vincular` y `/[slug]`. Ese layout declara el manifest, `appleWebApp`, el ícono Apple y el viewport con `viewport-fit=cover`.
+- Las rutas de jugador viven en el grupo `src/app/(jugador)/` (no cambia ninguna URL): `/jugar`, `/ingresar`, `/perfil`, `/mis-turnos`, `/mis-complejos`, `/notificaciones`, `/vincular` y `/[slug]`. Ese layout declara el manifest, `appleWebApp`, el ícono Apple y el viewport con `viewport-fit=cover`.
 - `GET /manifest.webmanifest` sale de `src/lib/pwa/manifest.ts`: nombre **PadelCentral**, `id` y `start_url` en `/jugar`, scope `/` (los complejos viven en la raíz), `display: standalone`, colores de la marca e íconos 192/512 + maskable generados desde `public/meta/padelcentral-app-icon-1024.png`.
 - `GET /sw.js` sale de `src/lib/pwa/service-worker.ts`. La versión sigue el commit del deploy. Estrategias:
   - Assets versionados (`/_next/static`, `/meta`): Cache First.
