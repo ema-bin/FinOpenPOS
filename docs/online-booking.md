@@ -10,7 +10,7 @@ Segunda etapa: un jugador con cuenta y ficha vinculada puede reservar un turno l
 - Reusa la agenda de `court_slots`, los bloqueos y las reglas de anticipación y tope de reservas futuras.
 - Deja el canal `web` en la reserva.
 - Lista los turnos próximos en `/mis-turnos`.
-- Si la cancelación online está activa, el jugador puede cancelar desde `/mis-turnos` cualquier turno suyo (web, WhatsApp, cargado por el club o fijo), con 24 hs de anticipación. En un turno fijo se libera solo ese día.
+- Si la cancelación online está activa, el jugador puede cancelar desde `/mis-turnos` cualquier turno suyo (web, WhatsApp o cargado por el club), con 24 hs de anticipación. El turno fijo semanal no se cancela desde la app. Si el día de esta semana o de la siguiente ya está generado, el jugador puede liberar solo esa fecha; se carga una excepción para que la generación no lo vuelva a aplicar.
 - Mantiene la solicitud por WhatsApp como alternativa.
 
 Cada reserva y cancelación del jugador queda en `player_account_audit`, con fecha, hora, cancha, complejo y canal. El registro de la agenda sigue en `court_reservation_events`. El admin del complejo ve esas acciones, junto con el resto de la bitácora, en Jugadores cuando las cuentas están activas. Si el jugador activó notificaciones, también recibe el aviso de reserva, cancelación y el recordatorio cercano al horario.
@@ -36,7 +36,7 @@ Además hace falta:
 
 1. Tener aplicado `scripts/add-player-accounts.sql` y `scripts/add-whatsapp-bookings.sql`.
 2. Correr `scripts/add-player-online-booking.sql`.
-3. Correr `scripts/add-player-online-cancellation.sql`.
+3. Correr `scripts/add-player-online-cancellation.sql`. Si esa función ya estaba aplicada, correr también `scripts/patch-player-cancel-fixed-day.sql`.
 4. No activar los flags ni las filas del club hasta querer usarlos.
 
 ## Activar más adelante

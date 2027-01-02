@@ -9,6 +9,7 @@ import { PlayerAccountError } from "./types";
 import { bookingPublicMessage } from "./booking-messages";
 import { recordPlayerBookingAudit } from "./audit";
 import { notifyBookingCancelled, notifyBookingReserved } from "@/lib/push/booking-events";
+import { isInCurrentOrNextReservationWeek } from "@/lib/court-reservation-rules";
 
 export { bookingPublicMessage };
 
@@ -183,12 +184,24 @@ export async function cancelPlayerBooking(input: {
 
   const { data: slotRow } = await service
     .from("court_slots")
-    .select("reservation_source")
+    .select("reservation_source, slot_date")
     .eq("id", input.slotId)
     .eq("club_id", club.clubId)
     .maybeSingle();
   if (slotRow?.reservation_source === "fixed") {
-    throw new PlayerAccountError("Los turnos fijos no se cancelan desde acá. Avisale al complejo.", 409, "fixed_not_cancellable");
+    const { data: clubTime } = await service.from("clubs").select("timezone").eq("id", club.clubId).maybeSingle();
+    const timeZone = clubTime?.timezone || "America/Argentina/Buenos_Aires";
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+    const slotDate = String(slotRow.slot_date ?? "").slice(0, 10);
+    if (!isInCurrentOrNextReservationWeek(slotDate, today)) {
+      throw new PlayerAccountError(
+        "Solo se puede cancelar el día ya generado de esta semana o de la siguiente. Para las demás semanas, avisale al complejo.",
+        409,
+        "fixed_week_not_cancellable"
+      );
+    }
+  } else if (slotRow && slotRow.reservation_source !== "manual") {
+    throw new PlayerAccountError("Esa reserva no se puede cancelar desde acá.", 409, "not_cancellable");
   }
 
   const rules = await clubBookingRules(club.clubId);
@@ -226,7 +239,7 @@ export async function cancelPlayerBooking(input: {
     courtName: result.court_name ?? (await courtName(result.court_id)),
     duplicate: Boolean(result.duplicate),
   });
-  return result;
+  return { ...result, releasedFixedDay: slotRow?.reservation_source === "fixed" };
 }
 
 export async function linkedAccountForPlayer(clubId: number, playerId: number) {
@@ -416,7 +429,9 @@ export async function listPlayerBookings(userId: string) {
       const date = String(slot.slot_date).slice(0, 10);
       const startTime = String(slot.start_time).slice(0, 5);
       const endTime = String(slot.end_time).slice(0, 5);
-      const canCancel = canCancelClub && slot.reservation_source !== "fixed";
+      const isFixed = slot.reservation_source === "fixed";
+      if (isFixed && !isInCurrentOrNextReservationWeek(date, today)) continue;
+      const canCancel = canCancelClub && (slot.reservation_source === "manual" || isFixed);
       const minutesLeft = minutesUntilSlot(date, startTime, timeZone);
       bookings.push({
         slotId: Number(slot.id),
@@ -429,7 +444,7 @@ export async function listPlayerBookings(userId: string) {
         clubSlug: page?.slug ?? null,
         clubWhatsapp: page?.public_whatsapp ? String(page.public_whatsapp) : null,
         channel,
-        isFixed: slot.reservation_source === "fixed",
+        isFixed,
         canCancel,
         canCancelNow: canCancel && minutesLeft >= rules.minCancelNotice,
         minCancelNoticeMinutes: rules.minCancelNotice,

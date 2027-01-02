@@ -4,6 +4,7 @@ import {
   fixedBookingApplyDecision,
   fixedBookingGridDates,
   isFixedBookingWeekday,
+  isInCurrentOrNextReservationWeek,
   isStandardCourtSlot,
   mondayOfWeek,
   nextMonday,
@@ -55,6 +56,14 @@ describe("semana siguiente", () => {
     expect(mondayOfWeek("2026-11-12")).toBe("2026-11-09");
     expect(mondayOfWeek("2026-11-15")).toBe("2026-11-09");
     expect(mondayOfWeek("2026-11-16")).toBe("2026-11-16");
+  });
+
+  it("el jugador puede liberar el fijo de esta semana o de la siguiente", () => {
+    expect(isInCurrentOrNextReservationWeek("2026-11-12", "2026-11-12")).toBe(true);
+    expect(isInCurrentOrNextReservationWeek("2026-11-16", "2026-11-12")).toBe(true);
+    expect(isInCurrentOrNextReservationWeek("2026-11-22", "2026-11-12")).toBe(true);
+    expect(isInCurrentOrNextReservationWeek("2026-11-23", "2026-11-12")).toBe(false);
+    expect(isInCurrentOrNextReservationWeek("2026-11-08", "2026-11-12")).toBe(false);
   });
 });
 
